@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/constants/app_constants.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
+import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
+import 'package:fluxo_go/features/users/presentation/widgets/pin_dialog.dart';
 import 'package:go_router/go_router.dart';
 
-/// Pantalla de ajustes: información de la app y accesos rápidos.
-class AjustesPage extends StatelessWidget {
+/// Pantalla de ajustes: sesión, información de la app y accesos rápidos.
+class AjustesPage extends ConsumerWidget {
   const AjustesPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sesion = ref.watch(usuarioSesionProvider);
     return Scaffold(
       body: Stack(
         children: [
@@ -71,6 +75,99 @@ class AjustesPage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  GlassCard(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: sesion == null
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const Row(
+                                  children: [
+                                    Icon(
+                                      Icons.person_off_rounded,
+                                      color: Colors.white70,
+                                    ),
+                                    SizedBox(width: 8),
+                                    Text(
+                                      'Sin sesión activa',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                const Text(
+                                  'Identifícate para atribuir ventas, '
+                                  'caja e inventario a un usuario real.',
+                                  style: TextStyle(color: Colors.white70),
+                                ),
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  height: 44,
+                                  child: GlassButton(
+                                    onPressed: () => mostrarDialogoPin(
+                                      context,
+                                      ref,
+                                      titulo: 'Iniciar sesión',
+                                      motivo: 'Identifícate con tu usuario '
+                                          'y PIN',
+                                    ),
+                                    color: AppTheme.accentGreen,
+                                    child: const Text(
+                                      'Iniciar sesión',
+                                      style: TextStyle(
+                                        color: Colors.black,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Row(
+                              children: [
+                                const Icon(
+                                  Icons.verified_user_rounded,
+                                  color: AppTheme.accentGreen,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Sesión: ${sesion.usuario.username}',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      Text(
+                                        'Rol: ${sesion.usuario.rol}',
+                                        style: const TextStyle(
+                                          color: AppTheme.accentCyan,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () {
+                                    ref.read(usuarioSesionProvider.notifier)
+                                        .cerrarSesion();
+                                  },
+                                  child: const Text('Cerrar sesión'),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   _tile(
                     context,
                     icon: Icons.point_of_sale_rounded,
@@ -98,6 +195,13 @@ class AjustesPage extends StatelessWidget {
                     titulo: 'Clientes y fiados',
                     subtitulo: 'Deuda, créditos y abonos',
                     ruta: '/clientes',
+                  ),
+                  _tile(
+                    context,
+                    icon: Icons.admin_panel_settings_rounded,
+                    titulo: 'Usuarios y roles',
+                    subtitulo: 'Admin y cajero con PIN',
+                    ruta: '/usuarios',
                   ),
                   _tile(
                     context,

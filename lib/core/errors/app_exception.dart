@@ -28,3 +28,7 @@ class PaymentException extends AppException {
 class BackupException extends AppException {
   BackupException(super.message, [super.source]);
 }
+
+class AuthException extends AppException {
+  AuthException(super.message, [super.source]);
+}

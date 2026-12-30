@@ -10,7 +10,10 @@ import 'package:fluxo_go/features/customers/presentation/providers/cliente_provi
 import 'package:fluxo_go/features/cash_drawer/presentation/providers/caja_providers.dart';
 import 'package:fluxo_go/features/products/presentation/providers/producto_providers.dart';
 import 'package:fluxo_go/features/sales/domain/repositories/venta_repository.dart';
+import 'package:fluxo_go/features/sales/domain/services/ticket_generator.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
+import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
+import 'package:share_plus/share_plus.dart';
 
 /// Pantalla de punto de venta (POS).
 ///
@@ -427,24 +430,18 @@ class _PosPageState extends ConsumerState<PosPage> {
       _limpiarCobroControllers();
 
       if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Venta registrada'),
-          content: Text(
-            'Folio: $folio\n'
-            'Total: ${CurrencyUtils.format(venta.total)}\n'
-            'Vuelto: ${CurrencyUtils.format(venta.vuelto)}'
-            '${estadoPrevio.tieneStockNegativo ? '\n\n⚠ Se registró stock negativo en al menos una línea (no bloqueante). Regulariza el inventario.' : ''}'
-            '${venta.saldoPendiente > 0 ? '\nSaldo fiado pendiente: ${CurrencyUtils.format(venta.saldoPendiente)}' : ''}',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('OK'),
-            ),
-          ],
-        ),
+      final nombreCajero = await _nombreUsuario(turnoUsuarioId);
+      if (!mounted) return;
+      final ticket = TicketGenerator.generar(
+        venta: venta,
+        nombreCliente: _clienteSeleccionado?.nombre,
+        nombreCajero: nombreCajero,
+        nombreCaja: turno.nombre,
+      );
+      await _mostrarDialogoTicket(
+        folio: folio,
+        ticket: ticket,
+        stockNegativo: estadoPrevio.tieneStockNegativo,
       );
     } on AppException catch (e) {
       if (mounted) _mostrarError(e.message);
@@ -452,6 +449,107 @@ class _PosPageState extends ConsumerState<PosPage> {
       if (mounted) _mostrarError('Error al registrar la venta: $e');
     } finally {
       if (mounted) notifier.setSubmitting(false);
+    }
+  }
+
+  /// Diálogo con el comprobante (texto monoespaciado) y botón
+  /// «Compartir» vía share_plus. Usado al cobrar y desde recientes.
+  Future<void> _mostrarDialogoTicket({
+    required String folio,
+    required String ticket,
+    bool stockNegativo = false,
+  }) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Venta registrada'),
+        content: SizedBox(
+          width: 340,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SelectableText(
+                  ticket,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                    height: 1.35,
+                  ),
+                ),
+                if (stockNegativo) ...[
+                  const SizedBox(height: 10),
+                  const Text(
+                    '⚠ Stock negativo en al menos una línea (no '
+                    'bloqueante). Regulariza el inventario.',
+                    style: TextStyle(
+                      color: AppTheme.accentDanger,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: () async {
+              Navigator.of(dialogContext).pop();
+              try {
+                await Share.shareText(
+                  ticket,
+                  subject: 'Comprobante $folio — Fluxo GO',
+                );
+              } catch (e) {
+                if (mounted) _snack('No se pudo compartir: $e');
+              }
+            },
+            icon: const Icon(Icons.share_rounded),
+            label: const Text('Compartir'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Nombre del usuario para el ticket; tolerante a datos viejos
+  /// (usuarioId sin fila correspondiente).
+  Future<String> _nombreUsuario(int usuarioId) async {
+    try {
+      final usuario =
+          await ref.read(obtenerUsuarioPorIdProvider).call(usuarioId);
+      return usuario?.username ?? 'ID $usuarioId';
+    } on Exception {
+      return 'ID $usuarioId';
+    }
+  }
+
+  /// Ticket de una venta ya registrada (toca un recent del historial).
+  Future<void> _verTicketHistorial(String folio) async {
+    try {
+      final venta = await ref.read(obtenerVentaPorFolioProvider).call(folio);
+      if (!mounted) return;
+      if (venta == null) {
+        _snack('No se encontró la venta $folio');
+        return;
+      }
+      final nombreCajero = await _nombreUsuario(venta.usuarioId);
+      if (!mounted) return;
+      final ticket = TicketGenerator.generar(
+        venta: venta,
+        nombreCajero: nombreCajero,
+      );
+      await _mostrarDialogoTicket(folio: folio, ticket: ticket);
+    } on AppException catch (e) {
+      if (mounted) _mostrarError(e.message);
+    } catch (e) {
+      if (mounted) _mostrarError('Error cargando el ticket: $e');
     }
   }
 
@@ -1361,33 +1459,43 @@ class _PosPageState extends ConsumerState<PosPage> {
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 5,
                                 ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        '${r.folio} · ${r.tipo} · ${r.metodoPago}',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w700,
+                                child: GestureDetector(
+                                  onTap: () => _verTicketHistorial(r.folio),
+                                  behavior: HitTestBehavior.opaque,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '${r.folio} · ${r.tipo} · ${r.metodoPago}',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    Text(
-                                      CurrencyUtils.format(r.total),
-                                      style: const TextStyle(
-                                        color: AppTheme.accentGreen,
-                                        fontWeight: FontWeight.w800,
+                                      Text(
+                                        CurrencyUtils.format(r.total),
+                                        style: const TextStyle(
+                                          color: AppTheme.accentGreen,
+                                          fontWeight: FontWeight.w800,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '${r.fecha.day}/${r.fecha.month} ${r.fecha.hour}:${r.fecha.minute.toString().padLeft(2, '0')}',
-                                      style: const TextStyle(
-                                        color: Colors.white54,
-                                        fontSize: 12,
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        '${r.fecha.day}/${r.fecha.month} ${r.fecha.hour}:${r.fecha.minute.toString().padLeft(2, '0')}',
+                                        style: const TextStyle(
+                                          color: Colors.white54,
+                                          fontSize: 12,
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 6),
+                                      const Icon(
+                                        Icons.receipt_long_rounded,
+                                        color: AppTheme.accentCyan,
+                                        size: 16,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),

@@ -8,6 +8,8 @@ import 'package:fluxo_go/features/inventory/presentation/providers/movimiento_pr
 import 'package:fluxo_go/features/products/domain/entities/producto.dart';
 import 'package:fluxo_go/features/products/presentation/providers/producto_providers.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
+import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
+import 'package:fluxo_go/features/users/presentation/widgets/pin_dialog.dart';
 
 /// Pantalla de inventario: alta de producto, selección, movimientos
 /// (entrada/salida/ajuste/devolución) e historial.
@@ -31,7 +33,6 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
   final _busquedaCtrl = TextEditingController();
   final _cantidadCtrl = TextEditingController();
   final _motivoCtrl = TextEditingController();
-  final _usuarioCtrl = TextEditingController(text: '1');
   final _referenciaCtrl = TextEditingController();
 
   Producto? _producto;
@@ -50,7 +51,6 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
     _busquedaCtrl.dispose();
     _cantidadCtrl.dispose();
     _motivoCtrl.dispose();
-    _usuarioCtrl.dispose();
     _referenciaCtrl.dispose();
     super.dispose();
   }
@@ -133,13 +133,24 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
       return;
     }
     final cantidad = _parseInt(_cantidadCtrl.text);
-    final usuarioId = _parseInt(_usuarioCtrl.text);
     if (cantidad == null) {
       await _mostrarError('Ingresa una cantidad/nuevo stock válido');
       return;
     }
+    // Autorización: ajuste exige admin; el resto, identidad confirmada.
+    final esAjuste = _tipoMovimiento == 'ajuste';
+    final autorizada = await requerirAutorizacion(
+      context,
+      ref,
+      motivo: esAjuste
+          ? 'Ajuste de inventario — requiere administrador'
+          : 'Registrar movimiento — identifica al responsable',
+      soloAdmin: esAjuste,
+    );
+    if (!autorizada || !mounted) return;
+    final usuarioId = ref.read(usuarioSesionProvider)?.usuario.id;
     if (usuarioId == null || usuarioId <= 0) {
-      await _mostrarError('Ingresa un usuario válido (ID mayor a 0)');
+      await _mostrarError('No se pudo identificar al usuario responsable');
       return;
     }
 
@@ -627,27 +638,11 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
                               ),
                             ),
                             const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: _motivoCtrl,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Motivo',
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: TextField(
-                                    controller: _usuarioCtrl,
-                                    keyboardType: TextInputType.number,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Usuario ID',
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            TextField(
+                              controller: _motivoCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'Motivo',
+                              ),
                             ),
                             if (_tipoMovimiento == 'devolucion') ...[
                               const SizedBox(height: 10),

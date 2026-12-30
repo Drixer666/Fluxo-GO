@@ -10,6 +10,7 @@ import 'package:fluxo_go/database/app_database.dart' show flujoDatabaseFile;
 import 'package:fluxo_go/features/backup/domain/entities/backup_info.dart';
 import 'package:fluxo_go/features/backup/presentation/providers/backup_providers.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
+import 'package:fluxo_go/features/users/presentation/widgets/pin_dialog.dart';
 
 /// Pantalla de backup/restore local (ZIP + SHA-256).
 ///
@@ -135,6 +136,15 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   }
 
   Future<void> _restaurar() async {
+    // Restaurar reemplaza la base completa: acción sensible, solo admin.
+    final autorizada = await requerirAutorizacion(
+      context,
+      ref,
+      motivo: 'Restaurar backup — requiere administrador',
+      soloAdmin: true,
+    );
+    if (!autorizada || !mounted) return;
+
     final pick = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['zip'],

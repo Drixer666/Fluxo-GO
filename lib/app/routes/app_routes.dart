@@ -6,6 +6,7 @@ import 'package:fluxo_go/features/inventory/presentation/pages/inventario_page.d
 import 'package:fluxo_go/features/products/presentation/pages/productos_page.dart';
 import 'package:fluxo_go/features/sales/presentation/pages/pos_page.dart';
 import 'package:fluxo_go/features/settings/presentation/pages/ajustes_page.dart';
+import 'package:fluxo_go/features/users/presentation/pages/usuarios_page.dart';
 import 'package:go_router/go_router.dart';
 
 /// Rutas operativas (tabs en `/pos`, `/caja`, `/inventario`, `/clientes`,
@@ -54,6 +55,10 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/backup',
       builder: (context, state) => const BackupPage(),
+    ),
+    GoRoute(
+      path: '/usuarios',
+      builder: (context, state) => const UsuariosPage(),
     ),
   ],
 );

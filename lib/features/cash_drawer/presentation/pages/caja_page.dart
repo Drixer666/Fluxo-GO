@@ -7,6 +7,8 @@ import 'package:fluxo_go/features/cash_drawer/domain/entities/corte_caja.dart';
 import 'package:fluxo_go/features/cash_drawer/domain/entities/turno_caja.dart';
 import 'package:fluxo_go/features/cash_drawer/presentation/providers/caja_providers.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
+import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
+import 'package:fluxo_go/features/users/presentation/widgets/pin_dialog.dart';
 
 /// Pantalla de caja: estado del turno, apertura, cierre con arqueo
 /// y cortes recientes.
@@ -22,7 +24,6 @@ class CajaPage extends ConsumerStatefulWidget {
 
 class _CajaPageState extends ConsumerState<CajaPage> {
   final _nombreCtrl = TextEditingController(text: 'Caja 1');
-  final _usuarioCtrl = TextEditingController(text: '1');
   final _saldoInicialCtrl = TextEditingController(text: '0');
   final _saldoRealCtrl = TextEditingController();
 
@@ -34,7 +35,6 @@ class _CajaPageState extends ConsumerState<CajaPage> {
   @override
   void dispose() {
     _nombreCtrl.dispose();
-    _usuarioCtrl.dispose();
     _saldoInicialCtrl.dispose();
     _saldoRealCtrl.dispose();
     super.dispose();
@@ -42,8 +42,6 @@ class _CajaPageState extends ConsumerState<CajaPage> {
 
   double? _parseDouble(String text) =>
       double.tryParse(text.trim().replaceAll(',', '.'));
-
-  int? _parseInt(String text) => int.tryParse(text.trim());
 
   String _fmtFecha(DateTime? fecha) {
     if (fecha == null) return '—';
@@ -89,12 +87,20 @@ class _CajaPageState extends ConsumerState<CajaPage> {
   }
 
   Future<void> _abrir() async {
-    final usuarioId = _parseInt(_usuarioCtrl.text);
-    final saldoInicial = _parseDouble(_saldoInicialCtrl.text);
+    // El responsable del turno debe estar identificado (sesión o PIN).
+    final autorizada = await requerirAutorizacion(
+      context,
+      ref,
+      motivo: 'Abrir caja — identifica al responsable del turno',
+    );
+    if (!autorizada || !mounted) return;
+    final sesion = ref.read(usuarioSesionProvider);
+    final usuarioId = sesion?.usuario.id;
     if (usuarioId == null || usuarioId <= 0) {
-      await _mostrarError('Ingresa un usuario válido (ID mayor a 0)');
+      await _mostrarError('No se pudo identificar al usuario responsable');
       return;
     }
+    final saldoInicial = _parseDouble(_saldoInicialCtrl.text);
     if (saldoInicial == null || saldoInicial < 0) {
       await _mostrarError('Ingresa un saldo inicial válido');
       return;
@@ -128,6 +134,13 @@ class _CajaPageState extends ConsumerState<CajaPage> {
       );
       return;
     }
+    // Cerrar caja es una acción sensible: exige identidad confirmada.
+    final autorizada = await requerirAutorizacion(
+      context,
+      ref,
+      motivo: 'Cerrar caja — confirma tu identidad',
+    );
+    if (!autorizada || !mounted) return;
     final saldoReal = _parseDouble(_saldoRealCtrl.text);
     if (saldoReal == null || saldoReal < 0) {
       await _mostrarError('Ingresa el saldo real contado (arqueo)');
@@ -364,31 +377,15 @@ class _CajaPageState extends ConsumerState<CajaPage> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _usuarioCtrl,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Usuario ID',
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: TextField(
-                                  controller: _saldoInicialCtrl,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                                  decoration: const InputDecoration(
-                                    labelText: 'Saldo inicial S/',
-                                  ),
-                                ),
-                              ),
-                            ],
+                          TextField(
+                            controller: _saldoInicialCtrl,
+                            keyboardType:
+                                const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: 'Saldo inicial S/',
+                            ),
                           ),
                           const SizedBox(height: 14),
                           SizedBox(
