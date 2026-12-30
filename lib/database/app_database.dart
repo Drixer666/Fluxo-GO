@@ -28,7 +28,7 @@ class Productos extends Table {
   RealColumn get precioVenta => real().withDefault(const Constant(0))();
   IntColumn get stockActual => integer().withDefault(const Constant(0))();
   IntColumn get stockMinimo => integer().withDefault(const Constant(0))();
-  IntColumn? get categoriaId => integer().references(Categorias, #id)();
+  IntColumn? get categoriaId => integer().nullable().references(Categorias, #id)();
   TextColumn get unidad => text().withDefault(const Constant('und'))();
   BoolColumn get activo => boolean().withDefault(const Constant(true))();
   IntColumn get version => integer().withDefault(const Constant(1))();
@@ -87,7 +87,7 @@ class Ventas extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get folio => text().unique()();
   TextColumn get tipo => text()(); // venta | fiado
-  IntColumn? get clienteId => integer().references(Clientes, #id)();
+  IntColumn? get clienteId => integer().nullable().references(Clientes, #id)();
   IntColumn get cajaId => integer().references(Cajas, #id)();
   IntColumn get usuarioId => integer().references(Usuarios, #id)();
   RealColumn get subtotal => real().withDefault(const Constant(0))();
@@ -135,7 +135,7 @@ class PagosVenta extends Table {
 class FiadosCreditos extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get clienteId => integer().references(Clientes, #id)();
-  IntColumn? get ventaId => integer().references(Ventas, #id)();
+  IntColumn? get ventaId => integer().nullable().references(Ventas, #id)();
   RealColumn get monto => real().withDefault(const Constant(0))();
   RealColumn get montoPagado => real().withDefault(const Constant(0))();
   RealColumn get saldo => real().withDefault(const Constant(0))();
