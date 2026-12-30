@@ -79,12 +79,12 @@ class VentaLocalDatasource {
         await _database.into(_database.movimientosStock).insert(
               db.MovimientosStockCompanion(
                 productoId: Value(item.productoId),
-                tipo: Value('venta'),
+                tipo: const Value('venta'),
                 cantidad: Value(item.cantidad),
                 stockAnterior: Value(stockAnterior),
                 stockNuevo: Value(stockNuevo),
                 motivo: Value('Venta ${venta.folio}'),
-                referenciaId: Value(null),
+                referenciaId: const Value(null),
                 usuarioId: Value(venta.usuarioId),
                 fecha: Value(DateTime.now()),
               ),
@@ -109,7 +109,7 @@ class VentaLocalDatasource {
               saldoPendiente: Value(venta.saldoPendiente),
               vuelto: Value(venta.vuelto),
               estado: Value(venta.estado),
-              sincronizado: Value(false),
+              sincronizado: const Value(false),
               fecha: Value(venta.fecha),
             ),
           );
@@ -186,8 +186,8 @@ class VentaLocalDatasource {
                 estado: Value(
                   venta.saldoPendiente <= 0 ? 'pagado' : 'pendiente',
                 ),
-                fechaVencimiento: Value(null),
-                notas: Value(null),
+                fechaVencimiento: const Value(null),
+                notas: const Value(null),
               ),
             );
 
@@ -362,7 +362,7 @@ class VentaLocalDatasource {
     await (_database.update(_database.ventas)
           ..where((t) => t.id.equals(ventaId)))
         .write(
-          db.VentasCompanion(
+          const db.VentasCompanion(
             sincronizado: Value(true),
           ),
         );
