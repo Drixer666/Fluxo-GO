@@ -205,6 +205,14 @@ class AjustesPage extends ConsumerWidget {
                   ),
                   _tile(
                     context,
+                    icon: Icons.summarize_rounded,
+                    titulo: 'Reportes del día',
+                    subtitulo:
+                        'Totales por método, top productos y caja',
+                    ruta: '/reportes',
+                  ),
+                  _tile(
+                    context,
                     icon: Icons.admin_panel_settings_rounded,
                     titulo: 'Usuarios y roles',
                     subtitulo: 'Admin y cajero con PIN',

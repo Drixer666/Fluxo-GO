@@ -4,6 +4,7 @@ import 'package:fluxo_go/features/cash_drawer/presentation/pages/caja_page.dart'
 import 'package:fluxo_go/features/customers/presentation/pages/clientes_page.dart';
 import 'package:fluxo_go/features/inventory/presentation/pages/inventario_page.dart';
 import 'package:fluxo_go/features/products/presentation/pages/productos_page.dart';
+import 'package:fluxo_go/features/reports/presentation/pages/reportes_page.dart';
 import 'package:fluxo_go/features/sales/presentation/pages/detalle_venta_page.dart';
 import 'package:fluxo_go/features/sales/presentation/pages/historial_ventas_page.dart';
 import 'package:fluxo_go/features/sales/presentation/pages/pos_page.dart';
@@ -71,6 +72,10 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => DetalleVentaPage(
         folio: state.pathParameters['folio']!,
       ),
+    ),
+    GoRoute(
+      path: '/reportes',
+      builder: (context, state) => const ReportesPage(),
     ),
   ],
 );
