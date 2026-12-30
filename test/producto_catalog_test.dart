@@ -1,7 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
-import 'package:fluxo_go/database/app_database.dart';
+import 'package:fluxo_go/database/app_database.dart' as app_db;
 import 'package:fluxo_go/features/products/data/datasources/producto_local_datasource.dart';
 import 'package:fluxo_go/features/products/data/repositories/producto_repository_impl.dart';
 import 'package:fluxo_go/features/products/domain/entities/producto.dart';
@@ -178,11 +178,11 @@ void main() {
   });
 
   group('datasource Drift en memoria + repo impl', () {
-    late AppDatabase db;
+    late app_db.AppDatabase db;
     late ProductoRepository repo;
 
     setUp(() {
-      db = AppDatabase.forTesting(NativeDatabase.memory());
+      db = app_db.AppDatabase.forTesting(NativeDatabase.memory());
       repo = ProductoRepositoryImpl(ProductoLocalDatasource(db));
     });
 
