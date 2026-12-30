@@ -13,7 +13,7 @@ part 'app_database.g.dart';
 class Categorias extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get nombre => text().withLength(min: 1, max: 100)();
-  TextColumn? get colorHex => text();
+  TextColumn? get colorHex => text().nullable()();
   BoolColumn get activo => boolean().withDefault(const Constant(true))();
   DateTimeColumn get createdAt => dateTime().clientDefault(() => DateTime.now())();
 }
@@ -22,12 +22,12 @@ class Productos extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get codigoBarras => text().unique()();
   TextColumn get nombre => text().withLength(min: 1, max: 200)();
-  TextColumn? get descripcion => text();
+  TextColumn? get descripcion => text().nullable()();
   RealColumn get precioCosto => real().withDefault(const Constant(0))();
   RealColumn get precioVenta => real().withDefault(const Constant(0))();
   IntColumn get stockActual => integer().withDefault(const Constant(0))();
   IntColumn get stockMinimo => integer().withDefault(const Constant(0))();
-  IntColumn? get categoriaId => integer().references(Categorias, #id);
+  IntColumn? get categoriaId => integer().references(Categorias, #id)();
   TextColumn get unidad => text().withDefault(const Constant('und'))();
   BoolColumn get activo => boolean().withDefault(const Constant(true))();
   IntColumn get version => integer().withDefault(const Constant(1))();
@@ -58,15 +58,15 @@ class Cajas extends Table {
   RealColumn get saldoInicial => real().withDefault(const Constant(0))();
   RealColumn get saldoActual => real().withDefault(const Constant(0))();
   IntColumn get usuarioId => integer().references(Usuarios, #id)();
-  DateTimeColumn? get fechaApertura => dateTime();
-  DateTimeColumn? get fechaCierre => dateTime();
+  DateTimeColumn? get fechaApertura => dateTime().nullable()();
+  DateTimeColumn? get fechaCierre => dateTime().nullable()();
 }
 
 class Clientes extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get nombre => text().withLength(min: 1, max: 200)();
-  TextColumn? get telefono => text(); // NULL permitido, sin UNIQUE estricto
-  TextColumn? get direccion => text();
+  TextColumn? get telefono => text().nullable()(); // NULL permitido, sin UNIQUE estricto
+  TextColumn? get direccion => text().nullable()();
   RealColumn get creditoDisponible => real().withDefault(const Constant(0))();
   RealColumn get deudaTotal => real().withDefault(const Constant(0))();
   BoolColumn get activo => boolean().withDefault(const Constant(true))();
@@ -85,15 +85,15 @@ class MetodosPago extends Table {
 class Ventas extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get folio => text().unique()();
-  TextColumn get tipo => text(); // venta | fiado
-  IntColumn? get clienteId => integer().references(Clientes, #id);
+  TextColumn get tipo => text()(); // venta | fiado
+  IntColumn? get clienteId => integer().references(Clientes, #id)();
   IntColumn get cajaId => integer().references(Cajas, #id)();
   IntColumn get usuarioId => integer().references(Usuarios, #id)();
   RealColumn get subtotal => real().withDefault(const Constant(0))();
   RealColumn get descuento => real().withDefault(const Constant(0))();
   RealColumn get impuesto => real().withDefault(const Constant(0))();
   RealColumn get total => real().withDefault(const Constant(0))();
-  TextColumn get metodoPago => text(); // efectivo | yape | plin | tarjeta | transferencia | fiado | mixto
+  TextColumn get metodoPago => text()(); // efectivo | yape | plin | tarjeta | transferencia | fiado | mixto
 
   // === AJUSTE OBLIGATORIO ===
   RealColumn get montoPagado => real().withDefault(const Constant(0))();
@@ -121,12 +121,12 @@ class ItemsVenta extends Table {
 class PagosVenta extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get ventaId => integer().references(Ventas, #id)();
-  TextColumn get metodoCodigo => text(); // referencia a MetodosPago.codigo
+  TextColumn get metodoCodigo => text()(); // referencia a MetodosPago.codigo
   RealColumn get monto => real().withDefault(const Constant(0))();
   RealColumn get montoRecibido => real().withDefault(const Constant(0))();
   RealColumn get vuelto => real().withDefault(const Constant(0))();
-  TextColumn? get referencia => text();
-  TextColumn? get comprobanteRuta => text();
+  TextColumn? get referencia => text().nullable()();
+  TextColumn? get comprobanteRuta => text().nullable()();
   TextColumn get estadoVerificacion => text().withDefault(const Constant('pendiente'))(); // pendiente | verificado | rechazado
   DateTimeColumn get fecha => dateTime().clientDefault(() => DateTime.now())();
 }
@@ -134,24 +134,24 @@ class PagosVenta extends Table {
 class FiadosCreditos extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get clienteId => integer().references(Clientes, #id)();
-  IntColumn? get ventaId => integer().references(Ventas, #id);
+  IntColumn? get ventaId => integer().references(Ventas, #id)();
   RealColumn get monto => real().withDefault(const Constant(0))();
   RealColumn get montoPagado => real().withDefault(const Constant(0))();
   RealColumn get saldo => real().withDefault(const Constant(0))();
   TextColumn get estado => text().withDefault(const Constant('pendiente'))(); // pendiente | parcial | pagado | anulado
-  DateTimeColumn? get fechaVencimiento => dateTime();
-  TextColumn? get notas => text();
+  DateTimeColumn? get fechaVencimiento => dateTime().nullable()();
+  TextColumn? get notas => text().nullable()();
 }
 
 class MovimientosStock extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get productoId => integer().references(Productos, #id)();
-  TextColumn get tipo => text(); // entrada | salida | ajuste | venta | devolucion
+  TextColumn get tipo => text()(); // entrada | salida | ajuste | venta | devolucion
   IntColumn get cantidad => integer()();
   IntColumn get stockAnterior => integer()();
   IntColumn get stockNuevo => integer()();
   TextColumn get motivo => text()();
-  IntColumn? get referenciaId => integer();
+  IntColumn? get referenciaId => integer().nullable()();
   IntColumn get usuarioId => integer().references(Usuarios, #id)();
   DateTimeColumn get fecha => dateTime().clientDefault(() => DateTime.now())();
 }
@@ -183,7 +183,7 @@ class Backups extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get nombreArchivo => text()();
   TextColumn get ruta => text()();
-  TextColumn get tipo => text(); // exportar | importar
+  TextColumn get tipo => text()(); // exportar | importar
   IntColumn get tamano => integer()();
   TextColumn get checksum => text()();
   DateTimeColumn get fecha => dateTime().clientDefault(() => DateTime.now())();
