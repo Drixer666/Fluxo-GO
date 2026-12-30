@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
+import 'package:fluxo_go/features/barcode/presentation/providers/barcode_providers.dart';
 import 'package:fluxo_go/features/cash_drawer/domain/entities/turno_caja.dart';
 import 'package:fluxo_go/features/customers/domain/entities/cliente.dart' as domain;
 import 'package:fluxo_go/features/customers/presentation/providers/cliente_providers.dart';
@@ -534,6 +535,61 @@ class _PosPageState extends ConsumerState<PosPage> {
 
   /// Resultados de búsqueda en catálogo. Solo se invoca (y por tanto solo
   /// se consulta la BD) cuando el texto de búsqueda no está vacío.
+  /// Escanea con cámara y agrega el producto si el código es exacto.
+  /// Cancelar el escaneo (null) no muestra error.
+  Future<void> _escanearCamara() async {
+    try {
+      final codigo =
+          await ref.read(barcodeScannerServiceProvider).escanearConCamara();
+      if (codigo == null || !mounted) return;
+      await _buscarExactoOCatalogo(codigo);
+    } on AppException catch (e) {
+      if (mounted) _mostrarError(e.message);
+    }
+  }
+
+  /// Búsqueda exacta por código (lector HID al dar Enter o cámara):
+  /// si existe, lo agrega directo al carrito; si no, deja la búsqueda
+  /// parcial visible en los resultados del buscador.
+  Future<void> _buscarExactoOCatalogo(String codigoCrudo) async {
+    final codigo = codigoCrudo.trim();
+    if (codigo.isEmpty) return;
+
+    try {
+      final producto =
+          await ref.read(obtenerProductoPorCodigoProvider).call(codigo);
+      if (!mounted) return;
+
+      if (producto != null) {
+        ref.read(posCartProvider.notifier).addLine(
+              CartLine(
+                productoId: producto.id!,
+                codigoBarras: producto.codigoBarras,
+                nombre: producto.nombre,
+                precioUnitario: producto.precioVenta,
+                cantidad: 1,
+                stockDisponible: producto.stockActual,
+              ),
+            );
+        _busquedaCtrl.clear();
+        setState(() => _busquedaQuery = '');
+        await ref.read(soundFeedbackProvider).success();
+        _snack('Agregado: ${producto.nombre}');
+      } else {
+        setState(() {
+          _busquedaQuery = codigo;
+          _busquedaCtrl.text = codigo;
+        });
+        await ref.read(soundFeedbackProvider).alert();
+        _snack('Sin coincidencia exacta para $codigo; mostrando parecidos');
+      }
+    } on AppException catch (e) {
+      if (mounted) _mostrarError(e.message);
+    } catch (e) {
+      if (mounted) _mostrarError('Error buscando por código: $e');
+    }
+  }
+
   Widget _resultadosCatalogo() {
     final resultados = ref.watch(busquedaProductosProvider(_busquedaQuery));
     return resultados.when(
@@ -751,16 +807,25 @@ class _PosPageState extends ConsumerState<PosPage> {
                           _titulo('Agregar producto'),
                           TextField(
                             controller: _busquedaCtrl,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               labelText:
                                   'Buscar en catálogo (SKU, código o nombre)',
-                              prefixIcon: Icon(
+                              prefixIcon: const Icon(
                                 Icons.search_rounded,
                                 color: AppTheme.accentGreen,
+                              ),
+                              suffixIcon: IconButton(
+                                tooltip: 'Escanear con cámara',
+                                icon: const Icon(
+                                  Icons.qr_code_scanner_rounded,
+                                  color: AppTheme.accentCyan,
+                                ),
+                                onPressed: _escanearCamara,
                               ),
                             ),
                             onChanged: (v) =>
                                 setState(() => _busquedaQuery = v.trim()),
+                            onSubmitted: _buscarExactoOCatalogo,
                           ),
                           const SizedBox(height: 10),
                           if (_busquedaQuery.isEmpty)

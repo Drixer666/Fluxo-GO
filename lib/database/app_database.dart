@@ -228,9 +228,14 @@ class AppDatabase extends _$AppDatabase {
   );
 }
 
+/// Ruta del archivo SQLite de la app (fuente única para conexión y backup).
+Future<File> flujoDatabaseFile() async {
+  final dbFolder = await getApplicationDocumentsDirectory();
+  return File(p.join(dbFolder.path, 'fluxo_go.db'));
+}
+
 DatabaseConnection _openConnection() {
   return DatabaseConnection(LazyDatabase(() async {
-    final dbFolder = await getApplicationDocumentsDirectory();
-    return NativeDatabase(File(p.join(dbFolder.path, 'fluxo_go.db')));
+    return NativeDatabase(await flujoDatabaseFile());
   }));
 }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:fluxo_go/features/cash_drawer/presentation/pages/caja_page.dart';
 import 'package:fluxo_go/features/customers/presentation/pages/clientes_page.dart';
+import 'package:fluxo_go/features/backup/presentation/pages/backup_page.dart';
 import 'package:fluxo_go/features/inventory/presentation/pages/inventario_page.dart';
+import 'package:fluxo_go/features/settings/presentation/pages/ajustes_page.dart';
 import 'package:fluxo_go/features/sales/presentation/pages/pos_page.dart';
 import 'package:go_router/go_router.dart';
 
@@ -39,15 +41,11 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/backup',
-      builder: (context, state) => const Scaffold(
-        body: Center(child: Text('Backups — Exportar / Importar')),
-      ),
+      builder: (context, state) => const BackupPage(),
     ),
     GoRoute(
       path: '/ajustes',
-      builder: (context, state) => const Scaffold(
-        body: Center(child: Text('Ajustes')),
-      ),
+      builder: (context, state) => const AjustesPage(),
     ),
   ],
 );

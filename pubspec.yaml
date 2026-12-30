@@ -36,6 +36,7 @@ dependencies:
   connectivity_plus: ^6.0.5
   share_plus: ^10.1.4
   archive: ^3.6.0              # ZIP para backups
+  crypto: ^3.0.3               # SHA-256 para checksum de backups
   flutter_secure_storage: ^9.2.2
   file_picker: ^8.0.4          # Restaurar backups locales
   shared_preferences: ^2.3.0
