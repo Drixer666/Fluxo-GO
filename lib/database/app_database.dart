@@ -238,83 +238,83 @@ QueryExecutor _openConnection() {
 
     return SqliteVm(file);
   });
-}
 
-Future<void> _seedInitialData() async {
-  // Métodos de pago por defecto — seed idempotente: solo inserta si no existe.
-  final metodosPagoDefault = [
-    MetodosPagoCompanion(
-      codigo: Value('efectivo'),
-      nombre: Value('Efectivo'),
-      requiereReferencia: Value(false),
-      afectaCajaFisica: Value(true),
-      activo: Value(true),
-    ),
-    MetodosPagoCompanion(
-      codigo: Value('yape'),
-      nombre: Value('Yape'),
-      requiereReferencia: Value(true),
-      afectaCajaFisica: Value(false),
-      activo: Value(true),
-    ),
-    MetodosPagoCompanion(
-      codigo: Value('plin'),
-      nombre: Value('Plin'),
-      requiereReferencia: Value(true),
-      afectaCajaFisica: Value(false),
-      activo: Value(true),
-    ),
-    MetodosPagoCompanion(
-      codigo: Value('tarjeta'),
-      nombre: Value('Tarjeta'),
-      requiereReferencia: Value(false),
-      afectaCajaFisica: Value(false),
-      activo: Value(true),
-    ),
-    MetodosPagoCompanion(
-      codigo: Value('transferencia'),
-      nombre: Value('Transferencia'),
-      requiereReferencia: Value(true),
-      afectaCajaFisica: Value(false),
-      activo: Value(true),
-    ),
-    MetodosPagoCompanion(
-      codigo: Value('fiado'),
-      nombre: Value('Fiado / Crédito'),
-      requiereReferencia: Value(false),
-      afectaCajaFisica: Value(false),
-      activo: Value(true),
-    ),
-    MetodosPagoCompanion(
-      codigo: Value('mixto'),
-      nombre: Value('Mixto'),
-      requiereReferencia: Value(false),
-      afectaCajaFisica: Value(false),
-      activo: Value(true),
-    ),
-  ];
-
-  for (final metodo in metodosPagoDefault) {
-    final existe = await (select(metodosPago)
-          ..where((t) => t.codigo.equals(metodo.codigo.value)))
-        .getSingleOrNull();
-    if (existe == null) {
-      await into(metodosPago).insert(metodo);
-    }
-  }
-
-  // Usuario admin por defecto (PIN hash placeholder) — seed idempotente.
-  final adminExiste = await (select(usuarios)
-        ..where((t) => t.username.equals('admin')))
-      .getSingleOrNull();
-  if (adminExiste == null) {
-    await into(usuarios).insertOne(
-      UsuariosCompanion(
-        username: Value('admin'),
-        rol: Value('admin'),
-        pinHash: Value(r'pbkdf2_sha256$placeholder'),
+  Future<void> _seedInitialData() async {
+    // Métodos de pago por defecto — seed idempotente: solo inserta si no existe.
+    final metodosPagoDefault = [
+      MetodosPagoCompanion(
+        codigo: Value('efectivo'),
+        nombre: Value('Efectivo'),
+        requiereReferencia: Value(false),
+        afectaCajaFisica: Value(true),
         activo: Value(true),
       ),
-    );
+      MetodosPagoCompanion(
+        codigo: Value('yape'),
+        nombre: Value('Yape'),
+        requiereReferencia: Value(true),
+        afectaCajaFisica: Value(false),
+        activo: Value(true),
+      ),
+      MetodosPagoCompanion(
+        codigo: Value('plin'),
+        nombre: Value('Plin'),
+        requiereReferencia: Value(true),
+        afectaCajaFisica: Value(false),
+        activo: Value(true),
+      ),
+      MetodosPagoCompanion(
+        codigo: Value('tarjeta'),
+        nombre: Value('Tarjeta'),
+        requiereReferencia: Value(false),
+        afectaCajaFisica: Value(false),
+        activo: Value(true),
+      ),
+      MetodosPagoCompanion(
+        codigo: Value('transferencia'),
+        nombre: Value('Transferencia'),
+        requiereReferencia: Value(true),
+        afectaCajaFisica: Value(false),
+        activo: Value(true),
+      ),
+      MetodosPagoCompanion(
+        codigo: Value('fiado'),
+        nombre: Value('Fiado / Crédito'),
+        requiereReferencia: Value(false),
+        afectaCajaFisica: Value(false),
+        activo: Value(true),
+      ),
+      MetodosPagoCompanion(
+        codigo: Value('mixto'),
+        nombre: Value('Mixto'),
+        requiereReferencia: Value(false),
+        afectaCajaFisica: Value(false),
+        activo: Value(true),
+      ),
+    ];
+
+    for (final metodo in metodosPagoDefault) {
+      final existe = await (select(metodosPago)
+            ..where((t) => t.codigo.equals(metodo.codigo.value)))
+          .getSingleOrNull();
+      if (existe == null) {
+        await into(metodosPago).insert(metodo);
+      }
+    }
+
+    // Usuario admin por defecto (PIN hash placeholder) — seed idempotente.
+    final adminExiste = await (select(usuarios)
+          ..where((t) => t.username.equals('admin')))
+        .getSingleOrNull();
+    if (adminExiste == null) {
+      await into(usuarios).insertOne(
+        UsuariosCompanion(
+          username: Value('admin'),
+          rol: Value('admin'),
+          pinHash: Value(r'pbkdf2_sha256$placeholder'),
+          activo: Value(true),
+        ),
+      );
+    }
   }
 }
