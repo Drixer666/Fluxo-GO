@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/audio/sound_feedback.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
-import 'package:fluxo_go/database/app_database.dart';
+import 'package:fluxo_go/database/app_database.dart' as db;
 import 'package:fluxo_go/features/sales/data/datasources/venta_local_datasource.dart';
 import 'package:fluxo_go/features/sales/data/repositories/venta_repository_impl.dart';
 import 'package:fluxo_go/features/sales/domain/entities/item_venta.dart';
@@ -17,10 +17,10 @@ import 'package:fluxo_go/features/sales/domain/usecases/obtener_venta_por_folio.
 import 'package:fluxo_go/features/sales/domain/usecases/registrar_venta.dart';
 
 /// Base de datos local (única instancia de la app).
-final appDatabaseProvider = Provider<AppDatabase>((ref) {
-  final db = AppDatabase();
-  ref.onDispose(() => unawaited(db.close()));
-  return db;
+final appDatabaseProvider = Provider<db.AppDatabase>((ref) {
+  final database = db.AppDatabase();
+  ref.onDispose(() => unawaited(database.close()));
+  return database;
 });
 
 /// Datasource local de ventas sobre Drift.
