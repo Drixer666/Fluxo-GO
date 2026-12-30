@@ -27,14 +27,10 @@ void main() {
 
   final fecha = DateTime(2026, 12, 30, 12, 0);
 
-  // Selectores con tipo inferido (sin nombrar las clases generadas
-  // por Drift, siguiendo el patrón del proyecto).
-  dynamic selectVentas() => db.select(db.ventas);
-  dynamic selectProductos() => db.select(db.productos);
-  dynamic selectCajas() => db.select(db.cajas);
-  dynamic selectClientes() => db.select(db.clientes);
-  dynamic selectMovimientos() => db.select(db.movimientosStock);
-  dynamic selectFiados() => db.select(db.fiadosCreditos);
+  // Las consultas van SIEMPRE tipadas inline (`db.select(tabla)`):
+  // los helpers `dynamic` rompen la inferencia del lambda en
+  // `..where()` (falla en runtime con type '(dynamic) => dynamic').
+  // El nombre de las clases generadas nunca se escribe.
 
   setUp(() async {
     db = app_db.AppDatabase.forTesting(NativeDatabase.memory());
@@ -152,22 +148,24 @@ void main() {
       );
 
   Future<int> idPorFolio(String folio) async {
-    final row = await (selectVentas()..where((t) => t.folio.equals(folio)))
+    final row = await (db.select(db.ventas)
+          ..where((t) => t.folio.equals(folio)))
         .getSingle();
-    return row.id as int;
+    return row.id;
   }
 
   Future<int> stockProducto() async {
-    final row =
-        await (selectProductos()..where((t) => t.id.equals(productoId)))
-            .getSingle();
-    return row.stockActual as int;
+    final row = await (db.select(db.productos)
+          ..where((t) => t.id.equals(productoId)))
+        .getSingle();
+    return row.stockActual;
   }
 
   Future<double> saldoCaja() async {
-    final row =
-        await (selectCajas()..where((t) => t.id.equals(cajaId))).getSingle();
-    return (row.saldoActual as num).toDouble();
+    final row = await (db.select(db.cajas)
+          ..where((t) => t.id.equals(cajaId)))
+        .getSingle();
+    return row.saldoActual;
   }
 
   group('anulación ACID contra Drift en memoria', () {
@@ -191,18 +189,18 @@ void main() {
       expect(await saldoCaja(), 100);
 
       // Traza de anulación en la venta (no borrada).
-      final row =
-          await (selectVentas()..where((t) => t.id.equals(ventaId)))
-              .getSingle();
+      final row = await (db.select(db.ventas)
+            ..where((t) => t.id.equals(ventaId)))
+          .getSingle();
       expect(row.estado, 'anulada');
       expect(row.motivoAnulacion, 'Cobro duplicado');
       expect(row.fechaAnulacion, isNotNull);
       expect(row.anuladaPorId, adminId);
 
       // Movimiento inverso registrado.
-      final movs =
-          await (selectMovimientos()..where((t) => t.referenciaId.equals(ventaId)))
-              .get();
+      final movs = await (db.select(db.movimientosStock)
+            ..where((t) => t.referenciaId.equals(ventaId)))
+          .get();
       expect(movs, hasLength(1));
       expect(movs.single.tipo, 'anulacion');
       expect(movs.single.cantidad, 3);
@@ -275,9 +273,9 @@ void main() {
       await repo.registrarVenta(fiado);
 
       // Deuda registrada tras vender a fiado.
-      final clienteAntes =
-          await (selectClientes()..where((t) => t.id.equals(clienteId)))
-              .getSingle();
+      final clienteAntes = await (db.select(db.clientes)
+            ..where((t) => t.id.equals(clienteId)))
+          .getSingle();
       expect(clienteAntes.deudaTotal, 30);
       expect(await stockProducto(), 8);
 
@@ -290,15 +288,15 @@ void main() {
       );
 
       // Fiado anulado con saldo 0 y deuda del cliente en 0.
-      final fiadoRow =
-          await (selectFiados()..where((t) => t.ventaId.equals(ventaId)))
-              .getSingle();
+      final fiadoRow = await (db.select(db.fiadosCreditos)
+            ..where((t) => t.ventaId.equals(ventaId)))
+          .getSingle();
       expect(fiadoRow.estado, 'anulado');
       expect(fiadoRow.saldo, 0);
 
-      final clienteDespues =
-          await (selectClientes()..where((t) => t.id.equals(clienteId)))
-              .getSingle();
+      final clienteDespues = await (db.select(db.clientes)
+            ..where((t) => t.id.equals(clienteId)))
+          .getSingle();
       expect(clienteDespues.deudaTotal, 0);
 
       // Stock devuelto y caja intacta (fiado no toca caja física).
