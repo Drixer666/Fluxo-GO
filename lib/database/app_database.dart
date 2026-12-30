@@ -226,9 +226,6 @@ class AppDatabase extends _$AppDatabase {
       await m.createAll();
     },
   );
-
-  @override
-  DatabaseConnection get connection => _openConnection();
 }
 
 DatabaseConnection _openConnection() {
