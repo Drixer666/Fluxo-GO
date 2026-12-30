@@ -94,11 +94,11 @@ class VentaLocalDatasource {
       // Nota: en Drift 2.x dentro de una transacción, .insert() retorna void,
       // por lo que no se puede obtener el ID directamente. Se consulta por folio
       // después del insert para obtener el ID generado.
-      await _database.into(_database.ventas).insert(
+      _database.into(_database.ventas).insert(
         db.VentasCompanion(
           folio: Value(venta.folio),
           tipo: Value(venta.tipo),
-          clienteId: Value(venta.clienteId),
+          clienteId: Value(venta.clienteId!),
           cajaId: Value(venta.cajaId),
           usuarioId: Value(venta.usuarioId),
           subtotal: Value(venta.subtotal),
