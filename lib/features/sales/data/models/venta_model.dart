@@ -1,6 +1,6 @@
-import '../entities/venta.dart';
-import '../entities/item_venta.dart';
-import '../entities/pago_venta.dart';
+import '../../domain/entities/venta.dart';
+import '../../domain/entities/item_venta.dart';
+import '../../domain/entities/pago_venta.dart';
 
 /// Modelo de datos para la tabla `ventas` de Drift.
 ///

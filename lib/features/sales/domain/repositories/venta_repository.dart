@@ -1,5 +1,4 @@
 import 'package:equatable/equatable.dart';
-import 'package:fluxo_go/core/errors/app_exception.dart';
 import '../entities/venta.dart';
 import '../entities/item_venta.dart';
 import '../entities/pago_venta.dart';

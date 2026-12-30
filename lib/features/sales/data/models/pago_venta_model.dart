@@ -1,4 +1,4 @@
-import '../entities/pago_venta.dart';
+import '../../domain/entities/pago_venta.dart';
 
 /// Modelo de datos para la tabla `pagos_venta` de Drift.
 ///

@@ -1,9 +1,9 @@
 import 'package:drift/drift.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
-import 'package:fluxo_go/database/app_database.dart';
+import 'package:fluxo_go/database/app_database.dart' as db;
 import 'package:fluxo_go/features/sales/domain/entities/item_venta.dart';
 import 'package:fluxo_go/features/sales/domain/entities/pago_venta.dart';
-import 'package:fluxo_go/features/sales/domain/entities/venta.dart';
+import 'package:fluxo_go/features/sales/domain/entities/venta.dart' show Venta, VentaResumen;
 import 'package:fluxo_go/features/sales/domain/repositories/venta_repository.dart';
 
 /// Implementación local (Drift) de acceso a datos de ventas.
@@ -11,7 +11,7 @@ import 'package:fluxo_go/features/sales/domain/repositories/venta_repository.dar
 /// Toda escritura de venta se envuelve en una transacción ACID de Drift:
 /// `database.transaction(() async { ... })`.
 class VentaLocalDatasource {
-  final AppDatabase _database;
+  final db.AppDatabase _database;
 
   VentaLocalDatasource(this._database);
 
@@ -68,7 +68,7 @@ class VentaLocalDatasource {
         stockNegativoPorProducto[item.productoId] = stockNegativo;
 
         await _database.update(_database.productos).replace(
-          ProductosCompanion(
+          db.ProductosCompanion(
             id: Value(producto.id),
             stockActual: Value(stockNuevo),
             updatedAt: Value(DateTime.now()),
@@ -77,7 +77,7 @@ class VentaLocalDatasource {
         );
 
         await _database.into(_database.movimientosStock).insert(
-          MovimientosStockCompanion(
+          db.MovimientosStockCompanion(
             productoId: Value(item.productoId),
             tipo: Value('venta'),
             cantidad: Value(item.cantidad),
@@ -93,7 +93,7 @@ class VentaLocalDatasource {
 
       // --- 3. Insertar venta ---
       final ventaId = await _database.into(_database.ventas).insert(
-        VentasCompanion(
+        db.VentasCompanion(
           folio: Value(venta.folio),
           tipo: Value(venta.tipo),
           clienteId: Value(venta.clienteId),
@@ -118,7 +118,7 @@ class VentaLocalDatasource {
         final stockNegativo = stockNegativoPorProducto[item.productoId] ?? false;
 
         await _database.into(_database.itemsVenta).insert(
-          ItemsVentaCompanion(
+          db.ItemsVentaCompanion(
             ventaId: Value(ventaId),
             productoId: Value(item.productoId),
             codigoBarrasSnapshot: Value(item.codigoBarrasSnapshot ?? ''),
@@ -135,7 +135,7 @@ class VentaLocalDatasource {
       // --- 5. Insertar pagos de venta ---
       for (final pago in venta.pagos) {
         await _database.into(_database.pagosVenta).insert(
-          PagosVentaCompanion(
+          db.PagosVentaCompanion(
             ventaId: Value(ventaId),
             metodoCodigo: Value(pago.metodoCodigo),
             monto: Value(pago.monto),
@@ -164,7 +164,7 @@ class VentaLocalDatasource {
 
       if (montoCajaFisica > 0) {
         await _database.update(_database.cajas).replace(
-          CajasCompanion(
+          db.CajasCompanion(
             id: Value(caja.id),
             saldoActual: Value(caja.saldoActual + montoCajaFisica),
           ),
@@ -175,7 +175,7 @@ class VentaLocalDatasource {
       if (venta.tipo == 'fiado' && venta.clienteId != null) {
         // Insertar registro de fiado
         await _database.into(_database.fiadosCreditos).insert(
-          FiadosCreditosCompanion(
+          db.FiadosCreditosCompanion(
             clienteId: Value(venta.clienteId!),
             ventaId: Value(ventaId),
             monto: Value(venta.total),
@@ -191,11 +191,11 @@ class VentaLocalDatasource {
 
         // Actualizar deuda_total del cliente
         await _database.update(_database.clientes).replace(
-          ClientesCompanion(
+          db.ClientesCompanion(
             id: Value(venta.clienteId!),
             deudaTotal: Value(
               (await _database.select(_database.clientes).where(
-                (t) => t.id.equals(venta.clienteId),
+                (t) => t.id.equals(venta.clienteId!),
               ).getSingleOrNull())!
                   .deudaTotal +
                   venta.saldoPendiente,
@@ -315,10 +315,10 @@ class VentaLocalDatasource {
     var query = _database.select(_database.ventas);
 
     if (desde != null) {
-      query = query.where((t) => t.fecha.isLaterThanOrEqual(desde));
+      query = query.where((t) => t.fecha.isBiggerOrEqual(desde));
     }
     if (hasta != null) {
-      query = query.where((t) => t.fecha.isEarlierThanOrEqual(hasta));
+      query = query.where((t) => t.fecha.isSmallerOrEqual(hasta));
     }
     if (soloSincronizados != null) {
       query = query.where((t) => t.sincronizado.equals(soloSincronizados));
@@ -347,7 +347,7 @@ class VentaLocalDatasource {
   /// Marca una venta como sincronizada con el servidor remoto.
   Future<void> marcarSincronizada(int ventaId) async {
     await _database.update(_database.ventas).replace(
-      VentasCompanion(
+      db.VentasCompanion(
         id: Value(ventaId),
         sincronizado: Value(true),
       ),

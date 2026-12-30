@@ -1,4 +1,4 @@
-import '../entities/item_venta.dart';
+import '../../domain/entities/item_venta.dart';
 
 /// Modelo de datos para la tabla `items_venta` de Drift.
 ///
