@@ -34,7 +34,7 @@ class VentaLocalDatasource {
   /// Lanza [ValidationException] si la caja no está abierta o falta un producto.
   /// Lanza [DatabaseException] si la transacción falla (Drift hace rollback).
   Future<void> registrarVenta(Venta venta) async {
-    return _database.transaction(() async {
+    await _database.transaction(() async {
       // --- 1. Validar caja abierta ---
       final caja = await _database.select(_database.cajas).where(
         (t) => t.id.equals(venta.cajaId),
@@ -67,7 +67,7 @@ class VentaLocalDatasource {
         final stockNegativo = stockNuevo < 0;
         stockNegativoPorProducto[item.productoId] = stockNegativo;
 
-        await _database.update(_database.productos).replace(
+        _database.update(_database.productos).replace(
           db.ProductosCompanion(
             id: Value(producto.id),
             stockActual: Value(stockNuevo),
@@ -76,7 +76,7 @@ class VentaLocalDatasource {
           ),
         );
 
-        await _database.into(_database.movimientosStock).insert(
+        _database.into(_database.movimientosStock).insert(
           db.MovimientosStockCompanion(
             productoId: Value(item.productoId),
             tipo: Value('venta'),
@@ -117,7 +117,7 @@ class VentaLocalDatasource {
       for (final item in venta.items) {
         final stockNegativo = stockNegativoPorProducto[item.productoId] ?? false;
 
-        await _database.into(_database.itemsVenta).insert(
+        _database.into(_database.itemsVenta).insert(
           db.ItemsVentaCompanion(
             ventaId: Value(ventaId),
             productoId: Value(item.productoId),
@@ -134,7 +134,7 @@ class VentaLocalDatasource {
 
       // --- 5. Insertar pagos de venta ---
       for (final pago in venta.pagos) {
-        await _database.into(_database.pagosVenta).insert(
+        _database.into(_database.pagosVenta).insert(
           db.PagosVentaCompanion(
             ventaId: Value(ventaId),
             metodoCodigo: Value(pago.metodoCodigo),
@@ -163,7 +163,7 @@ class VentaLocalDatasource {
       }
 
       if (montoCajaFisica > 0) {
-        await _database.update(_database.cajas).replace(
+        _database.update(_database.cajas).replace(
           db.CajasCompanion(
             id: Value(caja.id),
             saldoActual: Value(caja.saldoActual + montoCajaFisica),
@@ -174,7 +174,7 @@ class VentaLocalDatasource {
       // --- 7. Fiados / créditos ---
       if (venta.tipo == 'fiado' && venta.clienteId != null) {
         // Insertar registro de fiado
-        await _database.into(_database.fiadosCreditos).insert(
+        _database.into(_database.fiadosCreditos).insert(
           db.FiadosCreditosCompanion(
             clienteId: Value(venta.clienteId!),
             ventaId: Value(ventaId),
@@ -190,18 +190,19 @@ class VentaLocalDatasource {
         );
 
         // Actualizar deuda_total del cliente
-        await _database.update(_database.clientes).replace(
-          db.ClientesCompanion(
-            id: Value(venta.clienteId!),
-            deudaTotal: Value(
-              (await _database.select(_database.clientes).where(
-                (t) => t.id.equals(venta.clienteId!),
-              ).getSingleOrNull())!
-                  .deudaTotal +
-                  venta.saldoPendiente,
+        final cliente = await _database.select(_database.clientes).where(
+          (t) => t.id.equals(venta.clienteId!),
+        ).getSingleOrNull();
+        if (cliente != null) {
+          _database.update(_database.clientes).replace(
+            db.ClientesCompanion(
+              id: Value(venta.clienteId!),
+              deudaTotal: Value(
+                cliente.deudaTotal + venta.saldoPendiente,
+              ),
             ),
-          ),
-        );
+          );
+        }
       }
     });
   }
@@ -315,10 +316,10 @@ class VentaLocalDatasource {
     var query = _database.select(_database.ventas);
 
     if (desde != null) {
-      query = query.where((t) => t.fecha.isBiggerOrEqual(Variable(desde)));
+      query = query.where((t) => t.fecha.isBiggerOrEqual(desde));
     }
     if (hasta != null) {
-      query = query.where((t) => t.fecha.isSmallerOrEqual(Variable(hasta)));
+      query = query.where((t) => t.fecha.isSmallerOrEqual(hasta));
     }
     if (soloSincronizados != null) {
       query = query.where((t) => t.sincronizado.equals(soloSincronizados));
@@ -346,7 +347,7 @@ class VentaLocalDatasource {
 
   /// Marca una venta como sincronizada con el servidor remoto.
   Future<void> marcarSincronizada(int ventaId) async {
-    await _database.update(_database.ventas).replace(
+    _database.update(_database.ventas).replace(
       db.VentasCompanion(
         id: Value(ventaId),
         sincronizado: Value(true),
@@ -360,7 +361,7 @@ class VentaLocalDatasource {
   /// que restaure `productos.stockActual`, `caja.saldo_actual` y
   /// `fiados_creditos.saldo` según los movimientos registrados.
   Future<void> anularVenta(int ventaId) async {
-    return _database.transaction(() async {
+    await _database.transaction(() async {
       // TODO: Implementar reversión atómica de stock, caja y fiado.
       throw DatabaseException('anularVenta no implementado aún');
     });

@@ -2,11 +2,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Almacenamiento seguro de claves (PIN, tokens, configuración sensible).
 class SecureStorage {
-  SecureStorage._();
+  SecureStorage._internal();
 
   static final SecureStorage _instance = SecureStorage._internal();
   factory SecureStorage() => _instance;
-  SecureStorage._internal();
 
   final _storage = const FlutterSecureStorage();
 

@@ -16,18 +16,16 @@ class AppTheme {
   static const Color glassBorder = Color(0x4DFFFFFF);         // borde de vidrio
 
   // Fondo oscuro profundo
-  static const Color backgroundDark = Color(0xFF0A0A0C);
   static const Color surfaceDark = Color(0xFF121216);
 
   static final ThemeData dark = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
-    scaffoldBackgroundColor: backgroundDark,
+    scaffoldBackgroundColor: surfaceDark,
     cardColor: surfaceDark,
     dividerColor: glassBorder,
 
     colorScheme: const ColorScheme.dark(
-      background: backgroundDark,
       surface: surfaceDark,
       primary: accentGreen,
       secondary: accentCyan,
@@ -35,7 +33,6 @@ class AppTheme {
       onPrimary: Color(0xFF000000),
       onSecondary: Color(0xFF000000),
       onSurface: Color(0xFFFFFFFF),
-      onBackground: Color(0xFFFFFFFF),
     ),
 
     textTheme: const TextTheme(
@@ -76,15 +73,15 @@ class AppTheme {
       fillColor: glassSurface,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: glassBorder, width: 1.5),
+        borderSide: const BorderSide(color: glassBorder, width: 1.5),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: glassBorder, width: 1.5),
+        borderSide: const BorderSide(color: glassBorder, width: 1.5),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: accentCyan, width: 2),
+        borderSide: const BorderSide(color: accentCyan, width: 2),
       ),
     ),
   );
@@ -94,8 +91,7 @@ class AppTheme {
     brightness: Brightness.light,
     scaffoldBackgroundColor: const Color(0xFFF5F7FA),
     colorScheme: const ColorScheme.light(
-      background: Color(0xFFF5F7FA),
-      surface: Color(0xFFFFFFFF),
+      surface: const Color(0xFFFFFFFF),
       primary: accentGreen,
       secondary: accentCyan,
       error: accentDanger,

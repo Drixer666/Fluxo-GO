@@ -65,7 +65,7 @@ class Cajas extends Table {
 class Clientes extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get nombre => text().withLength(min: 1, max: 200)();
-  TextColumn get telefono => text().nullable()(); // NULL permitido, sin UNIQUE estricto
+  TextColumn? get telefono => text().nullable(); // NULL permitido, sin UNIQUE estricto
   TextColumn? get direccion => text().nullable()();
   RealColumn get creditoDisponible => real().withDefault(const Constant(0))();
   RealColumn get deudaTotal => real().withDefault(const Constant(0))();
@@ -85,7 +85,7 @@ class MetodosPago extends Table {
 class Ventas extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get folio => text().unique()();
-  TextColumn get tipo => text()(); // venta | fiado
+  TextColumn get tipo => text(); // venta | fiado
   IntColumn? get clienteId => integer().nullable().references(Clientes, #id)();
   IntColumn get cajaId => integer().references(Cajas, #id)();
   IntColumn get usuarioId => integer().references(Usuarios, #id)();
@@ -93,7 +93,7 @@ class Ventas extends Table {
   RealColumn get descuento => real().withDefault(const Constant(0))();
   RealColumn get impuesto => real().withDefault(const Constant(0))();
   RealColumn get total => real().withDefault(const Constant(0))();
-  TextColumn get metodoPago => text()(); // efectivo | yape | plin | tarjeta | transferencia | fiado | mixto
+  TextColumn get metodoPago => text(); // efectivo | yape | plin | tarjeta | transferencia | fiado | mixto
 
   // === AJUSTE OBLIGATORIO ===
   RealColumn get montoPagado => real().withDefault(const Constant(0))();
@@ -121,12 +121,12 @@ class ItemsVenta extends Table {
 class PagosVenta extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get ventaId => integer().references(Ventas, #id)();
-  TextColumn get metodoCodigo => text()(); // referencia a MetodosPago.codigo
+  TextColumn get metodoCodigo => text(); // referencia a MetodosPago.codigo
   RealColumn get monto => real().withDefault(const Constant(0))();
   RealColumn get montoRecibido => real().withDefault(const Constant(0))();
   RealColumn get vuelto => real().withDefault(const Constant(0))();
-  TextColumn get referencia => text().nullable()();
-  TextColumn get comprobanteRuta => text().nullable()();
+  TextColumn? get referencia => text().nullable();
+  TextColumn? get comprobanteRuta => text().nullable();
   TextColumn get estadoVerificacion => text().withDefault(const Constant('pendiente'))(); // pendiente | verificado | rechazado
   DateTimeColumn get fecha => dateTime().clientDefault(() => DateTime.now())();
 }
@@ -139,19 +139,19 @@ class FiadosCreditos extends Table {
   RealColumn get montoPagado => real().withDefault(const Constant(0))();
   RealColumn get saldo => real().withDefault(const Constant(0))();
   TextColumn get estado => text().withDefault(const Constant('pendiente'))(); // pendiente | parcial | pagado | anulado
-  DateTimeColumn get fechaVencimiento => dateTime().nullable()();
-  TextColumn get notas => text().nullable()();
+  DateTimeColumn? get fechaVencimiento => dateTime().nullable();
+  TextColumn? get notas => text().nullable();
 }
 
 class MovimientosStock extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get productoId => integer().references(Productos, #id)();
-  TextColumn get tipo => text()(); // entrada | salida | ajuste | venta | devolucion
+  TextColumn get tipo => text(); // entrada | salida | ajuste | venta | devolucion
   IntColumn get cantidad => integer()();
   IntColumn get stockAnterior => integer()();
   IntColumn get stockNuevo => integer()();
   TextColumn get motivo => text()();
-  IntColumn get referenciaId => integer().nullable()();
+  IntColumn? get referenciaId => integer().nullable();
   IntColumn get usuarioId => integer().references(Usuarios, #id)();
   DateTimeColumn get fecha => dateTime().clientDefault(() => DateTime.now())();
 }
@@ -183,7 +183,7 @@ class Backups extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get nombreArchivo => text()();
   TextColumn get ruta => text()();
-  TextColumn get tipo => text()(); // exportar | importar
+  TextColumn get tipo => text(); // exportar | importar
   IntColumn get tamano => integer()();
   TextColumn get checksum => text()();
   DateTimeColumn get fecha => dateTime().clientDefault(() => DateTime.now())();
@@ -219,103 +219,103 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (Migrator m) async {
       await m.createAll();
-      await _seedInitialData();
+      await _seedInitialData(m);
     },
   );
 
   @override
-  QueryExecutor get connection => _openConnection();
+  DatabaseConnection get connection => _openConnection();
+}
 
-  Future<void> _seedInitialData() async {
-    // Métodos de pago por defecto — seed idempotente: solo inserta si no existe.
-    final metodosPagoDefault = [
-      MetodosPagoCompanion(
-        codigo: Value('efectivo'),
-        nombre: Value('Efectivo'),
-        requiereReferencia: Value(false),
-        afectaCajaFisica: Value(true),
-        activo: Value(true),
-      ),
-      MetodosPagoCompanion(
-        codigo: Value('yape'),
-        nombre: Value('Yape'),
-        requiereReferencia: Value(true),
-        afectaCajaFisica: Value(false),
-        activo: Value(true),
-      ),
-      MetodosPagoCompanion(
-        codigo: Value('plin'),
-        nombre: Value('Plin'),
-        requiereReferencia: Value(true),
-        afectaCajaFisica: Value(false),
-        activo: Value(true),
-      ),
-      MetodosPagoCompanion(
-        codigo: Value('tarjeta'),
-        nombre: Value('Tarjeta'),
-        requiereReferencia: Value(false),
-        afectaCajaFisica: Value(false),
-        activo: Value(true),
-      ),
-      MetodosPagoCompanion(
-        codigo: Value('transferencia'),
-        nombre: Value('Transferencia'),
-        requiereReferencia: Value(true),
-        afectaCajaFisica: Value(false),
-        activo: Value(true),
-      ),
-      MetodosPagoCompanion(
-        codigo: Value('fiado'),
-        nombre: Value('Fiado / Crédito'),
-        requiereReferencia: Value(false),
-        afectaCajaFisica: Value(false),
-        activo: Value(true),
-      ),
-      MetodosPagoCompanion(
-        codigo: Value('mixto'),
-        nombre: Value('Mixto'),
-        requiereReferencia: Value(false),
-        afectaCajaFisica: Value(false),
-        activo: Value(true),
-      ),
-    ];
+DatabaseConnection _openConnection() {
+  return LazyDatabase(() async {
+    final dbFolder = await getApplicationDocumentsDirectory();
+    final file = File(p.join(dbFolder.path, 'fluxo_go.db'));
 
-    for (final metodo in metodosPagoDefault) {
-      final existe = await (this.select(metodosPago)
-            ..where((t) => t.codigo.equals(metodo.codigo.value)))
-          .getSingleOrNull();
-      if (existe == null) {
-        await this.into(metodosPago).insert(metodo);
-      }
+    // Workaround para Android: evitar problemas de bloqueo de archivo.
+    if (Platform.isAndroid) {
+      await applyWorkaroundToOpenSqliteFromMainIsolate();
     }
 
-    // Usuario admin por defecto (PIN hash placeholder) — seed idempotente.
-    final adminExiste = await (this.select(usuarios)
-          ..where((t) => t.username.equals('admin')))
+    return SqliteVm(file);
+  });
+}
+
+Future<void> _seedInitialData(QueryExecutor ex) async {
+  // Métodos de pago por defecto — seed idempotente: solo inserta si no existe.
+  final metodosPagoDefault = [
+    MetodosPagoCompanion(
+      codigo: Value('efectivo'),
+      nombre: Value('Efectivo'),
+      requiereReferencia: Value(false),
+      afectaCajaFisica: Value(true),
+      activo: Value(true),
+    ),
+    MetodosPagoCompanion(
+      codigo: Value('yape'),
+      nombre: Value('Yape'),
+      requiereReferencia: Value(true),
+      afectaCajaFisica: Value(false),
+      activo: Value(true),
+    ),
+    MetodosPagoCompanion(
+      codigo: Value('plin'),
+      nombre: Value('Plin'),
+      requiereReferencia: Value(true),
+      afectaCajaFisica: Value(false),
+      activo: Value(true),
+    ),
+    MetodosPagoCompanion(
+      codigo: Value('tarjeta'),
+      nombre: Value('Tarjeta'),
+      requiereReferencia: Value(false),
+      afectaCajaFisica: Value(false),
+      activo: Value(true),
+    ),
+    MetodosPagoCompanion(
+      codigo: Value('transferencia'),
+      nombre: Value('Transferencia'),
+      requiereReferencia: Value(true),
+      afectaCajaFisica: Value(false),
+      activo: Value(true),
+    ),
+    MetodosPagoCompanion(
+      codigo: Value('fiado'),
+      nombre: Value('Fiado / Crédito'),
+      requiereReferencia: Value(false),
+      afectaCajaFisica: Value(false),
+      activo: Value(true),
+    ),
+    MetodosPagoCompanion(
+      codigo: Value('mixto'),
+      nombre: Value('Mixto'),
+      requiereReferencia: Value(false),
+      afectaCajaFisica: Value(false),
+      activo: Value(true),
+    ),
+  ];
+
+  for (final metodo in metodosPagoDefault) {
+    final existe = await (ex.select(metodosPago)
+          ..where((t) => t.codigo.equals(metodo.codigo.value)))
         .getSingleOrNull();
-    if (adminExiste == null) {
-      await this.into(usuarios).insertOne(
-        UsuariosCompanion(
-          username: Value('admin'),
-          rol: Value('admin'),
-          pinHash: Value(r'pbkdf2_sha256$placeholder'),
-          activo: Value(true),
-        ),
-      );
+    if (existe == null) {
+      await ex.into(metodosPago).insert(metodo);
     }
   }
 
-  DatabaseConnection _openConnection() {
-    return LazyDatabase(() async {
-      final dbFolder = await getApplicationDocumentsDirectory();
-      final file = File(p.join(dbFolder.path, 'fluxo_go.db'));
-
-      // Workaround para Android: evitar problemas de bloqueo de archivo.
-      if (Platform.isAndroid) {
-        await applyWorkaroundToOpenSqliteFromMainIsolate();
-      }
-
-      return SqliteVm(file);
-    });
+  // Usuario admin por defecto (PIN hash placeholder) — seed idempotente.
+  final adminExiste = await (ex.select(usuarios)
+        ..where((t) => t.username.equals('admin')))
+      .getSingleOrNull();
+  if (adminExiste == null) {
+    await ex.into(usuarios).insert(
+      UsuariosCompanion(
+        username: Value('admin'),
+        rol: Value('admin'),
+        pinHash: Value(r'pbkdf2_sha256$placeholder'),
+        activo: Value(true),
+      ),
+    );
   }
 }
