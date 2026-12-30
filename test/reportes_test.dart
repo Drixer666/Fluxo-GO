@@ -34,7 +34,7 @@ void main() {
         totalVentas: 150,
         numAnuladas: 1,
         totalAnulado: 30,
-        totalesPorMetodo: [
+        totalesPorMetodo: const [
           MetodoTotal(codigo: 'efectivo', monto: 91),
           MetodoTotal(codigo: 'yape', monto: 14),
           MetodoTotal(codigo: 'plin', monto: 0),
@@ -44,7 +44,7 @@ void main() {
           MetodoTotal(codigo: 'mixto', monto: 0),
         ],
         totalMixtoInformativo: 0,
-        topProductos: [
+        topProductos: const [
           ProductoMasVendido(
             productoId: 1,
             nombre: 'Arroz',
@@ -57,7 +57,7 @@ void main() {
         numFiados: 1,
         totalFiado: 45,
         saldoPendienteFiados: 45,
-        cajas: [
+        cajas: const [
           ResumenCajaDia(
             cajaId: 1,
             nombre: 'Caja 1',

@@ -1,3 +1,8 @@
+// La importación de drift es OBLIGATORIA aunque no se usen sus nombres
+// directamente: `isBiggerOrEqualValue`/`isSmallerOrEqualValue` son
+// extensiones de drift y solo son visibles con el import (mismo motivo
+// por el que venta_local_datasource.dart lo incluye).
+import 'package:drift/drift.dart';
 import 'package:fluxo_go/database/app_database.dart' as db;
 import '../../domain/entities/producto_mas_vendido.dart';
 import '../../domain/entities/resumen_caja_dia.dart';
@@ -27,8 +32,7 @@ class ReporteLocalDatasource {
     required DateTime hasta,
   }) async {
     // --- 1. Ventas del período (vigentes y anuladas) ---
-    // Patrón de sentencia (el cascade inline con estos métodos de
-    // comparación pierde la inferencia del tipo de columna).
+    // Patrón de sentencia, igual que listarVentasResumen (Paso 11).
     final queryVentas = _database.select(_database.ventas);
     queryVentas.where((t) => t.fecha.isBiggerOrEqualValue(desde));
     queryVentas.where((t) => t.fecha.isSmallerOrEqualValue(hasta));
