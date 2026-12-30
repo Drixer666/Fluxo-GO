@@ -223,21 +223,8 @@ class AppDatabase extends _$AppDatabase {
     },
   );
 
+  @override
   QueryExecutor get connection => _openConnection();
-}
-
-QueryExecutor _openConnection() {
-  return LazyDatabase(() async {
-    final dbFolder = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dbFolder.path, 'fluxo_go.db'));
-
-    // Workaround para Android: evitar problemas de bloqueo de archivo.
-    if (Platform.isAndroid) {
-      await applyWorkaroundToOpenSqliteFromMainIsolate();
-    }
-
-    return SqliteVm(file);
-  });
 
   Future<void> _seedInitialData() async {
     // Métodos de pago por defecto — seed idempotente: solo inserta si no existe.
@@ -294,20 +281,20 @@ QueryExecutor _openConnection() {
     ];
 
     for (final metodo in metodosPagoDefault) {
-      final existe = await (select(metodosPago)
+      final existe = await (this.select(metodosPago)
             ..where((t) => t.codigo.equals(metodo.codigo.value)))
           .getSingleOrNull();
       if (existe == null) {
-        await into(metodosPago).insert(metodo);
+        await this.into(metodosPago).insert(metodo);
       }
     }
 
     // Usuario admin por defecto (PIN hash placeholder) — seed idempotente.
-    final adminExiste = await (select(usuarios)
+    final adminExiste = await (this.select(usuarios)
           ..where((t) => t.username.equals('admin')))
         .getSingleOrNull();
     if (adminExiste == null) {
-      await into(usuarios).insertOne(
+      await this.into(usuarios).insertOne(
         UsuariosCompanion(
           username: Value('admin'),
           rol: Value('admin'),
@@ -316,5 +303,19 @@ QueryExecutor _openConnection() {
         ),
       );
     }
+  }
+
+  DatabaseConnection _openConnection() {
+    return LazyDatabase(() async {
+      final dbFolder = await getApplicationDocumentsDirectory();
+      final file = File(p.join(dbFolder.path, 'fluxo_go.db'));
+
+      // Workaround para Android: evitar problemas de bloqueo de archivo.
+      if (Platform.isAndroid) {
+        await applyWorkaroundToOpenSqliteFromMainIsolate();
+      }
+
+      return SqliteVm(file);
+    });
   }
 }

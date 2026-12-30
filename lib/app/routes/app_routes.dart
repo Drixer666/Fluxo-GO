@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 /// Definición de rutas con nombre y guards básicos (caja abierta, etc.).
 final GoRouter appRouter = GoRouter(
-  initialRoute: '/',
+  initialRoute: '/pos',
   routes: [
     GoRoute(
       path: '/',
