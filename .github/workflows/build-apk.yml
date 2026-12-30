@@ -39,9 +39,13 @@ jobs:
 
       - name: Generar plataforma Android si falta
         run: |
-          if [ ! -f android/app/build.gradle.kts ]; then
+          if [ ! -f android/app/build.gradle ] && [ ! -f android/app/build.gradle.kts ]; then
             flutter create . --platforms=android --org com.fluxogo
-            sed -i -E 's/com\.fluxogo\.[a-z_]+/com.fluxogo.app/g' android/app/build.gradle.kts
+            for f in android/app/build.gradle android/app/build.gradle.kts; do
+              if [ -f "$f" ]; then
+                sed -i -E 's/com\.fluxogo\.[a-z_]+/com.fluxogo.app/g' "$f"
+              fi
+            done
             ACT=$(find android/app/src/main -name 'MainActivity.kt' -type f | head -n1)
             mkdir -p android/app/src/main/kotlin/com/fluxogo/app
             mv "$ACT" android/app/src/main/kotlin/com/fluxogo/app/MainActivity.kt
