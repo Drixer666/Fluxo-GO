@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // HapticFeedback (no lo re-exporta material)
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/animation/dot_matrix.dart';
+import 'package:fluxo_go/core/animation/motion_prefs.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
@@ -460,6 +461,26 @@ class _PosPageState extends ConsumerState<PosPage> {
 
   /// Diálogo con el comprobante (texto monoespaciado) y botón
   /// «Compartir» vía share_plus. Usado al cobrar y desde recientes.
+  /// Entrada del diálogo de comprobante: escala + fade sutiles,
+  /// sincronizados con el sonido/háptico del cobro (Paso 14).
+  /// Estático si el movimiento está reducido (sistema o in-app).
+  Widget _entradaDialogo(Widget child) {
+    final mq = MediaQuery.maybeOf(context);
+    final reduce =
+        (mq?.disableAnimations ?? false) || MotionPrefs.reduceMotion;
+    if (reduce) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.scale(scale: 0.94 + 0.06 * t, child: child),
+      ),
+      child: child,
+    );
+  }
+
   Future<void> _mostrarDialogoTicket({
     required String folio,
     required String ticket,
@@ -469,7 +490,8 @@ class _PosPageState extends ConsumerState<PosPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Venta registrada'),
-        content: SizedBox(
+        content: _entradaDialogo(
+          SizedBox(
           width: 340,
           child: SingleChildScrollView(
             child: Column(
@@ -498,6 +520,7 @@ class _PosPageState extends ConsumerState<PosPage> {
               ],
             ),
           ),
+        ),
         ),
         actions: [
           TextButton.icon(
@@ -769,9 +792,13 @@ class _PosPageState extends ConsumerState<PosPage> {
     );
   }
 
+  /// Fila de totales. La fila [destacado] (TOTAL) recibe el
+  /// tratamiento de cartelera del Paso 14: tipografía grande con
+  /// cifras tabulares ([AppTheme.money]), label con tracking abierto
+  /// y más aire vertical — jerarquía clara de un vistazo en caja.
   Widget _filaTotal(String label, String valor, {bool destacado = false}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: EdgeInsets.symmetric(vertical: destacado ? 8 : 3),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -779,19 +806,70 @@ class _PosPageState extends ConsumerState<PosPage> {
             label,
             style: TextStyle(
               color: destacado ? AppTheme.accentGreen : Colors.white70,
-              fontSize: destacado ? 18 : 14,
+              fontSize: destacado ? 20 : 14,
               fontWeight: destacado ? FontWeight.w800 : FontWeight.w500,
+              letterSpacing: destacado ? 0.6 : null,
             ),
           ),
           Text(
             valor,
             style: TextStyle(
               color: destacado ? AppTheme.accentGreen : Colors.white,
-              fontSize: destacado ? 22 : 14,
-              fontWeight: FontWeight.w800,
-            ),
+              fontSize: destacado ? 30 : 14,
+            ).merge(AppTheme.money),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Chip de estado del cobro (Paso 14): stock negativo (rojo,
+  /// informativo — no bloquea) o fiado (cian). Sin estado activo se
+  /// oculta (limpieza visual del bloque de cobro).
+  Widget _estadoCobroChip(PosState state) {
+    final String texto;
+    final Color borde;
+    final Color color;
+    final IconData icono;
+    if (state.tieneStockNegativo) {
+      texto = 'STOCK NEGATIVO — no bloquea la venta';
+      borde = AppTheme.borderDanger;
+      color = AppTheme.accentDanger;
+      icono = Icons.warning_amber_rounded;
+    } else if (state.metodoPago == 'fiado') {
+      texto = 'FIADO — crédito a cliente';
+      borde = AppTheme.borderCyan;
+      color = AppTheme.accentCyan;
+      icono = Icons.receipt_long_rounded;
+    } else {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          border: Border.all(color: borde, width: 1.5),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            Icon(icono, color: color, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                texto,
+                style: TextStyle(
+                  color: color,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                  letterSpacing: 0.4,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1298,7 +1376,14 @@ class _PosPageState extends ConsumerState<PosPage> {
                   const SizedBox(height: 16),
 
                   // --- Totales ---
+                  // Borde de acento (Paso 14): esmeralda en estado
+                  // normal, rojo cuando hay stock negativo en el
+                  // carrito (informativo, no bloquea).
                   GlassCard(
+                    borderColor: state.tieneStockNegativo
+                        ? AppTheme.borderDanger
+                        : AppTheme.borderEmerald,
+                    borderWidth: 1.5,
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -1349,6 +1434,9 @@ class _PosPageState extends ConsumerState<PosPage> {
                     ),
                   ),
                   const SizedBox(height: 16),
+
+                  // --- Estado visual del cobro (Paso 14) ---
+                  _estadoCobroChip(state),
 
                   SizedBox(
                     height: 56,

@@ -10,6 +10,12 @@ class AppTheme {
   static const Color accentCyan = Color(0xFF00F2FF);  // cian fluorescente
   static const Color accentDanger = Color(0xFFFF3B30); // rojo para alertas (stock negativo)
 
+  // Bordes translúcidos de acento (Paso 14: contraste del vendedor).
+  // Misma paleta que los acentos, ~50% de opacidad para vidrio.
+  static const Color borderEmerald = Color(0x8000FF9D);
+  static const Color borderCyan = Color(0x8000F2FF);
+  static const Color borderDanger = Color(0x80FF3B30);
+
   // Colores de superficie vidriosa
   static const Color glassSurface = Color(0x1AFFFFFF);      // blanco translúcido oscuro
   static const Color glassSurfaceStrong = Color(0x33FFFFFF);  // más opaco
@@ -18,12 +24,16 @@ class AppTheme {
   // Fondo oscuro profundo
   static const Color surfaceDark = Color(0xFF121216);
 
-  /// Estilo editorial de importes (Paso 13): peso fuerte y tracking
-  /// cerrado para lectura rápida en caja. Combinar con el color de
-  /// cada fila vía `.merge(AppTheme.money)`.
+  /// Estilo editorial de importes (Paso 13-14): peso fuerte, tracking
+  /// cerrado y **cifras tabulares** (`FontFeature.tabularFigures()`,
+  /// constructor const confirmado en la API oficial de dart:ui) para
+  /// que los importes queden alineados en columnas — lectura rápida
+  /// en caja. Combinar con el color de cada fila vía
+  /// `.merge(AppTheme.money)`.
   static const TextStyle money = TextStyle(
     fontWeight: FontWeight.w800,
     letterSpacing: -0.2,
+    fontFeatures: [FontFeature.tabularFigures()],
   );
 
   static final ThemeData dark = ThemeData(
@@ -108,11 +118,16 @@ class AppTheme {
 }
 
 /// Widget de tarjeta de vidrio reutilizable (esqueleto).
+///
+/// [borderColor]/[borderWidth] permiten bordes translúcidos de acento
+/// (Paso 14) sin tocar los usages existentes (defaults intactos).
 class GlassCard extends StatelessWidget {
   final Widget child;
   final double? blur;
   final Color? color;
   final BorderRadius? borderRadius;
+  final Color? borderColor;
+  final double borderWidth;
 
   const GlassCard({
     super.key,
@@ -120,6 +135,8 @@ class GlassCard extends StatelessWidget {
     this.blur,
     this.color,
     this.borderRadius,
+    this.borderColor,
+    this.borderWidth = 1.5,
   });
 
   @override
@@ -129,7 +146,10 @@ class GlassCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: color ?? AppTheme.glassSurface,
-          border: Border.all(color: AppTheme.glassBorder, width: 1.5),
+          border: Border.all(
+            color: borderColor ?? AppTheme.glassBorder,
+            width: borderWidth,
+          ),
           borderRadius: borderRadius ?? BorderRadius.circular(20),
         ),
         child: child,

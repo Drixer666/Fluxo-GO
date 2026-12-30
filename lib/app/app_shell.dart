@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // HapticFeedback (no lo re-exporta material)
+import 'package:fluxo_go/app/branch_ticker.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:go_router/go_router.dart';
 
@@ -51,7 +52,12 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: navigationShell,
+      // Expone el tab activo a las branches: [BranchTickerHost] (en
+      // cada ruta de rama) silencia el Ticker de las pestañas ocultas.
+      body: BranchTickerScope(
+        currentIndex: navigationShell.currentIndex,
+        child: navigationShell,
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: _onTap,

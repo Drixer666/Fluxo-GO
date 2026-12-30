@@ -306,6 +306,9 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
                                       if (venta.estaAnulada) ...[
                                         GlassCard(
                                           color: const Color(0x33FF5252),
+                                          borderColor:
+                                              AppTheme.borderDanger,
+                                          borderWidth: 1.5,
                                           child: Padding(
                                             padding: const EdgeInsets.all(14),
                                             child: Column(

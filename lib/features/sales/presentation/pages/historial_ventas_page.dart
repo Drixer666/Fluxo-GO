@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fluxo_go/core/animation/motion_prefs.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
@@ -24,7 +25,8 @@ class HistorialVentasPage extends ConsumerStatefulWidget {
       _HistorialVentasPageState();
 }
 
-class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage> {
+class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage>
+    with SingleTickerProviderStateMixin {
   static const _rangoInicial = _RangoFechas.todo;
 
   DateTime? _desde;
@@ -39,6 +41,80 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage> {
   void initState() {
     super.initState();
     _cargar();
+  }
+
+  // --- Stagger de entrada de tiles (Paso 14) ---
+  // Patrón oficial: un controller + Interval por índice (topado para
+  // listas largas). Se reinicia en cada carga/filtro; estático con
+  // movimiento reducido.
+  static const int _staggerMax = 12;
+  static const int _staggerItemMs = 240;
+  static const int _staggerStepMs = 45;
+
+  AnimationController? _staggerCtrl;
+  List<CurvedAnimation> _staggerAnims = const [];
+  List<Animation<Offset>> _staggerSlides = const [];
+
+  bool _reduceMotion() {
+    final mq = MediaQuery.maybeOf(context);
+    return (mq?.disableAnimations ?? false) || MotionPrefs.reduceMotion;
+  }
+
+  void _syncStagger(int count) {
+    final n = count.clamp(0, _staggerMax);
+    if (_reduceMotion() || n == 0) {
+      _staggerAnims = const [];
+      _staggerSlides = const [];
+      _staggerCtrl?.stop();
+      return;
+    }
+    final totalMs = _staggerItemMs + _staggerStepMs * (n - 1);
+    _staggerCtrl ??= AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: totalMs),
+    );
+    _staggerCtrl!.duration = Duration(milliseconds: totalMs);
+    for (final a in _staggerAnims) {
+      a.dispose();
+    }
+    _staggerAnims = List.generate(n, (i) {
+      final startMs = _staggerStepMs * i;
+      final endMs = startMs + _staggerItemMs;
+      return CurvedAnimation(
+        parent: _staggerCtrl!,
+        curve: Interval(
+          (startMs / totalMs).clamp(0.0, 1.0),
+          (endMs / totalMs).clamp(0.0, 1.0),
+          curve: Curves.easeOut,
+        ),
+      );
+    });
+    final slide = Tween<Offset>(
+      begin: const Offset(0, 0.04),
+      end: Offset.zero,
+    );
+    _staggerSlides = [for (final a in _staggerAnims) slide.animate(a)];
+    _staggerCtrl!.forward(from: 0);
+  }
+
+  Widget _staggerWrap(int index, Widget child) {
+    if (index >= _staggerAnims.length) return child;
+    return FadeTransition(
+      opacity: _staggerAnims[index],
+      child: SlideTransition(
+        position: _staggerSlides[index],
+        child: child,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    for (final a in _staggerAnims) {
+      a.dispose();
+    }
+    _staggerCtrl?.dispose();
+    super.dispose();
   }
 
   void _snack(String message) {
@@ -66,6 +142,7 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage> {
         _ventas = ventas;
         _cargando = false;
       });
+      _syncStagger(ventas.length);
     } on AppException catch (e) {
       if (!mounted) return;
       setState(() => _cargando = false);
@@ -335,10 +412,13 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage> {
       itemBuilder: (context, index) {
         final v = _ventas[index];
         final anulada = v.estado == 'anulada';
-        return Padding(
+        return _staggerWrap(
+          index,
+          Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: GlassCard(
             color: anulada ? const Color(0x1AFFFFFF) : null,
+            borderColor: anulada ? AppTheme.borderDanger : null,
             child: ListTile(
               leading: Icon(
                 anulada
@@ -374,6 +454,7 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage> {
               ),
               onTap: () => context.push('/ventas/${v.folio}'),
             ),
+          ),
           ),
         );
       },

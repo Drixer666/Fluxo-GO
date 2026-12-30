@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // HapticFeedback (no lo re-exporta material)
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/animation/dot_matrix.dart';
+import 'package:fluxo_go/core/animation/staggered_entrance.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
@@ -180,6 +181,8 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
 
       // --- Totales por método ---
       GlassCard(
+        borderColor: AppTheme.borderCyan,
+        borderWidth: 1.5,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -504,9 +507,10 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
                                       20,
                                       10,
                                     ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
+                                    child: StaggeredEntrance(
+                                      // Entrada escalonada sutil de las secciones (Paso 14);
+                                      // se reinicia al cambiar de fecha.
+                                      reloadToken: _fecha,
                                       children: _secciones(r),
                                     ),
                                   ),

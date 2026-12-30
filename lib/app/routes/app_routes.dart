@@ -1,4 +1,5 @@
 import 'package:fluxo_go/app/app_shell.dart';
+import 'package:fluxo_go/app/branch_ticker.dart';
 import 'package:fluxo_go/core/animation/app_transitions.dart';
 import 'package:fluxo_go/features/backup/presentation/pages/backup_page.dart';
 import 'package:fluxo_go/features/cash_drawer/presentation/pages/caja_page.dart';
@@ -21,29 +22,42 @@ final GoRouter appRouter = GoRouter(
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
           AppShell(navigationShell: navigationShell),
+      // Cada rama va envuelta en [BranchTickerHost] con su índice
+      // estático: el Ticker de las pestañas ocultas se silencia.
       branches: [
         StatefulShellBranch(routes: [
-          GoRoute(path: '/pos', builder: (context, state) => const PosPage()),
+          GoRoute(
+            path: '/pos',
+            builder: (context, state) =>
+                const BranchTickerHost(index: 0, child: PosPage()),
+          ),
         ]),
         StatefulShellBranch(routes: [
-          GoRoute(path: '/caja', builder: (context, state) => const CajaPage()),
+          GoRoute(
+            path: '/caja',
+            builder: (context, state) =>
+                const BranchTickerHost(index: 1, child: CajaPage()),
+          ),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/inventario',
-            builder: (context, state) => const InventarioPage(),
+            builder: (context, state) =>
+                const BranchTickerHost(index: 2, child: InventarioPage()),
           ),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/clientes',
-            builder: (context, state) => const ClientesPage(),
+            builder: (context, state) =>
+                const BranchTickerHost(index: 3, child: ClientesPage()),
           ),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/ajustes',
-            builder: (context, state) => const AjustesPage(),
+            builder: (context, state) =>
+                const BranchTickerHost(index: 4, child: AjustesPage()),
           ),
         ]),
       ],
