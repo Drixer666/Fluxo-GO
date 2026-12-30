@@ -142,6 +142,11 @@ class RegistrarVenta {
   }
 
   void _validarPagos(Venta venta) {
+    // Fiado 100%: sin pagos (validado ya en _validarVenta).
+    if (venta.tipo == 'fiado' && venta.montoPagado == 0) {
+      return;
+    }
+
     if (venta.pagos.isEmpty) {
       throw ValidationException('la venta debe tener al menos un pago');
     }

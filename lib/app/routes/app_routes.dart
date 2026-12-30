@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fluxo_go/features/sales/presentation/pages/pos_page.dart';
 import 'package:go_router/go_router.dart';
 
 /// Definición de rutas con nombre y guards básicos (caja abierta, etc.).
@@ -13,9 +14,7 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/pos',
-      builder: (context, state) => const Scaffold(
-        body: Center(child: Text('POS — Punto de venta')),
-      ),
+      builder: (context, state) => const PosPage(),
     ),
     GoRoute(
       path: '/caja',

@@ -1,0 +1,116 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fluxo_go/core/errors/app_exception.dart';
+import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
+
+void main() {
+  late ProviderContainer container;
+
+  setUp(() {
+    container = ProviderContainer();
+  });
+
+  tearDown(() {
+    container.dispose();
+  });
+
+  PosCartNotifier notifier() => container.read(posCartProvider.notifier);
+
+  void agregarLineaBase() {
+    notifier().addLine(
+      const CartLine(
+        productoId: 1,
+        nombre: 'Inca Kola 500ml',
+        precioUnitario: 10,
+        cantidad: 2,
+      ),
+    );
+  }
+
+  group('PosCartNotifier.buildVenta', () {
+    test('efectivo: vuelto por línea y pago completo', () {
+      agregarLineaBase();
+      notifier().setMontoRecibidoEfectivo(50);
+
+      final venta = notifier().buildVenta();
+
+      // Subtotal 20 + IGV 18% = 23.60; recibido 50 → vuelto 26.40.
+      expect(venta.total, closeTo(23.6, 0.001));
+      expect(venta.montoPagado, closeTo(23.6, 0.001));
+      expect(venta.saldoPendiente, 0);
+      expect(venta.vuelto, closeTo(26.4, 0.001));
+      expect(venta.metodoPago, 'efectivo');
+      expect(venta.pagos.single.metodoCodigo, 'efectivo');
+    });
+
+    test('fiado 100%: sin pagos y saldo igual al total', () {
+      agregarLineaBase();
+      notifier().setMetodoPago('fiado');
+      notifier().setClienteIdTexto('7');
+
+      final venta = notifier().buildVenta();
+
+      expect(venta.tipo, 'fiado');
+      expect(venta.clienteId, 7);
+      expect(venta.pagos, isEmpty);
+      expect(venta.montoPagado, 0);
+      expect(venta.saldoPendiente, closeTo(23.6, 0.001));
+    });
+
+    test('fiado sin cliente: ValidationException', () {
+      agregarLineaBase();
+      notifier().setMetodoPago('fiado');
+
+      expect(notifier().buildVenta, throwsA(isA<ValidationException>()));
+    });
+
+    test('mixto con saldo exige cliente y pasa a fiado', () {
+      agregarLineaBase();
+      notifier().setMetodoPago('mixto');
+      notifier().setMixtoEfectivo(10);
+
+      expect(notifier().buildVenta, throwsA(isA<ValidationException>()));
+
+      notifier().setClienteIdTexto('3');
+      final venta = notifier().buildVenta();
+
+      expect(venta.tipo, 'fiado');
+      expect(venta.metodoPago, 'mixto');
+      expect(venta.montoPagado, closeTo(10, 0.001));
+      expect(venta.pagos.single.metodoCodigo, 'efectivo');
+    });
+
+    test('mixto completo: dos líneas y sin saldo', () {
+      agregarLineaBase();
+      notifier().setMetodoPago('mixto');
+      notifier().setMixtoEfectivo(10);
+      notifier().setMixtoDigital(13.6);
+      notifier().setReferencia('123456');
+
+      final venta = notifier().buildVenta();
+
+      expect(venta.tipo, 'venta');
+      expect(venta.pagos.length, 2);
+      expect(venta.saldoPendiente, 0);
+      expect(venta.pagos.last.referencia, '123456');
+    });
+
+    test('stock negativo: la línea se marca y buildVenta no bloquea', () {
+      notifier().addLine(
+        const CartLine(
+          productoId: 9,
+          nombre: 'Producto sin stock',
+          precioUnitario: 5,
+          cantidad: 3,
+          stockDisponible: 1,
+        ),
+      );
+
+      final estado = container.read(posCartProvider);
+      expect(estado.tieneStockNegativo, isTrue);
+
+      final venta = notifier().buildVenta();
+      expect(venta.items.single.stockNegativo, isTrue);
+    });
+  });
+}
