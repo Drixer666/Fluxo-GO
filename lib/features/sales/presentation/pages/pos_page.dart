@@ -4,6 +4,8 @@ import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
 import 'package:fluxo_go/features/cash_drawer/domain/entities/turno_caja.dart';
+import 'package:fluxo_go/features/customers/domain/entities/cliente.dart' as domain;
+import 'package:fluxo_go/features/customers/presentation/providers/cliente_providers.dart';
 import 'package:fluxo_go/features/cash_drawer/presentation/providers/caja_providers.dart';
 import 'package:fluxo_go/features/products/presentation/providers/producto_providers.dart';
 import 'package:fluxo_go/features/sales/domain/repositories/venta_repository.dart';
@@ -35,7 +37,11 @@ class _PosPageState extends ConsumerState<PosPage> {
   final _descuentoCtrl = TextEditingController(text: '0');
   final _recibidoCtrl = TextEditingController();
   final _referenciaCtrl = TextEditingController();
-  final _clienteCtrl = TextEditingController();
+  final _buscarClienteCtrl = TextEditingController();
+  final _nombreClienteCtrl = TextEditingController();
+  final _telefonoClienteCtrl = TextEditingController();
+  domain.Cliente? _clienteSeleccionado;
+  String _busquedaClienteQuery = '';
   final _pagoInicialCtrl = TextEditingController();
   final _mixtoEfectivoCtrl = TextEditingController();
   final _mixtoDigitalCtrl = TextEditingController();
@@ -57,7 +63,9 @@ class _PosPageState extends ConsumerState<PosPage> {
     _descuentoCtrl.dispose();
     _recibidoCtrl.dispose();
     _referenciaCtrl.dispose();
-    _clienteCtrl.dispose();
+    _buscarClienteCtrl.dispose();
+    _nombreClienteCtrl.dispose();
+    _telefonoClienteCtrl.dispose();
     _pagoInicialCtrl.dispose();
     _mixtoEfectivoCtrl.dispose();
     _mixtoDigitalCtrl.dispose();
@@ -135,7 +143,15 @@ class _PosPageState extends ConsumerState<PosPage> {
     _descuentoCtrl.text = '0';
     _recibidoCtrl.clear();
     _referenciaCtrl.clear();
-    _clienteCtrl.clear();
+    _buscarClienteCtrl.clear();
+    _nombreClienteCtrl.clear();
+    _telefonoClienteCtrl.clear();
+    if (mounted) {
+      setState(() {
+        _clienteSeleccionado = null;
+        _busquedaClienteQuery = '';
+      });
+    }
     _pagoInicialCtrl.clear();
     _mixtoEfectivoCtrl.clear();
     _mixtoDigitalCtrl.clear();
@@ -160,6 +176,191 @@ class _PosPageState extends ConsumerState<PosPage> {
     } catch (e) {
       if (mounted) _mostrarError('No se pudo verificar la caja: $e');
     }
+  }
+
+  Future<void> _autoguardarCliente() async {
+    final telefonoTexto = _telefonoClienteCtrl.text.trim();
+    try {
+      final cliente =
+          await ref.read(autoguardarClienteProvider).call(
+                nombre: _nombreClienteCtrl.text,
+                telefono: telefonoTexto.isEmpty ? null : telefonoTexto,
+              );
+      if (!mounted) return;
+      setState(() => _clienteSeleccionado = cliente);
+      await ref.read(soundFeedbackProvider).success();
+      _snack('Cliente listo: ${cliente.nombre} (id ${cliente.id})');
+    } on AppException catch (e) {
+      if (mounted) _mostrarError(e.message);
+    } catch (e) {
+      if (mounted) _mostrarError('No se pudo autoguardar el cliente: $e');
+    }
+  }
+
+  /// Selector de cliente para fiado/mixto. Solo se construye (y consulta
+  /// la BD) cuando el método de pago activo lo requiere.
+  Widget _selectorCliente() {
+    final seleccionado = _clienteSeleccionado;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _buscarClienteCtrl,
+          decoration: const InputDecoration(
+            labelText: 'Buscar cliente (nombre o teléfono)',
+            prefixIcon: Icon(
+              Icons.person_search_rounded,
+              color: AppTheme.accentCyan,
+            ),
+          ),
+          onChanged: (v) =>
+              setState(() => _busquedaClienteQuery = v.trim()),
+        ),
+        const SizedBox(height: 8),
+        if (seleccionado != null)
+          GlassCard(
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.person_rounded,
+                    color: AppTheme.accentGreen,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          seleccionado.nombre,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          '${seleccionado.telefono ?? 'Sin teléfono'} · '
+                          'Deuda ${CurrencyUtils.format(seleccionado.deudaTotal)}',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () =>
+                        setState(() => _clienteSeleccionado = null),
+                    icon: const Icon(
+                      Icons.close,
+                      color: AppTheme.accentDanger,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else if (_busquedaClienteQuery.isEmpty)
+          const Text(
+            'Busca y toca un cliente, o autoguardalo abajo.',
+            style: TextStyle(color: Colors.white54, fontSize: 12),
+          )
+        else
+          _resultadosClientes(),
+        const SizedBox(height: 12),
+        const Text(
+          '¿Cliente nuevo? Autoguardar por teléfono:',
+          style: TextStyle(color: Colors.white70, fontSize: 13),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _nombreClienteCtrl,
+                decoration: const InputDecoration(labelText: 'Nombre'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                controller: _telefonoClienteCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Teléfono'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 42,
+          child: GlassButton(
+            onPressed: _autoguardarCliente,
+            color: AppTheme.accentCyan,
+            child: const Text(
+              'Autoguardar cliente',
+              style: TextStyle(
+                color: Colors.black,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _resultadosClientes() {
+    final resultados =
+        ref.watch(busquedaClientesProvider(_busquedaClienteQuery));
+    return resultados.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Center(
+          child: SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      ),
+      error: (e, _) => Text(
+        'No se pudo buscar clientes: $e',
+        style: const TextStyle(color: AppTheme.accentDanger, fontSize: 13),
+      ),
+      data: (clientes) {
+        if (clientes.isEmpty) {
+          return const Text(
+            'Sin resultados. Autoguardalo con el formulario de abajo.',
+            style: TextStyle(color: Colors.white70, fontSize: 13),
+          );
+        }
+        return Column(
+          children: clientes.take(8).map((c) {
+            return ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(
+                Icons.person_outline,
+                color: AppTheme.accentCyan,
+              ),
+              title: Text(
+                c.nombre,
+                style: const TextStyle(color: Colors.white),
+              ),
+              subtitle: Text(
+                '${c.telefono ?? 'Sin teléfono'} · '
+                'Deuda ${CurrencyUtils.format(c.deudaTotal)}',
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+              onTap: () => setState(() => _clienteSeleccionado = c),
+            );
+          }).toList(),
+        );
+      },
+    );
   }
 
   Future<void> _cobrar() async {
@@ -193,11 +394,14 @@ class _PosPageState extends ConsumerState<PosPage> {
     }
     final turnoUsuarioId = turno.usuarioId;
 
+    final clienteIdFiado = _clienteSeleccionado?.id;
+
     final venta = (() {
       try {
         return notifier.buildVenta(
           cajaId: turnoId,
           usuarioId: turnoUsuarioId,
+          clienteId: clienteIdFiado,
         );
       } on AppException catch (e) {
         _mostrarError(e.message);
@@ -890,14 +1094,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                               onChanged: notifier.setReferencia,
                             ),
                           if (state.metodoPago == 'fiado') ...[
-                            TextField(
-                              controller: _clienteCtrl,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: 'ID de cliente (obligatorio)',
-                              ),
-                              onChanged: notifier.setClienteIdTexto,
-                            ),
+                            _selectorCliente(),
                             const SizedBox(height: 10),
                             TextField(
                               controller: _pagoInicialCtrl,
@@ -960,6 +1157,8 @@ class _PosPageState extends ConsumerState<PosPage> {
                               ),
                               onChanged: notifier.setReferencia,
                             ),
+                            const SizedBox(height: 12),
+                            _selectorCliente(),
                           ],
                         ],
                       ),

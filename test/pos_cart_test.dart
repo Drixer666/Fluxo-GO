@@ -46,9 +46,9 @@ void main() {
     test('fiado 100%: sin pagos y saldo igual al total', () {
       agregarLineaBase();
       notifier().setMetodoPago('fiado');
-      notifier().setClienteIdTexto('7');
 
-      final venta = notifier().buildVenta(cajaId: 1, usuarioId: 1);
+      final venta =
+          notifier().buildVenta(cajaId: 1, usuarioId: 1, clienteId: 7);
 
       expect(venta.tipo, 'fiado');
       expect(venta.clienteId, 7);
@@ -77,8 +77,8 @@ void main() {
         throwsA(isA<ValidationException>()),
       );
 
-      notifier().setClienteIdTexto('3');
-      final venta = notifier().buildVenta(cajaId: 1, usuarioId: 1);
+      final venta =
+          notifier().buildVenta(cajaId: 1, usuarioId: 1, clienteId: 3);
 
       expect(venta.tipo, 'fiado');
       expect(venta.metodoPago, 'mixto');

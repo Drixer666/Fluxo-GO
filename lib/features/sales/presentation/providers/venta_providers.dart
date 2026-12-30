@@ -125,7 +125,6 @@ class PosState extends Equatable {
   final String metodoPago;
   final double montoRecibidoEfectivo;
   final String referencia;
-  final String clienteIdTexto;
   final double pagoInicialFiado;
   final double mixtoEfectivo;
   final double mixtoDigital;
@@ -137,7 +136,6 @@ class PosState extends Equatable {
     this.metodoPago = 'efectivo',
     this.montoRecibidoEfectivo = 0,
     this.referencia = '',
-    this.clienteIdTexto = '',
     this.pagoInicialFiado = 0,
     this.mixtoEfectivo = 0,
     this.mixtoDigital = 0,
@@ -166,7 +164,6 @@ class PosState extends Equatable {
     String? metodoPago,
     double? montoRecibidoEfectivo,
     String? referencia,
-    String? clienteIdTexto,
     double? pagoInicialFiado,
     double? mixtoEfectivo,
     double? mixtoDigital,
@@ -179,7 +176,6 @@ class PosState extends Equatable {
       montoRecibidoEfectivo:
           montoRecibidoEfectivo ?? this.montoRecibidoEfectivo,
       referencia: referencia ?? this.referencia,
-      clienteIdTexto: clienteIdTexto ?? this.clienteIdTexto,
       pagoInicialFiado: pagoInicialFiado ?? this.pagoInicialFiado,
       mixtoEfectivo: mixtoEfectivo ?? this.mixtoEfectivo,
       mixtoDigital: mixtoDigital ?? this.mixtoDigital,
@@ -194,7 +190,6 @@ class PosState extends Equatable {
         metodoPago,
         montoRecibidoEfectivo,
         referencia,
-        clienteIdTexto,
         pagoInicialFiado,
         mixtoEfectivo,
         mixtoDigital,
@@ -254,9 +249,6 @@ class PosCartNotifier extends Notifier<PosState> {
   void setReferencia(String value) =>
       state = state.copyWith(referencia: value);
 
-  void setClienteIdTexto(String value) =>
-      state = state.copyWith(clienteIdTexto: value);
-
   void setPagoInicialFiado(double value) =>
       state = state.copyWith(pagoInicialFiado: value < 0 ? 0 : value);
 
@@ -283,7 +275,11 @@ class PosCartNotifier extends Notifier<PosState> {
   /// `cajaId`/`usuarioId` vienen del turno activo (`ObtenerCajaActiva`);
   /// el datasource valida que la caja exista y esté abierta.
   /// `PagoVenta.ventaId` va en 0: el datasource usa el id generado al insertar.
-  Venta buildVenta({required int cajaId, required int usuarioId}) {
+  Venta buildVenta({
+    required int cajaId,
+    required int usuarioId,
+    int? clienteId,
+  }) {
     if (state.lines.isEmpty) {
       throw ValidationException('Agrega al menos un producto al carrito');
     }
@@ -325,21 +321,20 @@ class PosCartNotifier extends Notifier<PosState> {
       );
     }
 
-    int parseClienteId() {
-      final id = int.tryParse(state.clienteIdTexto.trim());
-      if (id == null || id <= 0) {
+    int clienteRequerido() {
+      if (clienteId == null || clienteId! <= 0) {
         throw ValidationException(
-          'Ingresa un ID de cliente válido para el fiado',
+          'Selecciona un cliente válido para el fiado',
         );
       }
-      return id;
+      return clienteId!;
     }
 
     final List<PagoVenta> pagos;
     final double montoPagado;
     final double saldoPendiente;
     var tipo = 'venta';
-    int? clienteId;
+    int? clienteIdVenta;
     final metodo = state.metodoPago;
 
     switch (metodo) {
@@ -364,7 +359,7 @@ class PosCartNotifier extends Notifier<PosState> {
         montoPagado = total;
         saldoPendiente = 0;
       case 'fiado':
-        clienteId = parseClienteId();
+        clienteIdVenta = clienteRequerido();
         tipo = 'fiado';
         final inicial = CurrencyUtils.round2(state.pagoInicialFiado);
         if (inicial < 0 || inicial > total) {
@@ -395,7 +390,7 @@ class PosCartNotifier extends Notifier<PosState> {
         saldoPendiente = CurrencyUtils.round2(total - suma);
         if (saldoPendiente > 0.01) {
           tipo = 'fiado';
-          clienteId = parseClienteId();
+          clienteIdVenta = clienteRequerido();
         }
       default:
         throw ValidationException('Método de pago no soportado: $metodo');
@@ -406,7 +401,7 @@ class PosCartNotifier extends Notifier<PosState> {
     return Venta(
       folio: folio,
       tipo: tipo,
-      clienteId: clienteId,
+      clienteId: clienteIdVenta,
       cajaId: cajaId,
       usuarioId: usuarioId,
       subtotal: CurrencyUtils.round2(state.subtotal),

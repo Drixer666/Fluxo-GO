@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:fluxo_go/features/cash_drawer/presentation/pages/caja_page.dart';
+import 'package:fluxo_go/features/customers/presentation/pages/clientes_page.dart';
 import 'package:fluxo_go/features/sales/presentation/pages/pos_page.dart';
 import 'package:go_router/go_router.dart';
 
@@ -29,9 +30,7 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/clientes',
-      builder: (context, state) => const Scaffold(
-        body: Center(child: Text('Clientes y créditos')),
-      ),
+      builder: (context, state) => const ClientesPage(),
     ),
     GoRoute(
       path: '/backup',
