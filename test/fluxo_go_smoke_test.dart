@@ -75,7 +75,11 @@ void main() {
         child: FluxoGoApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    // El fondo ambiental (AppBackground) anima de forma continua:
+    // pumpAndSettle esperaría infinitamente. Se bombea un puñado de
+    // frames y se verifica el contenido estático de la ruta inicial.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 320));
 
     expect(find.text('POS — Punto de venta'), findsOneWidget);
   });

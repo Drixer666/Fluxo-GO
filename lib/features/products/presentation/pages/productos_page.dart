@@ -6,6 +6,7 @@ import 'package:fluxo_go/core/utils/currency.dart';
 import 'package:fluxo_go/features/products/domain/entities/producto.dart';
 import 'package:fluxo_go/features/products/presentation/providers/producto_providers.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
+import 'package:fluxo_go/core/animation/app_background.dart';
 
 /// Gestión completa del catálogo: alta, búsqueda, edición y baja lógica.
 ///
@@ -101,33 +102,7 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
     return Scaffold(
       body: Stack(
         children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF06110C),
-                  Color(0xFF0A0A0C),
-                  Color(0xFF06161A),
-                ],
-              ),
-            ),
-            child: SizedBox.expand(),
-          ),
-          const Positioned(
-            top: -90,
-            left: -70,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [Color(0x4D00FF9D), Color(0x0000FF9D)],
-                ),
-              ),
-              child: SizedBox(width: 280, height: 280),
-            ),
-          ),
+          const AppBackground(),
           SafeArea(
             child: Column(
               children: [

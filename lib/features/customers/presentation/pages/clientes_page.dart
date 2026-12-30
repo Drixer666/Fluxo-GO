@@ -6,6 +6,7 @@ import 'package:fluxo_go/core/utils/currency.dart';
 import 'package:fluxo_go/features/customers/domain/entities/cliente.dart';
 import 'package:fluxo_go/features/customers/presentation/providers/cliente_providers.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
+import 'package:fluxo_go/core/animation/app_background.dart';
 
 /// Pantalla de clientes y fiados: alta, búsqueda, deuda y abonos.
 ///
@@ -179,33 +180,7 @@ class _ClientesPageState extends ConsumerState<ClientesPage> {
     return Scaffold(
       body: Stack(
         children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF06110C),
-                  Color(0xFF0A0A0C),
-                  Color(0xFF06161A),
-                ],
-              ),
-            ),
-            child: SizedBox.expand(),
-          ),
-          const Positioned(
-            bottom: -100,
-            right: -80,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [Color(0x3300F2FF), Color(0x0000F2FF)],
-                ),
-              ),
-              child: SizedBox(width: 300, height: 300),
-            ),
-          ),
+          const AppBackground(),
           SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),

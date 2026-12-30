@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fluxo_go/core/animation/dot_matrix.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
@@ -9,6 +10,7 @@ import 'package:fluxo_go/features/reports/domain/services/resumen_dia_formatter.
 import 'package:fluxo_go/features/reports/presentation/providers/reporte_providers.dart';
 import 'package:fluxo_go/features/sales/domain/services/ticket_generator.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:fluxo_go/core/animation/app_background.dart';
 
 /// Tablero de reportes del día (ruta full-screen `/reportes`).
 ///
@@ -94,6 +96,7 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
     if (r == null) return;
     final texto = ResumenDiaFormatter.formatear(r);
     try {
+      HapticFeedback.lightImpact();
       await Share.share(
         texto,
         subject: 'Resumen ${_fmtFecha(r.fecha)} — Fluxo GO',
@@ -136,8 +139,7 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
             der,
             style: TextStyle(
               color: colorDer ?? Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
+            ).merge(AppTheme.money),
           ),
         ],
       ),
@@ -154,6 +156,8 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _titulo('Ventas del ${_fmtFecha(r.fecha)}'),
+              const DotMatrixDivider(),
+              const SizedBox(height: 8),
               _fila('Vigentes', '${r.numVentas}'),
               _fila(
                 'Total ventas',
@@ -389,20 +393,7 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
     return Scaffold(
       body: Stack(
         children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF06110C),
-                  Color(0xFF0A0A0C),
-                  Color(0xFF06161A),
-                ],
-              ),
-            ),
-            child: SizedBox.expand(),
-          ),
+          const AppBackground(),
           SafeArea(
             child: Column(
               children: [

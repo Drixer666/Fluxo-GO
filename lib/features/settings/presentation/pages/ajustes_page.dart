@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/constants/app_constants.dart';
+import 'package:fluxo_go/core/animation/motion_prefs.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
 import 'package:fluxo_go/features/users/presentation/widgets/pin_dialog.dart';
 import 'package:go_router/go_router.dart';
+import 'package:fluxo_go/core/animation/app_background.dart';
 
 /// Pantalla de ajustes: sesión, información de la app y accesos rápidos.
 class AjustesPage extends ConsumerWidget {
@@ -16,20 +18,7 @@ class AjustesPage extends ConsumerWidget {
     return Scaffold(
       body: Stack(
         children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF06110C),
-                  Color(0xFF0A0A0C),
-                  Color(0xFF06161A),
-                ],
-              ),
-            ),
-            child: SizedBox.expand(),
-          ),
+          const AppBackground(),
           SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -168,6 +157,8 @@ class AjustesPage extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  const _ReduceMotionCard(),
+                  const SizedBox(height: 10),
                   _tile(
                     context,
                     icon: Icons.point_of_sale_rounded,
@@ -293,6 +284,54 @@ class AjustesPage extends ConsumerWidget {
           onTap: () => context.go(ruta),
         ),
       ),
+    );
+  }
+}
+
+/// Interruptor de "reducir movimiento" (persistido con
+/// shared_preferences vía [MotionPrefs]). Se combina con la
+/// preferencia del sistema (quitar animaciones): el movimiento se
+/// reduce si cualquiera de las dos está activa.
+class _ReduceMotionCard extends StatefulWidget {
+  const _ReduceMotionCard();
+
+  @override
+  State<_ReduceMotionCard> createState() => _ReduceMotionCardState();
+}
+
+class _ReduceMotionCardState extends State<_ReduceMotionCard> {
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: MotionPrefs.notifier,
+      builder: (context, reduce, _) {
+        return GlassCard(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            child: SwitchListTile(
+              value: reduce,
+              activeColor: AppTheme.accentGreen,
+              secondary: const Icon(
+                Icons.speed_rounded,
+                color: AppTheme.accentCyan,
+              ),
+              title: const Text(
+                'Reducir movimiento',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: const Text(
+                'Fondo estático y transiciones instantáneas. También '
+                'respeta «quitar animaciones» del sistema.',
+                style: TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+              onChanged: (v) => MotionPrefs.set(v),
+            ),
+          ),
+        );
+      },
     );
   }
 }

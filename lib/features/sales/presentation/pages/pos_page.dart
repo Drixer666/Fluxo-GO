@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fluxo_go/core/animation/dot_matrix.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
@@ -15,6 +16,7 @@ import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.d
 import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:fluxo_go/core/animation/app_background.dart';
 
 /// Pantalla de punto de venta (POS).
 ///
@@ -423,8 +425,10 @@ class _PosPageState extends ConsumerState<PosPage> {
       final sound = ref.read(soundFeedbackProvider);
       if (estadoPrevio.tieneStockNegativo) {
         await sound.alert();
+        HapticFeedback.heavyImpact();
       } else {
         await sound.success();
+        HapticFeedback.mediumImpact();
       }
 
       notifier.clearCart();
@@ -499,6 +503,7 @@ class _PosPageState extends ConsumerState<PosPage> {
             onPressed: () async {
               Navigator.of(dialogContext).pop();
               try {
+                HapticFeedback.lightImpact();
                 await Share.share(
                   ticket,
                   subject: 'Comprobante $folio — Fluxo GO',
@@ -811,46 +816,7 @@ class _PosPageState extends ConsumerState<PosPage> {
     return Scaffold(
       body: Stack(
         children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF06110C),
-                  Color(0xFF0A0A0C),
-                  Color(0xFF06161A),
-                ],
-              ),
-            ),
-            child: SizedBox.expand(),
-          ),
-          const Positioned(
-            top: -90,
-            right: -70,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [Color(0x4D00FF9D), Color(0x0000FF9D)],
-                ),
-              ),
-              child: SizedBox(width: 280, height: 280),
-            ),
-          ),
-          const Positioned(
-            bottom: -100,
-            left: -80,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [Color(0x3300F2FF), Color(0x0000F2FF)],
-                ),
-              ),
-              child: SizedBox(width: 300, height: 300),
-            ),
-          ),
+          const AppBackground(),
           SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -1338,6 +1304,8 @@ class _PosPageState extends ConsumerState<PosPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _titulo('Totales'),
+                          const DotMatrixDivider(),
+                          const SizedBox(height: 8),
                           _filaTotal(
                             'Subtotal',
                             CurrencyUtils.format(state.subtotal),

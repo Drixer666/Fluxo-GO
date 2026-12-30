@@ -1,4 +1,5 @@
 import 'package:fluxo_go/app/app_shell.dart';
+import 'package:fluxo_go/core/animation/app_transitions.dart';
 import 'package:fluxo_go/features/backup/presentation/pages/backup_page.dart';
 import 'package:fluxo_go/features/cash_drawer/presentation/pages/caja_page.dart';
 import 'package:fluxo_go/features/customers/presentation/pages/clientes_page.dart';
@@ -51,31 +52,58 @@ final GoRouter appRouter = GoRouter(
       path: '/',
       redirect: (context, state) => '/pos',
     ),
+    // Rutas full-screen con transición fluida (fade + slide sutil,
+    // 220/200 ms) vía customSlidePage; instantáneas si el movimiento
+    // está reducido (sistema o interruptor in-app).
     GoRoute(
       path: '/productos',
-      builder: (context, state) => const ProductosPage(),
+      pageBuilder: (context, state) => customSlidePage(
+        context: context,
+        state: state,
+        child: const ProductosPage(),
+      ),
     ),
     GoRoute(
       path: '/backup',
-      builder: (context, state) => const BackupPage(),
+      pageBuilder: (context, state) => customSlidePage(
+        context: context,
+        state: state,
+        child: const BackupPage(),
+      ),
     ),
     GoRoute(
       path: '/usuarios',
-      builder: (context, state) => const UsuariosPage(),
+      pageBuilder: (context, state) => customSlidePage(
+        context: context,
+        state: state,
+        child: const UsuariosPage(),
+      ),
     ),
     GoRoute(
       path: '/historial',
-      builder: (context, state) => const HistorialVentasPage(),
+      pageBuilder: (context, state) => customSlidePage(
+        context: context,
+        state: state,
+        child: const HistorialVentasPage(),
+      ),
     ),
     GoRoute(
       path: '/ventas/:folio',
-      builder: (context, state) => DetalleVentaPage(
-        folio: state.pathParameters['folio']!,
+      pageBuilder: (context, state) => customSlidePage(
+        context: context,
+        state: state,
+        child: DetalleVentaPage(
+          folio: state.pathParameters['folio']!,
+        ),
       ),
     ),
     GoRoute(
       path: '/reportes',
-      builder: (context, state) => const ReportesPage(),
+      pageBuilder: (context, state) => customSlidePage(
+        context: context,
+        state: state,
+        child: const ReportesPage(),
+      ),
     ),
   ],
 );

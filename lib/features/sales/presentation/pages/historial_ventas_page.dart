@@ -8,6 +8,7 @@ import 'package:fluxo_go/features/sales/domain/usecases/listar_ventas.dart';
 import 'package:fluxo_go/features/sales/domain/services/ticket_generator.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
 import 'package:go_router/go_router.dart';
+import 'package:fluxo_go/core/animation/app_background.dart';
 
 /// Historial de ventas con filtros (rango de fechas, método de pago y
 /// estado). Ruta full-screen `/historial`, accesible desde Ajustes y
@@ -164,20 +165,7 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage> {
     return Scaffold(
       body: Stack(
         children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF06110C),
-                  Color(0xFF0A0A0C),
-                  Color(0xFF06161A),
-                ],
-              ),
-            ),
-            child: SizedBox.expand(),
-          ),
+          const AppBackground(),
           SafeArea(
             child: Column(
               children: [
@@ -382,8 +370,7 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage> {
                 CurrencyUtils.format(v.total),
                 style: TextStyle(
                   color: anulada ? Colors.white38 : AppTheme.accentGreen,
-                  fontWeight: FontWeight.w800,
-                ),
+                ).merge(AppTheme.money),
               ),
               onTap: () => context.push('/ventas/${v.folio}'),
             ),

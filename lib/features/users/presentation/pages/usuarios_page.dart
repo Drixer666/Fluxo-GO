@@ -7,6 +7,7 @@ import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.d
 import '../../domain/entities/usuario.dart';
 import '../providers/usuario_providers.dart';
 import '../widgets/pin_dialog.dart';
+import 'package:fluxo_go/core/animation/app_background.dart';
 
 /// Gestión de usuarios y roles (ruta full-screen `/usuarios`).
 ///
@@ -160,20 +161,7 @@ class _UsuariosPageState extends ConsumerState<UsuariosPage> {
     return Scaffold(
       body: Stack(
         children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF06110C),
-                  Color(0xFF0A0A0C),
-                  Color(0xFF06161A),
-                ],
-              ),
-            ),
-            child: SizedBox.expand(),
-          ),
+          const AppBackground(),
           SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),

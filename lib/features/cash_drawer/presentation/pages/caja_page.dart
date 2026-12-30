@@ -9,6 +9,7 @@ import 'package:fluxo_go/features/cash_drawer/presentation/providers/caja_provid
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
 import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
 import 'package:fluxo_go/features/users/presentation/widgets/pin_dialog.dart';
+import 'package:fluxo_go/core/animation/app_background.dart';
 
 /// Pantalla de caja: estado del turno, apertura, cierre con arqueo
 /// y cortes recientes.
@@ -235,33 +236,7 @@ class _CajaPageState extends ConsumerState<CajaPage> {
     return Scaffold(
       body: Stack(
         children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF06110C),
-                  Color(0xFF0A0A0C),
-                  Color(0xFF06161A),
-                ],
-              ),
-            ),
-            child: SizedBox.expand(),
-          ),
-          const Positioned(
-            top: -90,
-            left: -70,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [Color(0x3300F2FF), Color(0x0000F2FF)],
-                ),
-              ),
-              child: SizedBox(width: 280, height: 280),
-            ),
-          ),
+          const AppBackground(),
           SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),

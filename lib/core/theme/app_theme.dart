@@ -18,6 +18,14 @@ class AppTheme {
   // Fondo oscuro profundo
   static const Color surfaceDark = Color(0xFF121216);
 
+  /// Estilo editorial de importes (Paso 13): peso fuerte y tracking
+  /// cerrado para lectura rápida en caja. Combinar con el color de
+  /// cada fila vía `.merge(AppTheme.money)`.
+  static const TextStyle money = TextStyle(
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.2,
+  );
+
   static final ThemeData dark = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,

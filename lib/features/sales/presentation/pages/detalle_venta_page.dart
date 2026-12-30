@@ -10,6 +10,7 @@ import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.d
 import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
 import 'package:fluxo_go/features/users/presentation/widgets/pin_dialog.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:fluxo_go/core/animation/app_background.dart';
 
 /// Detalle completo de una venta (ruta `/ventas/:folio`).
 ///
@@ -129,6 +130,7 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
       nombreCajero: _nombreCajero,
     );
     try {
+      HapticFeedback.lightImpact();
       await Share.share(
         ticket,
         subject: 'Comprobante ${venta.folio} — Fluxo GO',
@@ -171,6 +173,7 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
             usuarioId: adminId,
           );
       await ref.read(soundFeedbackProvider).success();
+      HapticFeedback.mediumImpact();
       ref.read(historialRefreshProvider.notifier).state++;
       _snack(
         'Venta ${venta.folio} anulada: stock devuelto, caja y fiado '
@@ -209,8 +212,7 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
             der,
             style: TextStyle(
               color: colorDer ?? Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
+            ).merge(AppTheme.money),
           ),
         ],
       ),
@@ -224,20 +226,7 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
     return Scaffold(
       body: Stack(
         children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF06110C),
-                  Color(0xFF0A0A0C),
-                  Color(0xFF06161A),
-                ],
-              ),
-            ),
-            child: SizedBox.expand(),
-          ),
+          const AppBackground(),
           SafeArea(
             child: Column(
               children: [

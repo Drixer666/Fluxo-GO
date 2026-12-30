@@ -10,6 +10,7 @@ import 'package:fluxo_go/features/products/presentation/providers/producto_provi
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
 import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
 import 'package:fluxo_go/features/users/presentation/widgets/pin_dialog.dart';
+import 'package:fluxo_go/core/animation/app_background.dart';
 
 /// Pantalla de inventario: alta de producto, selección, movimientos
 /// (entrada/salida/ajuste/devolución) e historial.
@@ -357,33 +358,7 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
     return Scaffold(
       body: Stack(
         children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF06110C),
-                  Color(0xFF0A0A0C),
-                  Color(0xFF06161A),
-                ],
-              ),
-            ),
-            child: SizedBox.expand(),
-          ),
-          const Positioned(
-            top: -90,
-            right: -70,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [Color(0x4D00FF9D), Color(0x0000FF9D)],
-                ),
-              ),
-              child: SizedBox(width: 280, height: 280),
-            ),
-          ),
+          const AppBackground(),
           SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),

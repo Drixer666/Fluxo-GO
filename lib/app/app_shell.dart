@@ -39,6 +39,8 @@ class AppShell extends StatelessWidget {
   ];
 
   void _onTap(int index) {
+    // Micro-feedback háptico al cambiar de tab (servicio estándar).
+    HapticFeedback.selectionClick();
     navigationShell.goBranch(
       index,
       initialLocation: index == navigationShell.currentIndex,
