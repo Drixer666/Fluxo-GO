@@ -322,12 +322,12 @@ class PosCartNotifier extends Notifier<PosState> {
     }
 
     int clienteRequerido() {
-      if (clienteId == null || clienteId! <= 0) {
+      if (clienteId == null || clienteId <= 0) {
         throw ValidationException(
           'Selecciona un cliente válido para el fiado',
         );
       }
-      return clienteId!;
+      return clienteId;
     }
 
     final List<PagoVenta> pagos;

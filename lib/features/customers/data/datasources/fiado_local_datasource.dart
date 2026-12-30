@@ -118,7 +118,7 @@ class FiadoLocalDatasource {
     return actualizado;
   }
 
-  FiadoCredito _toEntity(db.FiadoCredito row) {
+  FiadoCredito _toEntity(db.FiadosCredito row) {
     return FiadoCredito(
       id: row.id,
       clienteId: row.clienteId,
