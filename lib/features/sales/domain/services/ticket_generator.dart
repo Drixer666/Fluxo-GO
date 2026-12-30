@@ -1,4 +1,3 @@
-import '../../../../core/utils/currency.dart';
 import '../entities/venta.dart';
 
 /// Genera el comprobante/ticket de venta en texto plano monoespaciado.
@@ -10,6 +9,13 @@ class TicketGenerator {
   TicketGenerator._();
 
   static const int ancho = 38;
+
+  /// Monto determinista para el ticket: `toStringAsFixed(2)` produce
+  /// siempre "21.00". `CurrencyUtils.formatRaw` (intl con locale
+  /// 'es_PE') devuelve "21,00" cuando los datos de locale no están
+  /// cargados (entorno de test y app sin inicialización intl), y un
+  /// comprobante compartido no puede depender del estado del locale.
+  static String _monto(double valor) => valor.toStringAsFixed(2);
 
   /// Construye el ticket de [venta].
   ///
@@ -39,35 +45,35 @@ class TicketGenerator {
 
     for (final item in venta.items) {
       linea(_dosColumnas('${item.cantidad} x ${item.nombreSnapshot}',
-          CurrencyUtils.formatRaw(item.subtotal)));
+          _monto(item.subtotal)));
     }
 
     fino();
-    linea(_dosColumnas('Subtotal', CurrencyUtils.formatRaw(venta.subtotal)));
+    linea(_dosColumnas('Subtotal', _monto(venta.subtotal)));
     if (venta.descuento > 0) {
-      linea(_dosColumnas('Descuento', '-${CurrencyUtils.formatRaw(venta.descuento)}'));
+      linea(_dosColumnas('Descuento', '-${_monto(venta.descuento)}'));
     }
     if (venta.impuesto > 0) {
-      linea(_dosColumnas('Impuesto', CurrencyUtils.formatRaw(venta.impuesto)));
+      linea(_dosColumnas('Impuesto', _monto(venta.impuesto)));
     }
-    linea(_dosColumnas('TOTAL', CurrencyUtils.formatRaw(venta.total)));
+    linea(_dosColumnas('TOTAL', _monto(venta.total)));
     fino();
 
     linea('Pago: ${_etiquetaMetodo(venta.metodoPago)}');
     if (venta.pagos.length > 1) {
       for (final pago in venta.pagos) {
         linea('  ${_etiquetaMetodo(pago.metodoCodigo)}: '
-            '${CurrencyUtils.formatRaw(pago.monto)}');
+            '${_monto(pago.monto)}');
       }
     } else if (venta.pagos.length == 1) {
-      linea('Monto: ${CurrencyUtils.formatRaw(venta.pagos.single.monto)}');
+      linea('Monto: ${_monto(venta.pagos.single.monto)}');
     }
     if (venta.vuelto > 0) {
-      linea('Vuelto: ${CurrencyUtils.formatRaw(venta.vuelto)}');
+      linea('Vuelto: ${_monto(venta.vuelto)}');
     }
     if (venta.tieneSaldoPendiente) {
       linea('Saldo fiado pendiente: '
-          '${CurrencyUtils.formatRaw(venta.saldoPendiente)}');
+          '${_monto(venta.saldoPendiente)}');
     }
 
     fino();
