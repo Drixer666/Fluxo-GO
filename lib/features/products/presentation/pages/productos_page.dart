@@ -94,21 +94,6 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
     }).toList();
   }
 
-  Widget _titulo(String texto) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        texto,
-        style: const TextStyle(
-          color: AppTheme.accentCyan,
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.4,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final catalogo = ref.watch(catalogoProductosProvider);
