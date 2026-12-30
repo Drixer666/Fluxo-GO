@@ -226,10 +226,11 @@ class _UsuariosPageState extends ConsumerState<UsuariosPage> {
                     )
                   else if (_usuarios.isEmpty)
                     _cardBootstrap()
-                  else if (!haySesionAdmin)
+                  else if (sesion == null || !sesion.esAdmin)
                     _cardGate()
                   else ...[
-                    _cardSesion(sesion!),
+                    // sesion es no-null gracias al check directo del else-if.
+                    _cardSesion(sesion),
                     const SizedBox(height: 16),
                     _titulo('Usuarios (${_usuarios.length})'),
                     ..._usuarios.map(_tileUsuario),

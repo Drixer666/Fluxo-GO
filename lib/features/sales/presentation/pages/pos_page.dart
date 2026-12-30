@@ -498,7 +498,7 @@ class _PosPageState extends ConsumerState<PosPage> {
             onPressed: () async {
               Navigator.of(dialogContext).pop();
               try {
-                await Share.shareText(
+                await Share.share(
                   ticket,
                   subject: 'Comprobante $folio — Fluxo GO',
                 );

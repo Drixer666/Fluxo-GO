@@ -9,7 +9,7 @@ void main() {
 
   final fecha = DateTime(2026, 12, 30, 18, 30);
 
-  final arroz = ItemVenta(
+  const arroz = ItemVenta(
     productoId: 1,
     nombreSnapshot: 'Arroz',
     precioUnitario: 4.5,
@@ -18,7 +18,7 @@ void main() {
     descuentoLinea: 0,
   );
 
-  final aceite = ItemVenta(
+  const aceite = ItemVenta(
     productoId: 2,
     nombreSnapshot: 'Aceite',
     precioUnitario: 12.0,

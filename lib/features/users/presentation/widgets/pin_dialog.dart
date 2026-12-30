@@ -219,7 +219,7 @@ class _PinDialogState extends ConsumerState<_PinDialog> {
                   keyboardType: TextInputType.number,
                   maxLength: 8,
                   autofocus: true,
-                  decoration: InputDecoration(
+                  decoration: const InputDecoration(
                     labelText: 'PIN',
                     counterText: '',
                     prefixIcon: const Icon(
