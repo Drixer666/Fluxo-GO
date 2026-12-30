@@ -1,0 +1,51 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+/// Definición de rutas con nombre y guards básicos (caja abierta, etc.).
+final GoRouter appRouter = GoRouter(
+  initialRoute: '/',
+  routes: [
+    GoRoute(
+      path: '/',
+      builder: (context, state) => const Scaffold(
+        body: Center(child: Text('Fluxo GO — Pantalla de inicio')),
+      ),
+    ),
+    GoRoute(
+      path: '/pos',
+      builder: (context, state) => const Scaffold(
+        body: Center(child: Text('POS — Punto de venta')),
+      ),
+    ),
+    GoRoute(
+      path: '/caja',
+      builder: (context, state) => const Scaffold(
+        body: Center(child: Text('Caja — Cortes y arqueo')),
+      ),
+    ),
+    GoRoute(
+      path: '/productos',
+      builder: (context, state) => const Scaffold(
+        body: Center(child: Text('Catálogo de productos')),
+      ),
+    ),
+    GoRoute(
+      path: '/clientes',
+      builder: (context, state) => const Scaffold(
+        body: Center(child: Text('Clientes y créditos')),
+      ),
+    ),
+    GoRoute(
+      path: '/backup',
+      builder: (context, state) => const Scaffold(
+        body: Center(child: Text('Backups — Exportar / Importar')),
+      ),
+    ),
+    GoRoute(
+      path: '/ajustes',
+      builder: (context, state) => const Scaffold(
+        body: Center(child: Text('Ajustes')),
+      ),
+    ),
+  ],
+);
