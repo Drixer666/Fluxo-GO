@@ -72,12 +72,16 @@ class VentaRepositoryImpl implements VentaRepository {
     DateTime? desde,
     DateTime? hasta,
     bool? soloSincronizados,
+    String? metodoPago,
+    String? estado,
   }) async {
     try {
       return _datasource.listarVentasResumen(
         desde: desde,
         hasta: hasta,
         soloSincronizados: soloSincronizados,
+        metodoPago: metodoPago,
+        estado: estado,
       );
     } on DatabaseException {
       rethrow;
@@ -104,13 +108,27 @@ class VentaRepositoryImpl implements VentaRepository {
   }
 
   @override
-  Future<void> anularVenta(int ventaId) async {
-    // Bloqueado intencionalmente: sin reversión atómica de stock, caja y
-    // fiado no es seguro permitir anulación. Implementar cuando el datasource
-    // tenga la reversión dentro de una transacción de Drift.
-    throw DatabaseException(
-      'anularVenta bloqueado: reversión atómica no implementada (ventaId=$ventaId)',
-    );
+  Future<void> anularVenta({
+    required int ventaId,
+    required String motivo,
+    required int usuarioId,
+  }) async {
+    try {
+      await _datasource.anularVenta(
+        ventaId: ventaId,
+        motivo: motivo,
+        usuarioId: usuarioId,
+      );
+    } on DatabaseException {
+      rethrow;
+    } on ValidationException {
+      rethrow;
+    } catch (e, s) {
+      throw DatabaseException(
+        'Error anulando venta $ventaId: $e',
+        s,
+      );
+    }
   }
 }
 

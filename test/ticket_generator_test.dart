@@ -109,6 +109,47 @@ void main() {
     expect(ticket, contains('15.00'));
   });
 
+  test('ticket de venta anulada muestra banner y motivo', () {
+    final venta = Venta(
+      folio: 'V-004',
+      tipo: 'venta',
+      cajaId: 1,
+      usuarioId: 1,
+      subtotal: 9.0,
+      descuento: 0,
+      impuesto: 0,
+      total: 9.0,
+      metodoPago: 'efectivo',
+      montoPagado: 9.0,
+      saldoPendiente: 0,
+      vuelto: 0,
+      estado: 'anulada',
+      sincronizado: false,
+      fecha: fecha,
+      motivoAnulacion: 'Cobro duplicado',
+      fechaAnulacion: fecha.add(const Duration(hours: 2)),
+      anuladaPorId: 2,
+      items: [arroz],
+      pagos: [
+        PagoVenta(
+          ventaId: 1,
+          metodoCodigo: 'efectivo',
+          monto: 9.0,
+          montoRecibido: 9.0,
+          vuelto: 0,
+          estadoVerificacion: 'verificado',
+          fecha: fecha,
+        ),
+      ],
+    );
+
+    final ticket = TicketGenerator.generar(venta: venta);
+
+    expect(ticket, contains('ANULADA'));
+    expect(ticket, contains('Cobro duplicado'));
+    expect(ticket, contains('V-004'));
+  });
+
   test('ticket mixto desglosa cada método de pago', () {
     final venta = Venta(
       folio: 'V-003',

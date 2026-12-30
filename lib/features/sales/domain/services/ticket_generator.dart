@@ -35,6 +35,13 @@ class TicketGenerator {
     separador();
     linea(_centro('FLUXO GO'));
     linea(_centro(venta.tipo == 'fiado' ? 'Comprobante de fiado' : 'Comprobante de venta'));
+    if (venta.estaAnulada) {
+      linea(_centro('** VENTA ANULADA **'));
+      final motivo = venta.motivoAnulacion;
+      if (motivo != null && motivo.trim().isNotEmpty) {
+        linea(_centro('Motivo: ${motivo.trim()}'));
+      }
+    }
     separador();
     linea('Folio  : ${venta.folio}');
     linea('Fecha  : ${_fecha(venta.fecha)}');
@@ -59,10 +66,10 @@ class TicketGenerator {
     linea(_dosColumnas('TOTAL', _monto(venta.total)));
     fino();
 
-    linea('Pago: ${_etiquetaMetodo(venta.metodoPago)}');
+    linea('Pago: ${etiquetaMetodo(venta.metodoPago)}');
     if (venta.pagos.length > 1) {
       for (final pago in venta.pagos) {
-        linea('  ${_etiquetaMetodo(pago.metodoCodigo)}: '
+        linea('  ${etiquetaMetodo(pago.metodoCodigo)}: '
             '${_monto(pago.monto)}');
       }
     } else if (venta.pagos.length == 1) {
@@ -107,7 +114,9 @@ class TicketGenerator {
         '${dos(f.hour)}:${dos(f.minute)}';
   }
 
-  static String _etiquetaMetodo(String codigo) {
+  /// Etiqueta legible de un método de pago (reutilizada por la
+  /// pantalla de detalle de venta).
+  static String etiquetaMetodo(String codigo) {
     switch (codigo) {
       case 'efectivo':
         return 'Efectivo';

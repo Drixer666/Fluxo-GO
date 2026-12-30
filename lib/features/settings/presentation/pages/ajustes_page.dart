@@ -198,6 +198,13 @@ class AjustesPage extends ConsumerWidget {
                   ),
                   _tile(
                     context,
+                    icon: Icons.receipt_long_rounded,
+                    titulo: 'Historial de ventas',
+                    subtitulo: 'Filtros por fecha, método y estado',
+                    ruta: '/historial',
+                  ),
+                  _tile(
+                    context,
                     icon: Icons.admin_panel_settings_rounded,
                     titulo: 'Usuarios y roles',
                     subtitulo: 'Admin y cajero con PIN',

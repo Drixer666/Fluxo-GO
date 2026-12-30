@@ -246,6 +246,9 @@ class VentaLocalDatasource {
       estado: ventaRow.estado,
       sincronizado: ventaRow.sincronizado,
       fecha: ventaRow.fecha,
+      motivoAnulacion: ventaRow.motivoAnulacion,
+      fechaAnulacion: ventaRow.fechaAnulacion,
+      anuladaPorId: ventaRow.anuladaPorId,
       items: items
           .map((i) => ItemVenta(
                 productoId: i.productoId,
@@ -317,11 +320,14 @@ class VentaLocalDatasource {
 
   /// Listado ligero de ventas resumen sin ítems ni pagos detallados.
   ///
-  /// Filtros opcionales por rango de fechas y estado de sincronización.
+  /// Filtros opcionales por rango de fechas, sincronización, método de
+  /// pago y estado. Orden: más recientes primero.
   Future<List<VentaResumen>> listarVentasResumen({
     DateTime? desde,
     DateTime? hasta,
     bool? soloSincronizados,
+    String? metodoPago,
+    String? estado,
   }) async {
     final query = _database.select(_database.ventas);
 
@@ -334,8 +340,15 @@ class VentaLocalDatasource {
     if (soloSincronizados != null) {
       query.where((t) => t.sincronizado.equals(soloSincronizados));
     }
+    if (metodoPago != null && metodoPago.isNotEmpty) {
+      query.where((t) => t.metodoPago.equals(metodoPago));
+    }
+    if (estado != null && estado.isNotEmpty) {
+      query.where((t) => t.estado.equals(estado));
+    }
 
     final rows = await query.get();
+    rows.sort((a, b) => b.fecha.compareTo(a.fecha));
 
     return rows
         .map((r) => VentaResumen(
@@ -368,15 +381,161 @@ class VentaLocalDatasource {
         );
   }
 
-  /// Anula una venta (revierte stock, caja y fiado de forma atómica).
+  /// Anula una venta de forma atómica, conservando el registro completo.
   ///
-  /// Implementación pendiente: debe ejecutarse dentro de una transacción de Drift
-  /// que restaure `productos.stockActual`, `caja.saldo_actual` y
-  /// `fiados_creditos.saldo` según los movimientos registrados.
-  Future<void> anularVenta(int ventaId) async {
+  /// Es el espejo inverso de [registrarVenta]:
+  /// 1. Valida que la venta exista y esté vigente ('completada').
+  /// 2. Devuelve el stock de cada ítem (`stockActual + cantidad`) y
+  ///    registra el movimiento inverso `tipo = 'anulacion'`. La reversión
+  ///    es aditiva: nunca bloquea por stock negativo (regla de la app).
+  /// 3. Marca `ventas.estado = 'anulada'` con motivo, fecha y quién
+  ///    (traza histórica; la venta NO se borra).
+  /// 4. Resta de `cajas.saldo_actual` el monto de los pagos cuyos métodos
+  ///    afectan caja física — solo si ese turno sigue abierto. Un corte
+  ///    cerrado es un registro histórico y no se reescribe.
+  /// 5. Si era fiado: marca el fiado como 'anulado' con saldo 0 y resta
+  ///    la deuda pendiente de `clientes.deudaTotal` (clamp a 0). Los
+  ///    abonos ya cobrados no se devuelven automáticamente.
+  ///
+  /// Lanza [ValidationException] si la venta ya fue anulada o no tiene
+  /// sentido la operación; [DatabaseException] si faltan datos.
+  Future<void> anularVenta({
+    required int ventaId,
+    required String motivo,
+    required int usuarioId,
+  }) async {
     await _database.transaction(() async {
-      // TODO: Implementar reversión atómica de stock, caja y fiado.
-      throw DatabaseException('anularVenta no implementado aún');
+      // --- 1. Venta existe y está vigente ---
+      final ventaRow = await (_database.select(_database.ventas)
+            ..where((t) => t.id.equals(ventaId)))
+          .getSingleOrNull();
+      if (ventaRow == null) {
+        throw DatabaseException('Venta no encontrada: id=$ventaId');
+      }
+      if (ventaRow.estado == 'anulada') {
+        throw ValidationException(
+          'La venta ${ventaRow.folio} ya fue anulada',
+        );
+      }
+      final motivoTexto = motivo.trim();
+
+      // --- 2. Devolver stock y registrar movimiento inverso ---
+      final items = await (_database.select(_database.itemsVenta)
+            ..where((t) => t.ventaId.equals(ventaId)))
+          .get();
+
+      for (final item in items) {
+        final producto = await (_database.select(_database.productos)
+              ..where((t) => t.id.equals(item.productoId)))
+            .getSingleOrNull();
+        if (producto == null) {
+          throw DatabaseException(
+            'Producto no encontrado: id=${item.productoId}',
+          );
+        }
+
+        final stockAnterior = producto.stockActual;
+        final stockNuevo = stockAnterior + item.cantidad;
+
+        await (_database.update(_database.productos)
+              ..where((t) => t.id.equals(producto.id)))
+            .write(
+              db.ProductosCompanion(
+                stockActual: Value(stockNuevo),
+                updatedAt: Value(DateTime.now()),
+                version: Value(producto.version + 1),
+              ),
+            );
+
+        await _database.into(_database.movimientosStock).insert(
+              db.MovimientosStockCompanion(
+                productoId: Value(item.productoId),
+                tipo: const Value('anulacion'),
+                cantidad: Value(item.cantidad),
+                stockAnterior: Value(stockAnterior),
+                stockNuevo: Value(stockNuevo),
+                motivo: Value('Anulación ${ventaRow.folio}: $motivoTexto'),
+                referenciaId: Value(ventaId),
+                usuarioId: Value(usuarioId),
+                fecha: Value(DateTime.now()),
+              ),
+            );
+      }
+
+      // --- 3. Marcar como anulada (nunca borrar) ---
+      await (_database.update(_database.ventas)
+            ..where((t) => t.id.equals(ventaId)))
+          .write(
+        db.VentasCompanion(
+          estado: const Value('anulada'),
+          motivoAnulacion: Value(motivoTexto),
+          fechaAnulacion: Value(DateTime.now()),
+          anuladaPorId: Value(usuarioId),
+        ),
+      );
+
+      // --- 4. Revertir caja física (solo turno abierto) ---
+      final pagos = await (_database.select(_database.pagosVenta)
+            ..where((t) => t.ventaId.equals(ventaId)))
+          .get();
+
+      double montoCajaFisica = 0;
+      for (final pago in pagos) {
+        final metodo = await (_database.select(_database.metodosPago)
+              ..where((t) => t.codigo.equals(pago.metodoCodigo)))
+            .getSingleOrNull();
+        if (metodo != null && metodo.afectaCajaFisica) {
+          montoCajaFisica += pago.monto;
+        }
+      }
+
+      if (montoCajaFisica > 0) {
+        final caja = await (_database.select(_database.cajas)
+              ..where((t) => t.id.equals(ventaRow.cajaId)))
+            .getSingleOrNull();
+        if (caja != null && caja.estado == 'abierta') {
+          await (_database.update(_database.cajas)
+                ..where((t) => t.id.equals(caja.id)))
+              .write(
+                db.CajasCompanion(
+                  saldoActual: Value(caja.saldoActual - montoCajaFisica),
+                ),
+              );
+        }
+      }
+
+      // --- 5. Cancelar deuda fiada de esta venta ---
+      if (ventaRow.tipo == 'fiado' && ventaRow.clienteId != null) {
+        final fiado = await (_database.select(_database.fiadosCreditos)
+              ..where((t) => t.ventaId.equals(ventaId)))
+            .getSingleOrNull();
+        if (fiado != null) {
+          final saldoPendiente = fiado.saldo;
+
+          await (_database.update(_database.fiadosCreditos)
+                ..where((t) => t.id.equals(fiado.id)))
+              .write(
+                const db.FiadosCreditosCompanion(
+                  estado: Value('anulado'),
+                  saldo: Value(0),
+                ),
+              );
+
+          final cliente = await (_database.select(_database.clientes)
+                ..where((t) => t.id.equals(ventaRow.clienteId)))
+              .getSingleOrNull();
+          if (cliente != null) {
+            final nuevaDeuda = cliente.deudaTotal - saldoPendiente;
+            await (_database.update(_database.clientes)
+                  ..where((t) => t.id.equals(cliente.id)))
+                .write(
+                  db.ClientesCompanion(
+                    deudaTotal: Value(nuevaDeuda < 0 ? 0 : nuevaDeuda),
+                  ),
+                );
+          }
+        }
+      }
     });
   }
 }

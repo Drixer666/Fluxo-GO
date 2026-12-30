@@ -13,6 +13,7 @@ import 'package:fluxo_go/features/customers/domain/usecases/buscar_clientes.dart
 import 'package:fluxo_go/features/customers/domain/usecases/crear_cliente.dart';
 import 'package:fluxo_go/features/customers/domain/usecases/listar_clientes.dart';
 import 'package:fluxo_go/features/customers/domain/usecases/listar_fiados.dart';
+import 'package:fluxo_go/features/customers/domain/usecases/obtener_cliente_por_id.dart';
 import 'package:fluxo_go/features/customers/domain/usecases/registrar_abono.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
 
@@ -48,6 +49,11 @@ final actualizarClienteProvider = Provider<ActualizarCliente>((ref) {
 });
 
 /// Caso de uso: listar clientes.
+/// Caso de uso: obtener cliente por id (detalle de venta).
+final obtenerClientePorIdProvider = Provider<ObtenerClientePorId>((ref) {
+  return ObtenerClientePorId(ref.watch(clienteRepositoryProvider));
+});
+
 final listarClientesProvider = Provider<ListarClientes>((ref) {
   return ListarClientes(ref.watch(clienteRepositoryProvider));
 });

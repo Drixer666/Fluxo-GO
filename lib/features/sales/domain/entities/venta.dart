@@ -34,6 +34,11 @@ class Venta extends Equatable {
   final bool sincronizado;
   final DateTime fecha;
 
+  // Traza de anulación (esquema v2). Nulas mientras la venta esté vigente.
+  final String? motivoAnulacion;
+  final DateTime? fechaAnulacion;
+  final int? anuladaPorId;
+
   final List<ItemVenta> items;
   final List<PagoVenta> pagos;
 
@@ -55,9 +60,15 @@ class Venta extends Equatable {
     required this.estado,
     required this.sincronizado,
     required this.fecha,
+    this.motivoAnulacion,
+    this.fechaAnulacion,
+    this.anuladaPorId,
     this.items = const [],
     this.pagos = const [],
   });
+
+  /// La venta fue anulada (se conserva el registro completo).
+  bool get estaAnulada => estado == 'anulada';
 
   /// Suma de montos de todos los pagos registrados.
   double get totalPagos => pagos.fold<double>(0, (prev, p) => prev + p.monto);
@@ -89,6 +100,9 @@ class Venta extends Equatable {
     String? estado,
     bool? sincronizado,
     DateTime? fecha,
+    String? motivoAnulacion,
+    DateTime? fechaAnulacion,
+    int? anuladaPorId,
     List<ItemVenta>? items,
     List<PagoVenta>? pagos,
   }) {
@@ -110,6 +124,9 @@ class Venta extends Equatable {
       estado: estado ?? this.estado,
       sincronizado: sincronizado ?? this.sincronizado,
       fecha: fecha ?? this.fecha,
+      motivoAnulacion: motivoAnulacion ?? this.motivoAnulacion,
+      fechaAnulacion: fechaAnulacion ?? this.fechaAnulacion,
+      anuladaPorId: anuladaPorId ?? this.anuladaPorId,
       items: items ?? this.items,
       pagos: pagos ?? this.pagos,
     );
@@ -134,6 +151,9 @@ class Venta extends Equatable {
         estado,
         sincronizado,
         fecha,
+        motivoAnulacion,
+        fechaAnulacion,
+        anuladaPorId,
         items,
         pagos,
       ];

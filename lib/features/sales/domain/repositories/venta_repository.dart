@@ -83,16 +83,30 @@ abstract class VentaRepository {
 
   /// Listado ligero de ventas sin ítems ni pagos detallados.
   ///
-  /// Filtros opcionales por rango de fechas y estado de sincronización.
+  /// Filtros opcionales por rango de fechas, estado de sincronización,
+  /// método de pago y estado de la venta ('completada' | 'anulada').
   Future<List<VentaResumen>> listarVentasResumen({
     DateTime? desde,
     DateTime? hasta,
     bool? soloSincronizados,
+    String? metodoPago,
+    String? estado,
   });
 
   /// Marca una venta como sincronizada con el servidor remoto.
   Future<void> marcarSincronizada(int ventaId);
 
-  /// Anula una venta (lógica de restauración de stock en implementación).
-  Future<void> anularVenta(int ventaId);
+  /// Anula una venta de forma atómica, conservando el registro:
+  /// - marca `ventas.estado = 'anulada'` con motivo, fecha y quién;
+  /// - devuelve el stock de cada ítem y registra el movimiento inverso;
+  /// - resta de la caja el monto de los métodos que la afectan
+  ///   (solo si el turno sigue abierto; un corte cerrado es histórico);
+  /// - cancela la deuda pendiente en `fiados_creditos` y `clientes`.
+  ///
+  /// Lanza [ValidationException] si la venta no existe o ya fue anulada.
+  Future<void> anularVenta({
+    required int ventaId,
+    required String motivo,
+    required int usuarioId,
+  });
 }

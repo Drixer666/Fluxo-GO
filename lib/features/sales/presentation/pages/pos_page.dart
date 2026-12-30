@@ -13,6 +13,7 @@ import 'package:fluxo_go/features/sales/domain/repositories/venta_repository.dar
 import 'package:fluxo_go/features/sales/domain/services/ticket_generator.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
 import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
+import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Pantalla de punto de venta (POS).
@@ -1444,6 +1445,18 @@ class _PosPageState extends ConsumerState<PosPage> {
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: () => context.push('/historial'),
+                            icon: const Icon(
+                              Icons.history_rounded,
+                              color: AppTheme.accentCyan,
+                              size: 18,
+                            ),
+                            label: const Text(
+                              'Ver historial completo con filtros',
+                              style: TextStyle(color: AppTheme.accentCyan),
                             ),
                           ),
                           const SizedBox(height: 10),

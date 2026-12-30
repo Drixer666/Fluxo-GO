@@ -12,6 +12,7 @@ import 'package:fluxo_go/features/sales/domain/entities/item_venta.dart';
 import 'package:fluxo_go/features/sales/domain/entities/pago_venta.dart';
 import 'package:fluxo_go/features/sales/domain/entities/venta.dart';
 import 'package:fluxo_go/features/sales/domain/repositories/venta_repository.dart';
+import 'package:fluxo_go/features/sales/domain/usecases/anular_venta.dart';
 import 'package:fluxo_go/features/sales/domain/usecases/listar_ventas.dart';
 import 'package:fluxo_go/features/sales/domain/usecases/obtener_venta_por_folio.dart';
 import 'package:fluxo_go/features/sales/domain/usecases/registrar_venta.dart';
@@ -47,6 +48,16 @@ final obtenerVentaPorFolioProvider = Provider<ObtenerVentaPorFolio>((ref) {
 final listarVentasProvider = Provider<ListarVentas>((ref) {
   return ListarVentas(ref.watch(ventaRepositoryProvider));
 });
+
+/// Caso de uso: anular venta (reversión atómica de stock/caja/fiados).
+final anularVentaProvider = Provider<AnularVenta>((ref) {
+  return AnularVenta(ref.watch(ventaRepositoryProvider));
+});
+
+/// Contador de refresco del historial: la pantalla de detalle lo
+/// incrementa tras una anulación y [HistorialVentasPage] se recarga
+/// al escucharlo (sin acoplar navegación entre pantallas).
+final historialRefreshProvider = StateProvider<int>((ref) => 0);
 
 /// Feedback sonoro del POS (éxito / error / alerta).
 final soundFeedbackProvider = Provider<SoundFeedback>((ref) {

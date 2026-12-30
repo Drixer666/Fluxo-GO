@@ -104,6 +104,12 @@ class Ventas extends Table {
   TextColumn get estado => text().withDefault(const Constant('completada'))();
   BoolColumn get sincronizado => boolean().withDefault(const Constant(false))();
   DateTimeColumn get fecha => dateTime().clientDefault(() => DateTime.now())();
+
+  // === Traza de anulación (esquema v2): nunca se borra una venta,
+  // se marca y se registra quién, cuándo y por qué. ===
+  TextColumn? get motivoAnulacion => text().nullable()();
+  DateTimeColumn? get fechaAnulacion => dateTime().nullable()();
+  IntColumn? get anuladaPorId => integer().nullable().references(Usuarios, #id)();
 }
 
 class ItemsVenta extends Table {
@@ -218,12 +224,21 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (Migrator m) async {
       await m.createAll();
+    },
+    onUpgrade: (Migrator m, int oldVersion, int newVersion) async {
+      // v1 -> v2: traza de anulación en ventas (columnas nullable,
+      // no destructivo: las ventas existentes quedan con null).
+      if (oldVersion < 2) {
+        await m.addColumn(ventas, ventas.motivoAnulacion);
+        await m.addColumn(ventas, ventas.fechaAnulacion);
+        await m.addColumn(ventas, ventas.anuladaPorId);
+      }
     },
   );
 }
