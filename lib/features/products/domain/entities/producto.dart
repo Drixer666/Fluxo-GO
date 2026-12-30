@@ -1,0 +1,98 @@
+import 'package:equatable/equatable.dart';
+
+/// Entidad de dominio: producto del catálogo.
+///
+/// Espejo de la tabla `productos` de Drift. No depende de Flutter ni Drift;
+/// se mapea desde/hacia la fila de base de datos en la capa data.
+///
+/// - `codigoBarras` actúa como SKU/código de barras (único en BD).
+/// - `stockActual` puede quedar negativo tras una venta: eso se maneja
+///   en Ventas con `stockNegativo` por ítem, sin bloquear el cobro.
+class Producto extends Equatable {
+  final int? id;
+  final String codigoBarras;
+  final String nombre;
+  final String? descripcion;
+  final double precioCosto;
+  final double precioVenta;
+  final int stockActual;
+  final int stockMinimo;
+  final int? categoriaId;
+  final String unidad;
+  final bool activo;
+  final int version;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  const Producto({
+    this.id,
+    required this.codigoBarras,
+    required this.nombre,
+    this.descripcion,
+    this.precioCosto = 0,
+    required this.precioVenta,
+    this.stockActual = 0,
+    this.stockMinimo = 0,
+    this.categoriaId,
+    this.unidad = 'und',
+    this.activo = true,
+    this.version = 1,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  /// Stock bajo mínimo (alerta visual en catálogo/POS, no bloqueante).
+  bool get stockBajo => stockActual <= stockMinimo;
+
+  Producto copyWith({
+    int? id,
+    String? codigoBarras,
+    String? nombre,
+    String? descripcion,
+    double? precioCosto,
+    double? precioVenta,
+    int? stockActual,
+    int? stockMinimo,
+    int? categoriaId,
+    String? unidad,
+    bool? activo,
+    int? version,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) {
+    return Producto(
+      id: id ?? this.id,
+      codigoBarras: codigoBarras ?? this.codigoBarras,
+      nombre: nombre ?? this.nombre,
+      descripcion: descripcion ?? this.descripcion,
+      precioCosto: precioCosto ?? this.precioCosto,
+      precioVenta: precioVenta ?? this.precioVenta,
+      stockActual: stockActual ?? this.stockActual,
+      stockMinimo: stockMinimo ?? this.stockMinimo,
+      categoriaId: categoriaId ?? this.categoriaId,
+      unidad: unidad ?? this.unidad,
+      activo: activo ?? this.activo,
+      version: version ?? this.version,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+        id,
+        codigoBarras,
+        nombre,
+        descripcion,
+        precioCosto,
+        precioVenta,
+        stockActual,
+        stockMinimo,
+        categoriaId,
+        unidad,
+        activo,
+        version,
+        createdAt,
+        updatedAt,
+      ];
+}

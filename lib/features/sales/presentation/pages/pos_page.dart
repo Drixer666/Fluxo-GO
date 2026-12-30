@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
+import 'package:fluxo_go/features/products/presentation/providers/producto_providers.dart';
 import 'package:fluxo_go/features/sales/domain/repositories/venta_repository.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
 
@@ -37,6 +38,8 @@ class _PosPageState extends ConsumerState<PosPage> {
   final _mixtoEfectivoCtrl = TextEditingController();
   final _mixtoDigitalCtrl = TextEditingController();
   final _folioCtrl = TextEditingController();
+  final _busquedaCtrl = TextEditingController();
+  String _busquedaQuery = '';
 
   List<VentaResumen> _recientes = const [];
   bool _cargandoRecientes = false;
@@ -57,6 +60,7 @@ class _PosPageState extends ConsumerState<PosPage> {
     _mixtoEfectivoCtrl.dispose();
     _mixtoDigitalCtrl.dispose();
     _folioCtrl.dispose();
+    _busquedaCtrl.dispose();
     super.dispose();
   }
 
@@ -271,6 +275,82 @@ class _PosPageState extends ConsumerState<PosPage> {
     );
   }
 
+  /// Resultados de búsqueda en catálogo. Solo se invoca (y por tanto solo
+  /// se consulta la BD) cuando el texto de búsqueda no está vacío.
+  Widget _resultadosCatalogo() {
+    final resultados = ref.watch(busquedaProductosProvider(_busquedaQuery));
+    return resultados.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Center(
+          child: SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      ),
+      error: (e, _) => Text(
+        'No se pudo buscar en el catálogo: $e',
+        style: const TextStyle(color: AppTheme.accentDanger, fontSize: 13),
+      ),
+      data: (productos) {
+        if (productos.isEmpty) {
+          return const Text(
+            'Sin resultados para la búsqueda.',
+            style: TextStyle(color: Colors.white70, fontSize: 13),
+          );
+        }
+        return Column(
+          children: productos.take(8).map((p) {
+            return ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                Icons.inventory_2_outlined,
+                color: p.stockBajo
+                    ? AppTheme.accentDanger
+                    : AppTheme.accentCyan,
+              ),
+              title: Text(
+                p.nombre,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                '${p.codigoBarras} · ${CurrencyUtils.format(p.precioVenta)} · Stock: ${p.stockActual}',
+                style: TextStyle(
+                  color: p.stockBajo
+                      ? AppTheme.accentDanger
+                      : Colors.white70,
+                  fontSize: 12,
+                ),
+              ),
+              trailing: const Icon(
+                Icons.add_circle_outline,
+                color: AppTheme.accentGreen,
+              ),
+              onTap: () {
+                ref.read(posCartProvider.notifier).addLine(
+                      CartLine(
+                        productoId: p.id!,
+                        codigoBarras: p.codigoBarras,
+                        nombre: p.nombre,
+                        precioUnitario: p.precioVenta,
+                        cantidad: 1,
+                        stockDisponible: p.stockActual,
+                      ),
+                    );
+              },
+            );
+          }).toList(),
+        );
+      },
+    );
+  }
+
   Widget _filaTotal(String label, String valor, {bool destacado = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
@@ -412,6 +492,37 @@ class _PosPageState extends ConsumerState<PosPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _titulo('Agregar producto'),
+                          TextField(
+                            controller: _busquedaCtrl,
+                            decoration: const InputDecoration(
+                              labelText:
+                                  'Buscar en catálogo (SKU, código o nombre)',
+                              prefixIcon: Icon(
+                                Icons.search_rounded,
+                                color: AppTheme.accentGreen,
+                              ),
+                            ),
+                            onChanged: (v) =>
+                                setState(() => _busquedaQuery = v.trim()),
+                          ),
+                          const SizedBox(height: 10),
+                          if (_busquedaQuery.isEmpty)
+                            const Text(
+                              'Escribe para buscar en el catálogo local y '
+                              'toca un resultado para agregarlo al carrito.',
+                              style: TextStyle(
+                                color: Colors.white54,
+                                fontSize: 12,
+                              ),
+                            )
+                          else
+                            _resultadosCatalogo(),
+                          const SizedBox(height: 14),
+                          const Text(
+                            'o agrégalo manualmente:',
+                            style: TextStyle(color: Colors.white70),
+                          ),
+                          const SizedBox(height: 10),
                           TextField(
                             controller: _productoIdCtrl,
                             keyboardType: TextInputType.number,

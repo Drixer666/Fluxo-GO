@@ -213,6 +213,10 @@ class Backups extends Table {
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
+  /// Constructor para tests con un executor en memoria, p. ej.
+  /// `AppDatabase.forTesting(NativeDatabase.memory())`.
+  AppDatabase.forTesting(QueryExecutor executor) : super(executor);
+
   @override
   int get schemaVersion => 1;
 

@@ -1,0 +1,133 @@
+import 'package:drift/drift.dart';
+import 'package:fluxo_go/core/errors/app_exception.dart';
+import 'package:fluxo_go/database/app_database.dart' as db;
+import 'package:fluxo_go/features/products/domain/entities/producto.dart';
+
+/// Implementación local (Drift) de acceso a datos del catálogo.
+class ProductoLocalDatasource {
+  final db.AppDatabase _database;
+
+  ProductoLocalDatasource(this._database);
+
+  /// Inserta el producto y devuelve la entidad persistida (con id).
+  Future<Producto> crear(Producto producto) async {
+    final ahora = DateTime.now();
+    final id = await _database.into(_database.productos).insert(
+          db.ProductosCompanion(
+            codigoBarras: Value(producto.codigoBarras),
+            nombre: Value(producto.nombre),
+            descripcion: Value(producto.descripcion),
+            precioCosto: Value(producto.precioCosto),
+            precioVenta: Value(producto.precioVenta),
+            stockActual: Value(producto.stockActual),
+            stockMinimo: Value(producto.stockMinimo),
+            categoriaId: Value(producto.categoriaId),
+            unidad: Value(producto.unidad),
+            activo: Value(producto.activo),
+            version: Value(producto.version),
+            createdAt: Value(ahora),
+            updatedAt: Value(ahora),
+          ),
+        );
+
+    final row = await (_database.select(_database.productos)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) {
+      throw DatabaseException('No se pudo obtener el producto creado');
+    }
+    return _toEntity(row);
+  }
+
+  /// Actualiza todos los campos mutables; incrementa `version`.
+  Future<Producto> actualizar(Producto producto) async {
+    final id = producto.id;
+    if (id == null) {
+      throw DatabaseException('Se requiere id para actualizar el producto');
+    }
+
+    final existente =
+        await (_database.select(_database.productos)..where((t) => t.id.equals(id)))
+            .getSingleOrNull();
+    if (existente == null) {
+      throw DatabaseException('Producto no encontrado: id=$id');
+    }
+
+    await (_database.update(_database.productos)
+          ..where((t) => t.id.equals(id)))
+        .write(
+      db.ProductosCompanion(
+        codigoBarras: Value(producto.codigoBarras),
+        nombre: Value(producto.nombre),
+        descripcion: Value(producto.descripcion),
+        precioCosto: Value(producto.precioCosto),
+        precioVenta: Value(producto.precioVenta),
+        stockActual: Value(producto.stockActual),
+        stockMinimo: Value(producto.stockMinimo),
+        categoriaId: Value(producto.categoriaId),
+        unidad: Value(producto.unidad),
+        activo: Value(producto.activo),
+        version: Value(existente.version + 1),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+
+    final row =
+        await (_database.select(_database.productos)..where((t) => t.id.equals(id)))
+            .getSingleOrNull();
+    if (row == null) {
+      throw DatabaseException('No se pudo obtener el producto actualizado');
+    }
+    return _toEntity(row);
+  }
+
+  /// Lista productos; por defecto solo activos.
+  Future<List<Producto>> listar({bool soloActivos = true}) async {
+    final query = _database.select(_database.productos);
+    if (soloActivos) {
+      query.where((t) => t.activo.equals(true));
+    }
+    final rows = await query.get();
+    return rows.map(_toEntity).toList();
+  }
+
+  /// Busca por SKU/código de barras o nombre (parcial). Solo activos.
+  Future<List<Producto>> buscar(String query) async {
+    final patron = '%${query.trim()}%';
+    final rows = await (_database.select(_database.productos)
+          ..where(
+            (t) =>
+                (t.codigoBarras.like(patron) | t.nombre.like(patron)) &
+                t.activo.equals(true),
+          ))
+        .get();
+    return rows.map(_toEntity).toList();
+  }
+
+  /// Obtiene por código de barras exacto (sin importar espacios extremos).
+  Future<Producto?> obtenerPorCodigo(String codigoBarras) async {
+    final row = await (_database.select(_database.productos)
+          ..where((t) => t.codigoBarras.equals(codigoBarras.trim())))
+        .getSingleOrNull();
+    return row == null ? null : _toEntity(row);
+  }
+
+  Producto _toEntity(db.Producto row) {
+    return Producto(
+      id: row.id,
+      codigoBarras: row.codigoBarras,
+      nombre: row.nombre,
+      descripcion: row.descripcion,
+      precioCosto: row.precioCosto,
+      precioVenta: row.precioVenta,
+      stockActual: row.stockActual,
+      stockMinimo: row.stockMinimo,
+      categoriaId: row.categoriaId,
+      unidad: row.unidad,
+      activo: row.activo,
+      version: row.version,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    );
+  }
+}
