@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // HapticFeedback (no lo re-exporta material)
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';

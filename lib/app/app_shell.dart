@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // HapticFeedback (no lo re-exporta material)
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:go_router/go_router.dart';
 
