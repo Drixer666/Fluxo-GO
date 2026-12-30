@@ -505,7 +505,10 @@ class VentaLocalDatasource {
       }
 
       // --- 5. Cancelar deuda fiada de esta venta ---
-      if (ventaRow.tipo == 'fiado' && ventaRow.clienteId != null) {
+      // Local no nullable: el check en el if compuesto no promueve
+      // el campo de la fila (int? -> int en .equals()).
+      final clienteIdVenta = ventaRow.clienteId;
+      if (ventaRow.tipo == 'fiado' && clienteIdVenta != null) {
         final fiado = await (_database.select(_database.fiadosCreditos)
               ..where((t) => t.ventaId.equals(ventaId)))
             .getSingleOrNull();
@@ -522,7 +525,7 @@ class VentaLocalDatasource {
               );
 
           final cliente = await (_database.select(_database.clientes)
-                ..where((t) => t.id.equals(ventaRow.clienteId)))
+                ..where((t) => t.id.equals(clienteIdVenta)))
               .getSingleOrNull();
           if (cliente != null) {
             final nuevaDeuda = cliente.deudaTotal - saldoPendiente;
