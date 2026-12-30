@@ -69,6 +69,8 @@ class _FakeProductoRepository implements ProductoRepository {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('casos de uso con repositorio fake', () {
     late _FakeProductoRepository repo;
 
