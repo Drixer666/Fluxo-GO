@@ -13,7 +13,7 @@ part 'app_database.g.dart';
 class Categorias extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get nombre => text().withLength(min: 1, max: 100)();
-  TextColumn? get colorHex => text().nullable()();
+  TextColumn? get colorHex => text();
   BoolColumn get activo => boolean().withDefault(const Constant(true))();
   DateTimeColumn get createdAt => dateTime().clientDefault(() => DateTime.now())();
 }
@@ -22,12 +22,12 @@ class Productos extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get codigoBarras => text().unique()();
   TextColumn get nombre => text().withLength(min: 1, max: 200)();
-  TextColumn? get descripcion => text().nullable()();
+  TextColumn? get descripcion => text();
   RealColumn get precioCosto => real().withDefault(const Constant(0))();
   RealColumn get precioVenta => real().withDefault(const Constant(0))();
   IntColumn get stockActual => integer().withDefault(const Constant(0))();
   IntColumn get stockMinimo => integer().withDefault(const Constant(0))();
-  IntColumn? get categoriaId => integer().nullable().references(Categorias, #id)();
+  IntColumn? get categoriaId => integer().references(Categorias, #id);
   TextColumn get unidad => text().withDefault(const Constant('und'))();
   BoolColumn get activo => boolean().withDefault(const Constant(true))();
   IntColumn get version => integer().withDefault(const Constant(1))();
@@ -58,15 +58,15 @@ class Cajas extends Table {
   RealColumn get saldoInicial => real().withDefault(const Constant(0))();
   RealColumn get saldoActual => real().withDefault(const Constant(0))();
   IntColumn get usuarioId => integer().references(Usuarios, #id)();
-  DateTimeColumn? get fechaApertura => dateTime().nullable()();
-  DateTimeColumn? get fechaCierre => dateTime().nullable()();
+  DateTimeColumn? get fechaApertura => dateTime();
+  DateTimeColumn? get fechaCierre => dateTime();
 }
 
 class Clientes extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get nombre => text().withLength(min: 1, max: 200)();
-  TextColumn? get telefono => text().nullable(); // NULL permitido, sin UNIQUE estricto
-  TextColumn? get direccion => text().nullable()();
+  TextColumn? get telefono => text(); // NULL permitido, sin UNIQUE estricto
+  TextColumn? get direccion => text();
   RealColumn get creditoDisponible => real().withDefault(const Constant(0))();
   RealColumn get deudaTotal => real().withDefault(const Constant(0))();
   BoolColumn get activo => boolean().withDefault(const Constant(true))();
@@ -86,7 +86,7 @@ class Ventas extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get folio => text().unique()();
   TextColumn get tipo => text(); // venta | fiado
-  IntColumn? get clienteId => integer().nullable().references(Clientes, #id)();
+  IntColumn? get clienteId => integer().references(Clientes, #id);
   IntColumn get cajaId => integer().references(Cajas, #id)();
   IntColumn get usuarioId => integer().references(Usuarios, #id)();
   RealColumn get subtotal => real().withDefault(const Constant(0))();
@@ -125,8 +125,8 @@ class PagosVenta extends Table {
   RealColumn get monto => real().withDefault(const Constant(0))();
   RealColumn get montoRecibido => real().withDefault(const Constant(0))();
   RealColumn get vuelto => real().withDefault(const Constant(0))();
-  TextColumn? get referencia => text().nullable();
-  TextColumn? get comprobanteRuta => text().nullable();
+  TextColumn? get referencia => text();
+  TextColumn? get comprobanteRuta => text();
   TextColumn get estadoVerificacion => text().withDefault(const Constant('pendiente'))(); // pendiente | verificado | rechazado
   DateTimeColumn get fecha => dateTime().clientDefault(() => DateTime.now())();
 }
@@ -134,13 +134,13 @@ class PagosVenta extends Table {
 class FiadosCreditos extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get clienteId => integer().references(Clientes, #id)();
-  IntColumn? get ventaId => integer().nullable().references(Ventas, #id)();
+  IntColumn? get ventaId => integer().references(Ventas, #id);
   RealColumn get monto => real().withDefault(const Constant(0))();
   RealColumn get montoPagado => real().withDefault(const Constant(0))();
   RealColumn get saldo => real().withDefault(const Constant(0))();
   TextColumn get estado => text().withDefault(const Constant('pendiente'))(); // pendiente | parcial | pagado | anulado
-  DateTimeColumn? get fechaVencimiento => dateTime().nullable();
-  TextColumn? get notas => text().nullable();
+  DateTimeColumn? get fechaVencimiento => dateTime();
+  TextColumn? get notas => text();
 }
 
 class MovimientosStock extends Table {
@@ -151,7 +151,7 @@ class MovimientosStock extends Table {
   IntColumn get stockAnterior => integer()();
   IntColumn get stockNuevo => integer()();
   TextColumn get motivo => text()();
-  IntColumn? get referenciaId => integer().nullable();
+  IntColumn? get referenciaId => integer();
   IntColumn get usuarioId => integer().references(Usuarios, #id)();
   DateTimeColumn get fecha => dateTime().clientDefault(() => DateTime.now())();
 }
@@ -219,7 +219,11 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (Migrator m) async {
       await m.createAll();
-      await _seedInitialData(m);
+    },
+    beforeOpen: (OpeningDetails details) async {
+      if (details.wasCreated) {
+        await _seedInitialData(details.queryExecutor);
+      }
     },
   );
 
@@ -241,24 +245,48 @@ DatabaseConnection _openConnection() {
   }));
 }
 
-Future<void> _seedInitialData(Migrator m) async {
-  // Métodos de pago por defecto — seed idempotente usando customStatement
-  // (Migrator en Drift 2.x no tiene select/into, solo customStatement).
-  await m.customStatement('''
+Future<void> _seedInitialData(QueryExecutor ex) async {
+  // Métodos de pago por defecto — seed idempotente: solo inserta si no existe.
+  await ex.customStatement('''
     INSERT INTO metodos_pago (codigo, nombre, requiere_referencia, afecta_caja_fisica, activo)
-    VALUES
-      ('efectivo', 'Efectivo', 0, 1, 1),
-      ('yape', 'Yape', 1, 0, 1),
-      ('plin', 'Plin', 1, 0, 1),
-      ('tarjeta', 'Tarjeta', 0, 0, 1),
-      ('transferencia', 'Transferencia', 1, 0, 1),
-      ('fiado', 'Fiado / Credito', 0, 0, 1),
-      ('mixto', 'Mixto', 0, 0, 1)
+    SELECT 'efectivo', 'Efectivo', 0, 1, 1
+    WHERE NOT EXISTS (SELECT 1 FROM metodos_pago WHERE codigo = 'efectivo');
+  ''');
+  await ex.customStatement('''
+    INSERT INTO metodos_pago (codigo, nombre, requiere_referencia, afecta_caja_fisica, activo)
+    SELECT 'yape', 'Yape', 1, 0, 1
+    WHERE NOT EXISTS (SELECT 1 FROM metodos_pago WHERE codigo = 'yape');
+  ''');
+  await ex.customStatement('''
+    INSERT INTO metodos_pago (codigo, nombre, requiere_referencia, afecta_caja_fisica, activo)
+    SELECT 'plin', 'Plin', 1, 0, 1
+    WHERE NOT EXISTS (SELECT 1 FROM metodos_pago WHERE codigo = 'plin');
+  ''');
+  await ex.customStatement('''
+    INSERT INTO metodos_pago (codigo, nombre, requiere_referencia, afecta_caja_fisica, activo)
+    SELECT 'tarjeta', 'Tarjeta', 0, 0, 1
+    WHERE NOT EXISTS (SELECT 1 FROM metodos_pago WHERE codigo = 'tarjeta');
+  ''');
+  await ex.customStatement('''
+    INSERT INTO metodos_pago (codigo, nombre, requiere_referencia, afecta_caja_fisica, activo)
+    SELECT 'transferencia', 'Transferencia', 1, 0, 1
+    WHERE NOT EXISTS (SELECT 1 FROM metodos_pago WHERE codigo = 'transferencia');
+  ''');
+  await ex.customStatement('''
+    INSERT INTO metodos_pago (codigo, nombre, requiere_referencia, afecta_caja_fisica, activo)
+    SELECT 'fiado', 'Fiado / Credito', 0, 0, 1
+    WHERE NOT EXISTS (SELECT 1 FROM metodos_pago WHERE codigo = 'fiado');
+  ''');
+  await ex.customStatement('''
+    INSERT INTO metodos_pago (codigo, nombre, requiere_referencia, afecta_caja_fisica, activo)
+    SELECT 'mixto', 'Mixto', 0, 0, 1
+    WHERE NOT EXISTS (SELECT 1 FROM metodos_pago WHERE codigo = 'mixto');
   ''');
 
   // Usuario admin por defecto (PIN hash placeholder) — seed idempotente.
-  await m.customStatement('''
+  await ex.customStatement('''
     INSERT INTO usuarios (username, rol, pin_hash, activo)
-    VALUES ('admin', 'cajero', 'pbkdf2_sha256\$placeholder', 1)
+    SELECT 'admin', 'cajero', 'pbkdf2_sha256\$placeholder', 1
+    WHERE NOT EXISTS (SELECT 1 FROM usuarios WHERE username = 'admin');
   ''');
 }
