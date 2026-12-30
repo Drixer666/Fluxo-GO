@@ -312,7 +312,7 @@ Future<void> _seedInitialData() async {
       UsuariosCompanion(
         username: Value('admin'),
         rol: Value('admin'),
-        pinHash: Value('pbkdf2_sha256$placeholder'),
+        pinHash: Value(r'pbkdf2_sha256$placeholder'),
         activo: Value(true),
       ),
     );

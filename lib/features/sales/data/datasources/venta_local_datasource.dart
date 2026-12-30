@@ -3,7 +3,7 @@ import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/database/app_database.dart' as db;
 import 'package:fluxo_go/features/sales/domain/entities/item_venta.dart';
 import 'package:fluxo_go/features/sales/domain/entities/pago_venta.dart';
-import 'package:fluxo_go/features/sales/domain/entities/venta.dart' show Venta, VentaResumen;
+import 'package:fluxo_go/features/sales/domain/entities/venta.dart';
 import 'package:fluxo_go/features/sales/domain/repositories/venta_repository.dart';
 
 /// Implementación local (Drift) de acceso a datos de ventas.
@@ -315,10 +315,10 @@ class VentaLocalDatasource {
     var query = _database.select(_database.ventas);
 
     if (desde != null) {
-      query = query.where((t) => t.fecha.isBiggerOrEqual(desde));
+      query = query.where((t) => t.fecha.isBiggerOrEqual(Variable(desde)));
     }
     if (hasta != null) {
-      query = query.where((t) => t.fecha.isSmallerOrEqual(hasta));
+      query = query.where((t) => t.fecha.isSmallerOrEqual(Variable(hasta)));
     }
     if (soloSincronizados != null) {
       query = query.where((t) => t.sincronizado.equals(soloSincronizados));
