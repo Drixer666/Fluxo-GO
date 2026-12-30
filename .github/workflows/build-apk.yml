@@ -53,6 +53,14 @@ jobs:
             rmdir android/app/src/main/kotlin/com/fluxogo/fluxo_go 2>/dev/null || true
           fi
 
+      - name: Subir scaffold android
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-scaffold
+          path: android/
+          retention-days: 1
+          if-no-files-found: warn
+
       - name: Compilar APK release
         run: flutter build apk --release --split-per-abi
 
