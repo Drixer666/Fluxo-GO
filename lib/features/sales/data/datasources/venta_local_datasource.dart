@@ -316,10 +316,10 @@ class VentaLocalDatasource {
     var query = _database.select(_database.ventas);
 
     if (desde != null) {
-      query = query.where((t) => t.fecha.isBiggerOrEqual(desde));
+      query = query.where((t) => t.fecha.isBiggerOrEqual(Value(desde)));
     }
     if (hasta != null) {
-      query = query.where((t) => t.fecha.isSmallerOrEqual(hasta));
+      query = query.where((t) => t.fecha.isSmallerOrEqual(Value(hasta)));
     }
     if (soloSincronizados != null) {
       query = query.where((t) => t.sincronizado.equals(soloSincronizados));

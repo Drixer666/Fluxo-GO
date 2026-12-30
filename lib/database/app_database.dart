@@ -224,10 +224,10 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  DatabaseConnection get connection => _openConnection();
+  QueryExecutor get connection => _openConnection();
 }
 
-DatabaseConnection _openConnection() {
+QueryExecutor _openConnection() {
   return LazyDatabase(() async {
     final dbFolder = await getApplicationDocumentsDirectory();
     final file = File(p.join(dbFolder.path, 'fluxo_go.db'));
@@ -241,7 +241,7 @@ DatabaseConnection _openConnection() {
   });
 }
 
-Future<void> _seedInitialData(QueryExecutor ex) async {
+Future<void> _seedInitialData(Migrator m) async {
   // Métodos de pago por defecto — seed idempotente: solo inserta si no existe.
   final metodosPagoDefault = [
     MetodosPagoCompanion(
@@ -296,20 +296,20 @@ Future<void> _seedInitialData(QueryExecutor ex) async {
   ];
 
   for (final metodo in metodosPagoDefault) {
-    final existe = await (ex.select(metodosPago)
+    final existe = await (m.select(metodosPago)
           ..where((t) => t.codigo.equals(metodo.codigo.value)))
         .getSingleOrNull();
     if (existe == null) {
-      await ex.into(metodosPago).insert(metodo);
+      await m.into(metodosPago).insert(metodo);
     }
   }
 
   // Usuario admin por defecto (PIN hash placeholder) — seed idempotente.
-  final adminExiste = await (ex.select(usuarios)
+  final adminExiste = await (m.select(usuarios)
         ..where((t) => t.username.equals('admin')))
       .getSingleOrNull();
   if (adminExiste == null) {
-    await ex.into(usuarios).insert(
+    await m.into(usuarios).insert(
       UsuariosCompanion(
         username: Value('admin'),
         rol: Value('admin'),
