@@ -142,7 +142,7 @@ class ItemVentaModel {
       cantidad: json['cantidad'] as int,
       subtotal: (json['subtotal'] as num).toDouble(),
       descuentoLinea: (json['descuento_linea'] as num).toDouble(),
-      stockNegativo: (json['stock_negativo'] as num?)?.toInt() == 1 ?? false,
+      stockNegativo: (json['stock_negativo'] as num?)?.toInt() == 1,
     );
   }
 
