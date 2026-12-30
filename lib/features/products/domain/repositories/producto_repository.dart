@@ -24,4 +24,7 @@ abstract class ProductoRepository {
 
   /// Obtiene un producto por su código de barras exacto, si existe.
   Future<Producto?> obtenerPorCodigo(String codigoBarras);
+
+  /// Obtiene un producto por id, si existe.
+  Future<Producto?> obtenerPorId(int id);
 }

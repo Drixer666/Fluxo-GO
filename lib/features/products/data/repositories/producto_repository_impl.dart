@@ -73,4 +73,15 @@ class ProductoRepositoryImpl implements ProductoRepository {
       );
     }
   }
+
+  @override
+  Future<Producto?> obtenerPorId(int id) async {
+    try {
+      return _datasource.obtenerPorId(id);
+    } on DatabaseException {
+      rethrow;
+    } catch (e, s) {
+      throw DatabaseException('Error obteniendo producto $id: $e', s);
+    }
+  }
 }

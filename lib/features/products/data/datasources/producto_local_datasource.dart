@@ -112,6 +112,14 @@ class ProductoLocalDatasource {
     return row == null ? null : _toEntity(row);
   }
 
+  /// Obtiene por id, si existe.
+  Future<Producto?> obtenerPorId(int id) async {
+    final row = await (_database.select(_database.productos)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    return row == null ? null : _toEntity(row);
+  }
+
   Producto _toEntity(db.Producto row) {
     return Producto(
       id: row.id,

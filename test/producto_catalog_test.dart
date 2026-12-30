@@ -66,6 +66,14 @@ class _FakeProductoRepository implements ProductoRepository {
     }
     return null;
   }
+
+  @override
+  Future<Producto?> obtenerPorId(int id) async {
+    for (final p in _items) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
 }
 
 void main() {

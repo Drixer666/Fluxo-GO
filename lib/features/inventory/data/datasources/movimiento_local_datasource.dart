@@ -167,7 +167,7 @@ class MovimientoLocalDatasource {
     return (b.id ?? 0).compareTo(a.id ?? 0);
   }
 
-  MovimientoStock _toEntity(db.MovimientoStock row) {
+  MovimientoStock _toEntity(db.MovimientosStockData row) {
     return MovimientoStock(
       id: row.id,
       productoId: row.productoId,
