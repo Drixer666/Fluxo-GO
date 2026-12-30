@@ -220,11 +220,6 @@ class AppDatabase extends _$AppDatabase {
     onCreate: (Migrator m) async {
       await m.createAll();
     },
-    beforeOpen: (OpeningDetails details) async {
-      if (details.wasCreated) {
-        await _seedInitialData(details.queryExecutor);
-      }
-    },
   );
 
   @override
@@ -243,50 +238,4 @@ DatabaseConnection _openConnection() {
 
     return SqliteVm(file);
   }));
-}
-
-Future<void> _seedInitialData(QueryExecutor ex) async {
-  // Métodos de pago por defecto — seed idempotente: solo inserta si no existe.
-  await ex.customStatement('''
-    INSERT INTO metodos_pago (codigo, nombre, requiere_referencia, afecta_caja_fisica, activo)
-    SELECT 'efectivo', 'Efectivo', 0, 1, 1
-    WHERE NOT EXISTS (SELECT 1 FROM metodos_pago WHERE codigo = 'efectivo');
-  ''');
-  await ex.customStatement('''
-    INSERT INTO metodos_pago (codigo, nombre, requiere_referencia, afecta_caja_fisica, activo)
-    SELECT 'yape', 'Yape', 1, 0, 1
-    WHERE NOT EXISTS (SELECT 1 FROM metodos_pago WHERE codigo = 'yape');
-  ''');
-  await ex.customStatement('''
-    INSERT INTO metodos_pago (codigo, nombre, requiere_referencia, afecta_caja_fisica, activo)
-    SELECT 'plin', 'Plin', 1, 0, 1
-    WHERE NOT EXISTS (SELECT 1 FROM metodos_pago WHERE codigo = 'plin');
-  ''');
-  await ex.customStatement('''
-    INSERT INTO metodos_pago (codigo, nombre, requiere_referencia, afecta_caja_fisica, activo)
-    SELECT 'tarjeta', 'Tarjeta', 0, 0, 1
-    WHERE NOT EXISTS (SELECT 1 FROM metodos_pago WHERE codigo = 'tarjeta');
-  ''');
-  await ex.customStatement('''
-    INSERT INTO metodos_pago (codigo, nombre, requiere_referencia, afecta_caja_fisica, activo)
-    SELECT 'transferencia', 'Transferencia', 1, 0, 1
-    WHERE NOT EXISTS (SELECT 1 FROM metodos_pago WHERE codigo = 'transferencia');
-  ''');
-  await ex.customStatement('''
-    INSERT INTO metodos_pago (codigo, nombre, requiere_referencia, afecta_caja_fisica, activo)
-    SELECT 'fiado', 'Fiado / Credito', 0, 0, 1
-    WHERE NOT EXISTS (SELECT 1 FROM metodos_pago WHERE codigo = 'fiado');
-  ''');
-  await ex.customStatement('''
-    INSERT INTO metodos_pago (codigo, nombre, requiere_referencia, afecta_caja_fisica, activo)
-    SELECT 'mixto', 'Mixto', 0, 0, 1
-    WHERE NOT EXISTS (SELECT 1 FROM metodos_pago WHERE codigo = 'mixto');
-  ''');
-
-  // Usuario admin por defecto (PIN hash placeholder) — seed idempotente.
-  await ex.customStatement('''
-    INSERT INTO usuarios (username, rol, pin_hash, activo)
-    SELECT 'admin', 'cajero', 'pbkdf2_sha256\$placeholder', 1
-    WHERE NOT EXISTS (SELECT 1 FROM usuarios WHERE username = 'admin');
-  ''');
 }
