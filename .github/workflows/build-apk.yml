@@ -37,6 +37,18 @@ jobs:
       - name: Ejecutar tests
         run: flutter test
 
+      - name: Generar plataforma Android si falta
+        run: |
+          if [ ! -f android/app/build.gradle.kts ]; then
+            flutter create . --platforms=android --org com.fluxogo
+            sed -i -E 's/com\.fluxogo\.[a-z_]+/com.fluxogo.app/g' android/app/build.gradle.kts
+            ACT=$(find android/app/src/main -name 'MainActivity.kt' -type f | head -n1)
+            mkdir -p android/app/src/main/kotlin/com/fluxogo/app
+            mv "$ACT" android/app/src/main/kotlin/com/fluxogo/app/MainActivity.kt
+            sed -i -E 's/^package com\.fluxogo\.[a-z_]+/package com.fluxogo.app/' android/app/src/main/kotlin/com/fluxogo/app/MainActivity.kt
+            rmdir android/app/src/main/kotlin/com/fluxogo/fluxo_go 2>/dev/null || true
+          fi
+
       - name: Compilar APK release
         run: flutter build apk --release --split-per-abi
 
