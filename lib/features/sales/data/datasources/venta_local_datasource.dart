@@ -49,7 +49,6 @@ class VentaLocalDatasource {
       }
 
       // --- 2. Descontar stock y registrar movimientos ---
-      // Almacenamos stockNegativo calculado para usarlo en items_venta.
       final Map<int, bool> stockNegativoPorProducto = {};
 
       for (final item in venta.items) {
@@ -92,7 +91,10 @@ class VentaLocalDatasource {
       }
 
       // --- 3. Insertar venta ---
-      final ventaId = await _database.into(_database.ventas).insert(
+      // Nota: en Drift 2.x dentro de una transacción, .insert() retorna void,
+      // por lo que no se puede obtener el ID directamente. Se consulta por folio
+      // después del insert para obtener el ID generado.
+      await _database.into(_database.ventas).insert(
         db.VentasCompanion(
           folio: Value(venta.folio),
           tipo: Value(venta.tipo),
@@ -112,6 +114,14 @@ class VentaLocalDatasource {
           fecha: Value(venta.fecha),
         ),
       );
+
+      final ventaRow = await _database.select(_database.ventas).where(
+        (t) => t.folio.equals(venta.folio),
+      ).getSingleOrNull();
+      if (ventaRow == null) {
+        throw DatabaseException('No se pudo obtener el ID de la venta insertada');
+      }
+      final ventaId = ventaRow.id;
 
       // --- 4. Insertar ítems de venta ---
       for (final item in venta.items) {
@@ -150,8 +160,6 @@ class VentaLocalDatasource {
       }
 
       // --- 6. Actualizar saldo de caja (solo métodos que afectan caja física) ---
-      // La afectación de caja física se consulta desde metodos_pago (BD),
-      // no se hardcodea por código de método.
       double montoCajaFisica = 0;
       for (final pago in venta.pagos) {
         final metodo = await _database.select(_database.metodosPago).where(
@@ -173,7 +181,6 @@ class VentaLocalDatasource {
 
       // --- 7. Fiados / créditos ---
       if (venta.tipo == 'fiado' && venta.clienteId != null) {
-        // Insertar registro de fiado
         _database.into(_database.fiadosCreditos).insert(
           db.FiadosCreditosCompanion(
             clienteId: Value(venta.clienteId!),
@@ -189,7 +196,6 @@ class VentaLocalDatasource {
           ),
         );
 
-        // Actualizar deuda_total del cliente
         final cliente = await _database.select(_database.clientes).where(
           (t) => t.id.equals(venta.clienteId!),
         ).getSingleOrNull();
@@ -316,10 +322,10 @@ class VentaLocalDatasource {
     var query = _database.select(_database.ventas);
 
     if (desde != null) {
-      query = query.where((t) => t.fecha.isBiggerOrEqual(Value(desde)));
+      query = query.where((t) => t.fecha.isBiggerOrEqual(desde));
     }
     if (hasta != null) {
-      query = query.where((t) => t.fecha.isSmallerOrEqual(Value(hasta)));
+      query = query.where((t) => t.fecha.isSmallerOrEqual(hasta));
     }
     if (soloSincronizados != null) {
       query = query.where((t) => t.sincronizado.equals(soloSincronizados));

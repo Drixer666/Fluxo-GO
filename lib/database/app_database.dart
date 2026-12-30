@@ -224,11 +224,11 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  QueryExecutor get connection => _openConnection();
+  DatabaseConnection get connection => _openConnection();
 }
 
-QueryExecutor _openConnection() {
-  return LazyDatabase(() async {
+DatabaseConnection _openConnection() {
+  return DatabaseConnection(LazyDatabase(() async {
     final dbFolder = await getApplicationDocumentsDirectory();
     final file = File(p.join(dbFolder.path, 'fluxo_go.db'));
 
@@ -238,84 +238,27 @@ QueryExecutor _openConnection() {
     }
 
     return SqliteVm(file);
-  });
+  }));
 }
 
 Future<void> _seedInitialData(Migrator m) async {
-  // Métodos de pago por defecto — seed idempotente: solo inserta si no existe.
-  final metodosPagoDefault = [
-    MetodosPagoCompanion(
-      codigo: Value('efectivo'),
-      nombre: Value('Efectivo'),
-      requiereReferencia: Value(false),
-      afectaCajaFisica: Value(true),
-      activo: Value(true),
-    ),
-    MetodosPagoCompanion(
-      codigo: Value('yape'),
-      nombre: Value('Yape'),
-      requiereReferencia: Value(true),
-      afectaCajaFisica: Value(false),
-      activo: Value(true),
-    ),
-    MetodosPagoCompanion(
-      codigo: Value('plin'),
-      nombre: Value('Plin'),
-      requiereReferencia: Value(true),
-      afectaCajaFisica: Value(false),
-      activo: Value(true),
-    ),
-    MetodosPagoCompanion(
-      codigo: Value('tarjeta'),
-      nombre: Value('Tarjeta'),
-      requiereReferencia: Value(false),
-      afectaCajaFisica: Value(false),
-      activo: Value(true),
-    ),
-    MetodosPagoCompanion(
-      codigo: Value('transferencia'),
-      nombre: Value('Transferencia'),
-      requiereReferencia: Value(true),
-      afectaCajaFisica: Value(false),
-      activo: Value(true),
-    ),
-    MetodosPagoCompanion(
-      codigo: Value('fiado'),
-      nombre: Value('Fiado / Crédito'),
-      requiereReferencia: Value(false),
-      afectaCajaFisica: Value(false),
-      activo: Value(true),
-    ),
-    MetodosPagoCompanion(
-      codigo: Value('mixto'),
-      nombre: Value('Mixto'),
-      requiereReferencia: Value(false),
-      afectaCajaFisica: Value(false),
-      activo: Value(true),
-    ),
-  ];
-
-  for (final metodo in metodosPagoDefault) {
-    final existe = await (m.select(metodosPago)
-          ..where((t) => t.codigo.equals(metodo.codigo.value)))
-        .getSingleOrNull();
-    if (existe == null) {
-      await m.into(metodosPago).insert(metodo);
-    }
-  }
+  // Métodos de pago por defecto — seed idempotente usando customStatement
+  // (Migrator en Drift 2.x no tiene select/into, solo customStatement).
+  await m.customStatement('''
+    INSERT INTO metodos_pago (codigo, nombre, requiere_referencia, afecta_caja_fisica, activo)
+    VALUES
+      ('efectivo', 'Efectivo', 0, 1, 1),
+      ('yape', 'Yape', 1, 0, 1),
+      ('plin', 'Plin', 1, 0, 1),
+      ('tarjeta', 'Tarjeta', 0, 0, 1),
+      ('transferencia', 'Transferencia', 1, 0, 1),
+      ('fiado', 'Fiado / Credito', 0, 0, 1),
+      ('mixto', 'Mixto', 0, 0, 1)
+  ''');
 
   // Usuario admin por defecto (PIN hash placeholder) — seed idempotente.
-  final adminExiste = await (m.select(usuarios)
-        ..where((t) => t.username.equals('admin')))
-      .getSingleOrNull();
-  if (adminExiste == null) {
-    await m.into(usuarios).insert(
-      UsuariosCompanion(
-        username: Value('admin'),
-        rol: Value('admin'),
-        pinHash: Value(r'pbkdf2_sha256$placeholder'),
-        activo: Value(true),
-      ),
-    );
-  }
+  await m.customStatement('''
+    INSERT INTO usuarios (username, rol, pin_hash, activo)
+    VALUES ('admin', 'cajero', 'pbkdf2_sha256\$placeholder', 1)
+  ''');
 }
