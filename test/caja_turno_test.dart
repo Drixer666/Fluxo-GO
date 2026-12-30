@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
@@ -20,9 +20,9 @@ void main() {
     db = app_db.AppDatabase.forTesting(NativeDatabase.memory());
     repo = CajaRepositoryImpl(CajaLocalDatasource(db));
     await db.into(db.usuarios).insert(
-          app_db.UsuariosCompanion(
-            username: const Value('cajero'),
-            pinHash: const Value('x'),
+          const app_db.UsuariosCompanion(
+            username: Value('cajero'),
+            pinHash: Value('x'),
           ),
         );
   });

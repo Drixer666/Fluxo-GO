@@ -85,7 +85,7 @@ class CajaLocalDatasource {
           .get();
       final ventaIds = ventas.map((v) => v.id).toList();
       final pagos = ventaIds.isEmpty
-          ? const <db.PagoVenta>[]
+          ? const []
           : await (_database.select(_database.pagosVenta)
                 ..where((t) => t.ventaId.isIn(ventaIds)))
               .get();
@@ -187,7 +187,7 @@ class CajaLocalDatasource {
     );
   }
 
-  CorteCaja _toCorte(db.CorteCaja row) {
+  CorteCaja _toCorte(db.CorteCajaData row) {
     return CorteCaja(
       id: row.id,
       cajaId: row.cajaId,

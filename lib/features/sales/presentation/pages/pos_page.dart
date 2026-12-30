@@ -186,10 +186,16 @@ class _PosPageState extends ConsumerState<PosPage> {
       return;
     }
 
+    final turnoId = turno.id;
+    if (turnoId == null) {
+      _mostrarError('El turno de caja activo no tiene un ID válido');
+      return;
+    }
+
     final venta = (() {
       try {
         return notifier.buildVenta(
-          cajaId: turno.id!,
+          cajaId: turnoId,
           usuarioId: turno.usuarioId,
         );
       } on AppException catch (e) {
