@@ -27,7 +27,8 @@ void main() {
   group('ResumenDiaFormatter', () {
     test('genera texto con ventas, métodos, cajas, top, fiados y avisos',
         () {
-      const resumen = ResumenDia(
+      // No puede ser `const`: DateTime no tiene constructor const.
+      final resumen = ResumenDia(
         fecha: DateTime(2026, 12, 30),
         numVentas: 4,
         totalVentas: 150,

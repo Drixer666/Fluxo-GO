@@ -27,14 +27,16 @@ class ReporteLocalDatasource {
     required DateTime hasta,
   }) async {
     // --- 1. Ventas del período (vigentes y anuladas) ---
-    final ventas = await (_database.select(_database.ventas)
-          ..where((t) => t.fecha.isBiggerOrEqualValue(desde))
-          ..where((t) => t.fecha.isSmallerOrEqualValue(hasta)))
-        .get();
+    // Patrón de sentencia (el cascade inline con estos métodos de
+    // comparación pierde la inferencia del tipo de columna).
+    final queryVentas = _database.select(_database.ventas);
+    queryVentas.where((t) => t.fecha.isBiggerOrEqualValue(desde));
+    queryVentas.where((t) => t.fecha.isSmallerOrEqualValue(hasta));
+    final ventas = await queryVentas.get();
 
     final vigentes = ventas.where((v) => v.estado != 'anulada').toList();
     final anuladas = ventas.where((v) => v.estado == 'anulada').toList();
-    final vigentesIds = vigentes.map((v) => v.id!).toList();
+    final vigentesIds = vigentes.map((v) => v.id).toList();
 
     final numVentas = vigentes.length;
     final totalVentas =
@@ -86,10 +88,13 @@ class ReporteLocalDatasource {
     var avisosStockNegativo = 0;
 
     for (final item in items) {
+      // `item` viene de una rama `const []` (dynamic): el cast explícito
+      // evita que `int + dynamic` se infiera como `num`.
+      final cant = item.cantidad as int;
       cantidadPorProducto.update(
         item.productoId,
-        (a) => a + item.cantidad,
-        ifAbsent: () => item.cantidad,
+        (a) => a + cant,
+        ifAbsent: () => cant,
       );
       totalPorProducto.update(
         item.productoId,
@@ -130,7 +135,7 @@ class ReporteLocalDatasource {
 
     var saldoPendienteFiados = 0.0;
     if (fiadosVentas.isNotEmpty) {
-      final fiadoVentaIds = fiadosVentas.map((v) => v.id!).toList();
+      final fiadoVentaIds = fiadosVentas.map((v) => v.id).toList();
       final fiados = await (_database.select(_database.fiadosCreditos)
             ..where((t) => t.ventaId.isIn(fiadoVentaIds)))
           .get();
@@ -139,14 +144,17 @@ class ReporteLocalDatasource {
     }
 
     // --- 5. Cajas del día + comparativa (efectivo sin anuladas) ---
-    final cajas = await (_database.select(_database.cajas)
-          ..where((t) => t.fechaApertura.isBiggerOrEqualValue(desde))
-          ..where((t) => t.fechaApertura.isSmallerOrEqualValue(hasta)))
-        .get();
+    // `fechaApertura` es nullable y la tabla es pequeña: se trae todo
+    // y se filtra en Dart (evita comparar columnas nullable en SQL).
+    final todasCajas = await _database.select(_database.cajas).get();
+    final cajas = todasCajas.where((c) {
+      final fa = c.fechaApertura;
+      return fa != null && !fa.isBefore(desde) && !fa.isAfter(hasta);
+    }).toList();
 
     // ventaId -> cajaId (ventas vigentes) para atribuir pagos.
     final cajaPorVenta = <int, int>{
-      for (final v in vigentes) v.id!: v.cajaId,
+      for (final v in vigentes) v.id: v.cajaId,
     };
     final efectivoPorCaja = <int, double>{};
     for (final pago in pagos) {
