@@ -1,0 +1,61 @@
+import 'package:flutter/material.dart';
+import 'package:fluxo_go/core/theme/app_theme.dart';
+import 'package:go_router/go_router.dart';
+
+/// Contenedor con navegación inferior por tabs entre los módulos
+/// operativos principales. Las rutas full-screen (`/productos`,
+/// `/backup`) siguen accesibles desde Ajustes y por navegación directa.
+class AppShell extends StatelessWidget {
+  const AppShell({super.key, required this.navigationShell});
+
+  final StatefulNavigationShell navigationShell;
+
+  static const _destinos = [
+    NavigationDestination(
+      icon: Icon(Icons.point_of_sale_rounded),
+      selectedIcon: Icon(Icons.point_of_sale_rounded),
+      label: 'POS',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.account_balance_wallet_rounded),
+      selectedIcon: Icon(Icons.account_balance_wallet_rounded),
+      label: 'Caja',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.inventory_rounded),
+      selectedIcon: Icon(Icons.inventory_rounded),
+      label: 'Inventario',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.people_rounded),
+      selectedIcon: Icon(Icons.people_rounded),
+      label: 'Clientes',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.settings_rounded),
+      selectedIcon: Icon(Icons.settings_rounded),
+      label: 'Ajustes',
+    ),
+  ];
+
+  void _onTap(int index) {
+    navigationShell.goBranch(
+      index,
+      initialLocation: index == navigationShell.currentIndex,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: navigationShell,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: navigationShell.currentIndex,
+        onDestinationSelected: _onTap,
+        backgroundColor: AppTheme.surfaceDark,
+        indicatorColor: AppTheme.accentGreen.withValues(alpha: 0.25),
+        destinations: _destinos,
+      ),
+    );
+  }
+}
