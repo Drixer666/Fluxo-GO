@@ -280,10 +280,10 @@ class PosCartNotifier extends Notifier<PosState> {
   /// - Mixto: dos líneas (efectivo + Yape); si queda saldo, pasa a fiado
   ///   parcial y exige cliente.
   ///
-  /// `cajaId`/`usuarioId` = 1 provisionales hasta que exista el módulo de
-  /// Caja (el datasource valida que la caja exista y esté abierta).
+  /// `cajaId`/`usuarioId` vienen del turno activo (`ObtenerCajaActiva`);
+  /// el datasource valida que la caja exista y esté abierta.
   /// `PagoVenta.ventaId` va en 0: el datasource usa el id generado al insertar.
-  Venta buildVenta() {
+  Venta buildVenta({required int cajaId, required int usuarioId}) {
     if (state.lines.isEmpty) {
       throw ValidationException('Agrega al menos un producto al carrito');
     }
@@ -407,8 +407,8 @@ class PosCartNotifier extends Notifier<PosState> {
       folio: folio,
       tipo: tipo,
       clienteId: clienteId,
-      cajaId: 1,
-      usuarioId: 1,
+      cajaId: cajaId,
+      usuarioId: usuarioId,
       subtotal: CurrencyUtils.round2(state.subtotal),
       descuento: CurrencyUtils.round2(state.descuento),
       impuesto: state.impuesto,

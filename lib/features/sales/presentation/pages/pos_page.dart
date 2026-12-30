@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
+import 'package:fluxo_go/features/cash_drawer/domain/entities/turno_caja.dart';
+import 'package:fluxo_go/features/cash_drawer/presentation/providers/caja_providers.dart';
 import 'package:fluxo_go/features/products/presentation/providers/producto_providers.dart';
 import 'package:fluxo_go/features/sales/domain/repositories/venta_repository.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
@@ -139,13 +141,57 @@ class _PosPageState extends ConsumerState<PosPage> {
     _mixtoDigitalCtrl.clear();
   }
 
+  Future<void> _verificarCaja() async {
+    try {
+      final turno = await ref.read(obtenerCajaActivaProvider).call();
+      if (!mounted) return;
+      if (turno == null) {
+        _mostrarError(
+          'No hay caja abierta. Abre un turno en la pantalla de Caja.',
+        );
+      } else {
+        _snack(
+          'Caja abierta: ${turno.nombre} · '
+          'Saldo ${CurrencyUtils.format(turno.saldoActual)}',
+        );
+      }
+    } on AppException catch (e) {
+      if (mounted) _mostrarError(e.message);
+    } catch (e) {
+      if (mounted) _mostrarError('No se pudo verificar la caja: $e');
+    }
+  }
+
   Future<void> _cobrar() async {
     final notifier = ref.read(posCartProvider.notifier);
     final estadoPrevio = ref.read(posCartProvider);
 
+    // El turno activo manda: sin caja abierta no se cobra.
+    final TurnoCaja? turno;
+    try {
+      turno = await ref.read(obtenerCajaActivaProvider).call();
+    } on AppException catch (e) {
+      _mostrarError(e.message);
+      return;
+    } catch (e) {
+      _mostrarError('No se pudo verificar la caja activa: $e');
+      return;
+    }
+    if (!mounted) return;
+    if (turno == null) {
+      _mostrarError(
+        'No hay caja abierta. Abre un turno en la pantalla de Caja '
+        'antes de cobrar.',
+      );
+      return;
+    }
+
     final venta = (() {
       try {
-        return notifier.buildVenta();
+        return notifier.buildVenta(
+          cajaId: turno.id!,
+          usuarioId: turno.usuarioId,
+        );
       } on AppException catch (e) {
         _mostrarError(e.message);
         return null;
@@ -797,6 +843,20 @@ class _PosPageState extends ConsumerState<PosPage> {
                                 notifier.setMetodoPago(value);
                               }
                             },
+                          ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: _verificarCaja,
+                              icon: const Icon(
+                                Icons.account_balance_wallet_outlined,
+                                color: AppTheme.accentCyan,
+                              ),
+                              label: const Text(
+                                'Verificar caja abierta',
+                                style: TextStyle(color: AppTheme.accentCyan),
+                              ),
+                            ),
                           ),
                           const SizedBox(height: 12),
                           if (state.metodoPago == 'efectivo')

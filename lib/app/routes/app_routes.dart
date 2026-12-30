@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fluxo_go/features/cash_drawer/presentation/pages/caja_page.dart';
 import 'package:fluxo_go/features/sales/presentation/pages/pos_page.dart';
 import 'package:go_router/go_router.dart';
 
@@ -18,9 +19,7 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/caja',
-      builder: (context, state) => const Scaffold(
-        body: Center(child: Text('Caja — Cortes y arqueo')),
-      ),
+      builder: (context, state) => const CajaPage(),
     ),
     GoRoute(
       path: '/productos',

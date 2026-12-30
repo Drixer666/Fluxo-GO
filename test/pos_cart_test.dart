@@ -32,7 +32,7 @@ void main() {
       agregarLineaBase();
       notifier().setMontoRecibidoEfectivo(50);
 
-      final venta = notifier().buildVenta();
+      final venta = notifier().buildVenta(cajaId: 1, usuarioId: 1);
 
       // Subtotal 20 + IGV 18% = 23.60; recibido 50 → vuelto 26.40.
       expect(venta.total, closeTo(23.6, 0.001));
@@ -48,7 +48,7 @@ void main() {
       notifier().setMetodoPago('fiado');
       notifier().setClienteIdTexto('7');
 
-      final venta = notifier().buildVenta();
+      final venta = notifier().buildVenta(cajaId: 1, usuarioId: 1);
 
       expect(venta.tipo, 'fiado');
       expect(venta.clienteId, 7);
@@ -61,7 +61,10 @@ void main() {
       agregarLineaBase();
       notifier().setMetodoPago('fiado');
 
-      expect(notifier().buildVenta, throwsA(isA<ValidationException>()));
+      expect(
+        () => notifier().buildVenta(cajaId: 1, usuarioId: 1),
+        throwsA(isA<ValidationException>()),
+      );
     });
 
     test('mixto con saldo exige cliente y pasa a fiado', () {
@@ -69,10 +72,13 @@ void main() {
       notifier().setMetodoPago('mixto');
       notifier().setMixtoEfectivo(10);
 
-      expect(notifier().buildVenta, throwsA(isA<ValidationException>()));
+      expect(
+        () => notifier().buildVenta(cajaId: 1, usuarioId: 1),
+        throwsA(isA<ValidationException>()),
+      );
 
       notifier().setClienteIdTexto('3');
-      final venta = notifier().buildVenta();
+      final venta = notifier().buildVenta(cajaId: 1, usuarioId: 1);
 
       expect(venta.tipo, 'fiado');
       expect(venta.metodoPago, 'mixto');
@@ -87,7 +93,7 @@ void main() {
       notifier().setMixtoDigital(13.6);
       notifier().setReferencia('123456');
 
-      final venta = notifier().buildVenta();
+      final venta = notifier().buildVenta(cajaId: 1, usuarioId: 1);
 
       expect(venta.tipo, 'venta');
       expect(venta.pagos.length, 2);
@@ -109,7 +115,7 @@ void main() {
       final estado = container.read(posCartProvider);
       expect(estado.tieneStockNegativo, isTrue);
 
-      final venta = notifier().buildVenta();
+      final venta = notifier().buildVenta(cajaId: 1, usuarioId: 1);
       expect(venta.items.single.stockNegativo, isTrue);
     });
   });
