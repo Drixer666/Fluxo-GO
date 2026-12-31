@@ -28,10 +28,16 @@ jobs:
       - name: Sincronizar versión con el tag
         if: startsWith(github.ref, 'refs/tags/')
         run: |
+          # pubspec solo admite SemVer de 3 segmentos (major.minor.patch+build);
+          # el 4º segmento del tag (v0.1.0.N) vive en versionName vía
+          # android/version_name.txt, que build.gradle lee si existe.
           TAG="${GITHUB_REF_NAME#v}"
           CODE="${TAG##*.}"
-          sed -i "s/^version: .*/version: ${TAG}+${CODE}/" pubspec.yaml
+          VER3="$(echo "$TAG" | cut -d. -f1-3)"
+          sed -i "s/^version: .*/version: ${VER3}+${CODE}/" pubspec.yaml
+          echo "$TAG" > android/version_name.txt
           grep "^version:" pubspec.yaml
+          echo "versionName -> $(cat android/version_name.txt)"
 
       - name: Configurar firma release
         env:

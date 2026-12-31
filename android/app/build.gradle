@@ -17,6 +17,12 @@ if (keystorePropertiesFile.exists()) {
 }
 def hasReleaseSigning = keystorePropertiesFile.exists()
 
+// versionName completo del tag (4 segmentos, p.ej. 0.1.0.78): el pubspec
+// solo admite SemVer de 3, así que CI escribe android/version_name.txt
+// (gitignore) y aquí se prioriza sobre flutter.versionName si existe.
+def versionNameFile = rootProject.file("version_name.txt")
+def effectiveVersionName = versionNameFile.exists() ? versionNameFile.text.trim() : flutter.versionName
+
 android {
     namespace = "com.fluxogo.app"
     compileSdk = 36
@@ -39,7 +45,7 @@ android {
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        versionName = effectiveVersionName
     }
 
     signingConfigs {

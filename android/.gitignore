@@ -6,3 +6,4 @@ GeneratedPluginRegistrant.java
 **/*.keystore
 **/*.jks
 /key.properties
+/version_name.txt
