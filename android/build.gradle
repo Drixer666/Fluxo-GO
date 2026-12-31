@@ -33,6 +33,22 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// AGP 9.3.1: el parser JavaDoc del lint revienta (NoSuchMethodError en
+// JavaDocParser.parseDataItem) al analizar los fuentes Java de los
+// plugins (barcode_scan2, file_picker, ...). NO es un defecto de código:
+// el plugin compila bien; lo que falla es el pase de lint. Se desactiva
+// el pase "vital" de lint SOLO en subproyectos de plugins — la app (:app)
+// conserva su lint. assembleRelease solo dispara tareas lintVital*.
+subprojects {
+    if (name != "app") {
+        tasks.configureEach { t ->
+            if (t.name.startsWith("lintVital")) {
+                t.enabled = false
+            }
+        }
+    }
+}
+
 tasks.register("clean", Delete) {
     delete rootProject.buildDir
 }
