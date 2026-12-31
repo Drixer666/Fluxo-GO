@@ -109,7 +109,6 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage>
     );
   }
 
-  @override
   void _buscarPorFolio(String folio) {
     final limpio = folio.trim();
     if (limpio.isEmpty) return;

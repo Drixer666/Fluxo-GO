@@ -57,6 +57,7 @@ class _PosPageState extends ConsumerState<PosPage> {
   final _busquedaCtrl = TextEditingController();
   String _busquedaQuery = '';
   final _manualFocus = FocusNode();
+  String? _estadoCajaTexto;
 
 
   @override
@@ -169,10 +170,16 @@ class _PosPageState extends ConsumerState<PosPage> {
       final turno = await ref.read(obtenerCajaActivaProvider).call();
       if (!mounted) return;
       if (turno == null) {
+        setState(() => _estadoCajaTexto = 'SIN CAJA ABIERTA');
         _mostrarError(
           'No hay caja abierta. Abre un turno en la pantalla de Caja.',
         );
       } else {
+        setState(
+          () => _estadoCajaTexto =
+              'CAJA ABIERTA · ${turno.nombre} · '
+              '${CurrencyUtils.format(turno.saldoActual)}',
+        );
         _snack(
           'Caja abierta: ${turno.nombre} · '
           'Saldo ${CurrencyUtils.format(turno.saldoActual)}',
