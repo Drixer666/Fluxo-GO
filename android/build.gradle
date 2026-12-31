@@ -9,6 +9,15 @@ rootProject.buildDir = "../build"
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
 }
+
+// Flutter 3.50 / AGP 9: forzar compileSdk 36 en los subproyectos del
+// plugin (file_picker compila contra android-34 y flutter_plugin_android_lifecycle
+// lo exige >=36 en su metadata). Sin esto el checkReleaseAarMetadata falla.
+gradle.beforeProject { project ->
+    project.plugins.withId("com.android.library") {
+        project.extensions.findByName("android")?.compileSdkVersion = 36
+    }
+}
 subprojects {
     project.evaluationDependsOn(":app")
 }
