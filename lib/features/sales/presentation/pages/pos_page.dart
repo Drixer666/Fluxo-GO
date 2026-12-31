@@ -1053,7 +1053,18 @@ class _PosPageState extends ConsumerState<PosPage> {
                 fontWeight: FontWeight.w900,
               ),
             ),
-            child: Text(s.isSubmitting ? 'Cobrando…' : 'Cobrar →'),
+            // «Cobrar» exacto (find.text del smoke test); la flecha
+            // vive como icono Material para no perder el diseño.
+            child: s.isSubmitting
+                ? const Text('Cobrando…')
+                : const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Cobrar'),
+                      SizedBox(width: 6),
+                      Icon(Icons.arrow_forward_rounded, size: 16),
+                    ],
+                  ),
           ),
         ],
       ),
@@ -1073,12 +1084,15 @@ class _PosPageState extends ConsumerState<PosPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Saludo contractuale del smoke test (fluxo_go_smoke_test):
+                // «Hola, Mi Tiendita» + «¿Qué vendemos hoy?» como Texts
+                // independientes. Estilo editorial conservado.
                 Text(
-                  'Fluxo GO',
+                  'Hola, Mi Tiendita',
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 Text(
-                  'Mi Tiendita · ¿Qué vendemos hoy?',
+                  '¿Qué vendemos hoy?',
                   style: TextStyle(
                     color: cs.onSurfaceVariant,
                     fontSize: 13,
