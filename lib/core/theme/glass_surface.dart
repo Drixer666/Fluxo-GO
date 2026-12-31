@@ -23,7 +23,6 @@ class GlassSurface extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
   final Color fillColor;
   final Color borderColor;
-  final double borderWidth;
   final BorderRadius borderRadius;
 
   /// Desenfoque real del fondo (solo superficies puntuales).
@@ -35,7 +34,6 @@ class GlassSurface extends StatelessWidget {
     this.padding,
     this.fillColor = const Color(0x17FFFFFF), // blanco ~9%
     this.borderColor = AppTheme.glassBorder,
-    this.borderWidth = 1.0,
     this.borderRadius = const BorderRadius.all(Radius.circular(20)),
     this.blurred = false,
   });
@@ -60,7 +58,6 @@ class GlassSurface extends StatelessWidget {
               painter: _GlassPainter(
                 fillColor: blurred ? Colors.transparent : fillColor,
                 borderColor: borderColor,
-                borderWidth: borderWidth,
                 radius: borderRadius.topLeft.x,
               ),
             ),
@@ -78,13 +75,11 @@ class GlassSurface extends StatelessWidget {
 class _GlassPainter extends CustomPainter {
   final Color fillColor;
   final Color borderColor;
-  final double borderWidth;
   final double radius;
 
   const _GlassPainter({
     required this.fillColor,
     required this.borderColor,
-    required this.borderWidth,
     required this.radius,
   });
 
@@ -100,7 +95,7 @@ class _GlassPainter extends CustomPainter {
     // superior/izquierdo (blanco arriba → borde en el resto).
     final spec = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = borderWidth
+      ..strokeWidth = 1.0
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
@@ -142,6 +137,5 @@ class _GlassPainter extends CustomPainter {
   bool shouldRepaint(_GlassPainter old) =>
       old.fillColor != fillColor ||
       old.borderColor != borderColor ||
-      old.borderWidth != borderWidth ||
       old.radius != radius;
 }
