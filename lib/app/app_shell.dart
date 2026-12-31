@@ -52,71 +52,46 @@ class AppShell extends StatelessWidget {
     final navBg = isDark ? const Color(0xFF0F0D0B) : AppTheme.dayInk;
     final activePill = isDark ? AppTheme.accentCyan : AppTheme.dayCopper;
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
-        if (navigationShell.currentIndex != 0) {
-          navigationShell.goBranch(0);
-          return;
-        }
-        final salir = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('¿Salir de Fluxo GO?'),
-            content: const Text('Se cerrará la aplicación.'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Cancelar'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('Salir'),
-              ),
-            ],
-          ),
-        );
-        if (salir == true) {
-          await SystemNavigator.pop();
-        }
-      },
-      child: Scaffold(
-        body: BranchTickerScope(
-          currentIndex: navigationShell.currentIndex,
-          child: navigationShell,
+    // TEST4 (diagóstico franjas negras Android 17): PopScope ELIMINADO —
+    // única variable vs v0.1.0.78. El «atrás» vuelve al comportamiento
+    // por defecto (puede salir de la app sin diálogo desde el POS:
+    // esperado en esta build de prueba). Si las franjas desaparecen →
+    // PopScope ↔ mecanismo de back de Android 17 es la causa.
+    return Scaffold(
+      body: BranchTickerScope(
+        currentIndex: navigationShell.currentIndex,
+        child: navigationShell,
+      ),
+      bottomNavigationBar: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          backgroundColor: navBg,
+          indicatorColor: activePill,
+          labelTextStyle: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            return TextStyle(
+              color: selected
+                  ? const Color(0xFFFFFDF8)
+                  : const Color(0xFFB8AEA2),
+              fontSize: 11,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+            );
+          }),
+          iconTheme: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            return IconThemeData(
+              color: selected
+                  ? const Color(0xFFFFFDF8)
+                  : const Color(0xFFB8AEA2),
+              size: 22,
+            );
+          }),
         ),
-        bottomNavigationBar: NavigationBarTheme(
-          data: NavigationBarThemeData(
-            backgroundColor: navBg,
-            indicatorColor: activePill,
-            labelTextStyle: WidgetStateProperty.resolveWith((states) {
-              final selected = states.contains(WidgetState.selected);
-              return TextStyle(
-                color: selected
-                    ? const Color(0xFFFFFDF8)
-                    : const Color(0xFFB8AEA2),
-                fontSize: 11,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-              );
-            }),
-            iconTheme: WidgetStateProperty.resolveWith((states) {
-              final selected = states.contains(WidgetState.selected);
-              return IconThemeData(
-                color: selected
-                    ? const Color(0xFFFFFDF8)
-                    : const Color(0xFFB8AEA2),
-                size: 22,
-              );
-            }),
-          ),
-          child: NavigationBar(
-            selectedIndex: navigationShell.currentIndex,
-            onDestinationSelected: _onTap,
-            backgroundColor: navBg,
-            indicatorColor: activePill,
-            destinations: _destinos,
-          ),
+        child: NavigationBar(
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: _onTap,
+          backgroundColor: navBg,
+          indicatorColor: activePill,
+          destinations: _destinos,
         ),
       ),
     );

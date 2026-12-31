@@ -17,17 +17,8 @@ import 'package:go_router/go_router.dart';
 /// Rutas operativas (tabs en `/pos`, `/caja`, `/inventario`, `/clientes`,
 /// `/ajustes`) y rutas full-screen (`/productos`, `/backup`).
 final GoRouter appRouter = GoRouter(
-  // TEST3 (diagóstico franjas negras Android 17): arranca en una ruta
-  // full-screen directa a PosPage SIN shell (sin AppShell, sin PopScope,
-  // sin NavigationBar, sin StatefulShellRoute). Si las franjas
-  // desaparecen, la causa está dentro del shell; el resto del router
-  // queda intacto para no romper navegación existente.
-  initialLocation: '/pos_direct',
+  initialLocation: '/pos',
   routes: [
-    GoRoute(
-      path: '/pos_direct',
-      builder: (context, state) => const PosPage(),
-    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
           AppShell(navigationShell: navigationShell),
