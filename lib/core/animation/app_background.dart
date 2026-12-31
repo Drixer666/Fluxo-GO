@@ -1,32 +1,24 @@
 import 'package:flutter/material.dart';
 import 'motion_prefs.dart';
 
-/// Canvas base del rediseño Liquid Glass (Paso 15).
+/// Fondo sutil en movimiento para las páginas de Fluxo GO.
 ///
-/// Capas (pensadas para Android de gama media — Moto G53 5G,
-/// `720x1600`):
-/// 1. Base obsidiana `#040807` (sólida, un solo paint).
-/// 2. *Mesh gradient* compuesto: cuatro focos radiales (esmeralda,
-///    teal, cian y pizarra) desplazados cerca de bordes/esquinas,
-///    animados en **compositor** (`AnimatedBuilder` sobre [Align]:
-///    solo cambia la posición del subtree, sin repaint del gradiente
-///    ni fragment shaders). Deriva lenta de 18 s ida y vuelta.
-/// 3. Grano sutil estático ([_GrainPainter], mezcla suave ~0.03):
-///    se pinta una sola vez y reduce el *banding* del mesh sin tocar
-///    la legibilidad.
+/// Capas (pensadas para Android de gama media — Moto G53 5G):
+/// 1. Gradiente base oscuro esmeralda/cian (estático, un solo paint).
+/// 2. Rejilla de puntos estática ([_DotGridPainter]: se pinta una
+///    vez, `shouldRepaint` solo si cambia el color).
+/// 3. Dos glows radiales que derivan lentamente (18 s, ida y vuelta):
+///    animación por [AnimatedBuilder] sobre [Align] — subtree mínimo,
+///    sin blur ni BackdropFilter en cascada.
 ///
 /// Todo va dentro de un [RepaintBoundary]: el repaint queda aislado
 /// del contenido de la página.
-///
-/// **Fallback garantizado**: sin shaders que compilar — si el
-/// compositor no anima, el fondo sigue siendo el mesh estático.
 ///
 /// **Reducir movimiento**: si el sistema desactiva animaciones
 /// (`MediaQuery.disableAnimations`) o el interruptor in-app
 /// ([MotionPrefs]) está activo, se renderiza un frame estático (el
 /// Ticker se detiene; costo cero). [TickerMode] pausa el Ticker
-/// cuando la ruta queda cubierta por otra opaca **o cuando su pestaña
-/// no está activa** (ver `BranchTickerHost`, Paso 14).
+/// cuando la ruta queda cubierta por otra opaca.
 class AppBackground extends StatefulWidget {
   const AppBackground({super.key});
 
@@ -83,25 +75,6 @@ class _AppBackgroundState extends State<AppBackground>
     }
   }
 
-  /// Un foco del mesh: deriva entre dos alineaciones de borde.
-  Widget _foco(
-    Alignment desde,
-    Alignment hasta,
-    Color color,
-    double size,
-  ) {
-    return Positioned.fill(
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) => Align(
-          alignment: Alignment.lerp(desde, hasta, _controller.value)!,
-          child: child,
-        ),
-        child: _GlowBlob(color: color, size: size),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return RepaintBoundary(
@@ -109,38 +82,60 @@ class _AppBackgroundState extends State<AppBackground>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // 1. Base obsidiana.
-            const ColoredBox(color: Color(0xFF040807)),
-
-            // 2. Mesh gradient por focos en bordes/esquinas.
-            _foco(
-              const Alignment(-0.95, -0.95), // esmeralda sup-izq
-              const Alignment(-0.55, -0.6),
-              const Color(0x3D00FF9D),
-              380,
-            ),
-            _foco(
-              const Alignment(0.95, -0.8), // teal sup-der
-              const Alignment(0.6, -0.45),
-              const Color(0x2E00C9A7),
-              340,
-            ),
-            _foco(
-              const Alignment(0.9, 0.95), // cian inf-der
-              const Alignment(0.5, 0.55),
-              const Color(0x3300F2FF),
-              360,
-            ),
-            _foco(
-              const Alignment(-0.9, 0.9), // pizarra inf-izq
-              const Alignment(-0.5, 0.5),
-              const Color(0x402E4A5E),
-              300,
+            // 1. Gradiente base estático (paleta existente del proyecto).
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF06110C),
+                    Color(0xFF0A0A0C),
+                    Color(0xFF06161A),
+                  ],
+                ),
+              ),
             ),
 
-            // 3. Grano sutil (una sola vez; estático).
+            // 2. Rejilla de puntos estática (dot-matrix editorial).
             const Positioned.fill(
-              child: CustomPaint(painter: _GrainPainter()),
+              child: CustomPaint(painter: _DotGridPainter()),
+            ),
+
+            // 3. Glows radiales en deriva lenta (compositor-friendly).
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, child) => Align(
+                  alignment: Alignment.lerp(
+                    const Alignment(-0.85, -0.9),
+                    const Alignment(-0.45, -0.55),
+                    _controller.value,
+                  )!,
+                  child: child,
+                ),
+                child: const _GlowBlob(
+                  color: Color(0x4D00FF9D), // esmeralda
+                  size: 300,
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, child) => Align(
+                  alignment: Alignment.lerp(
+                    const Alignment(0.9, 0.95),
+                    const Alignment(0.5, 0.55),
+                    _controller.value,
+                  )!,
+                  child: child,
+                ),
+                child: const _GlowBlob(
+                  color: Color(0x3300F2FF), // cian
+                  size: 320,
+                ),
+              ),
             ),
           ],
         ),
@@ -172,38 +167,23 @@ class _GlowBlob extends StatelessWidget {
   }
 }
 
-/// Grano fino determinista en mezcla suave: hash entero por punto
-/// (sin asignaciones por frame; se pinta una sola vez y el raster
-/// queda cacheado en el [RepaintBoundary] padre).
-class _GrainPainter extends CustomPainter {
-  static const double _step = 4.0;
-  static const double _radius = 0.8;
+/// Rejilla de puntos estática: lattice determinista, sin costo por
+/// frame (se pinta una sola vez por tamaño).
+class _DotGridPainter extends CustomPainter {
+  static const double _step = 26.0;
+  static const double _radius = 1.0;
+  static const Color _color = Color(0x1400FF9D); // puntos esmeralda ~8%
 
-  const _GrainPainter();
-
-  static double _hash(int x, int y) {
-    var h = (x * 374761393 + y * 668265263) & 0xFFFFFFFF;
-    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF;
-    return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0;
-  }
+  const _DotGridPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final blanco = Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.4);
-    final negro = Paint()..color = const Color(0xFF000000).withValues(alpha: 0.4);
-    canvas.saveLayer(
-      Offset.zero & size,
-      Paint()..blendMode = BlendMode.softLight,
-    );
-    var yi = 0;
-    for (double y = _step / 2; y < size.height; y += _step, yi++) {
-      var xi = 0;
-      for (double x = _step / 2; x < size.width; x += _step, xi++) {
-        final paint = _hash(xi, yi) < 0.5 ? blanco : negro;
+    final paint = Paint()..color = _color;
+    for (double x = _step / 2; x < size.width; x += _step) {
+      for (double y = _step / 2; y < size.height; y += _step) {
         canvas.drawCircle(Offset(x, y), _radius, paint);
       }
     }
-    canvas.restore();
   }
 
   @override

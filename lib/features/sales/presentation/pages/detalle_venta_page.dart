@@ -364,7 +364,7 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
                                                         child: Text(
                                                           '${item.cantidad} x '
                                                           '${item.nombreSnapshot}'
-                                                          '${item.stockNegativo ? ' · stock negativo' : ''}',
+                                                          '${item.stockNegativo ? '  ⚠' : ''}',
                                                           style: TextStyle(
                                                             color: item.stockNegativo
                                                                 ? AppTheme.accentDanger

@@ -81,8 +81,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 320));
 
-    // Header del rediseño Paso 15: marca FLUXO GO + chips de estado.
-    expect(find.text('FLUXO GO'), findsOneWidget);
-    expect(find.text('OFFLINE-FIRST'), findsOneWidget);
+    expect(find.text('POS — Punto de venta'), findsOneWidget);
   });
 }

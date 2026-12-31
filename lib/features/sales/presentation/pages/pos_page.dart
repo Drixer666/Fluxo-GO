@@ -3,7 +3,6 @@ import 'package:flutter/services.dart'; // HapticFeedback (no lo re-exporta mate
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/animation/dot_matrix.dart';
 import 'package:fluxo_go/core/animation/motion_prefs.dart';
-import 'package:fluxo_go/core/theme/glass_surface.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
@@ -61,8 +60,6 @@ class _PosPageState extends ConsumerState<PosPage> {
 
   List<VentaResumen> _recientes = const [];
   bool _cargandoRecientes = false;
-  bool _mostrarManual = false;
-  String? _estadoCajaTexto;
 
   @override
   void dispose() {
@@ -174,16 +171,10 @@ class _PosPageState extends ConsumerState<PosPage> {
       final turno = await ref.read(obtenerCajaActivaProvider).call();
       if (!mounted) return;
       if (turno == null) {
-        setState(() => _estadoCajaTexto = 'SIN CAJA ABIERTA');
         _mostrarError(
           'No hay caja abierta. Abre un turno en la pantalla de Caja.',
         );
       } else {
-        setState(
-          () => _estadoCajaTexto =
-              'CAJA ABIERTA · ${turno.nombre} · '
-              '${CurrencyUtils.format(turno.saldoActual)}',
-        );
         _snack(
           'Caja abierta: ${turno.nombre} · '
           'Saldo ${CurrencyUtils.format(turno.saldoActual)}',
@@ -518,7 +509,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                 if (stockNegativo) ...[
                   const SizedBox(height: 10),
                   const Text(
-                    'Aviso: stock negativo en al menos una línea (no '
+                    '⚠ Stock negativo en al menos una línea (no '
                     'bloqueante). Regulariza el inventario.',
                     style: TextStyle(
                       color: AppTheme.accentDanger,
@@ -883,209 +874,6 @@ class _PosPageState extends ConsumerState<PosPage> {
     );
   }
 
-  // --- Rediseño Paso 15: bloques del POS ---
-
-  Widget _chipEstado(String texto, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        texto,
-        style: TextStyle(
-          color: color,
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 1.0,
-        ),
-      ),
-    );
-  }
-
-  /// Bloque 1 — Header: marca, modo offline-first, bodega y dueño.
-  Widget _headerPos() {
-    return GlassSurface(
-      borderColor: AppTheme.borderCyan,
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(
-                Icons.point_of_sale_rounded,
-                color: AppTheme.accentGreen,
-                size: 30,
-              ),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'FLUXO GO',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _chipEstado('OFFLINE-FIRST', AppTheme.accentCyan),
-              _chipEstado('Mi Tiendita', Colors.white70),
-              _chipEstado('PROPIETARIO', AppTheme.accentGreen),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _accionRapida(String etiqueta, VoidCallback onPressed) {
-    return Expanded(
-      child: SizedBox(
-        height: 42,
-        child: GlassButton(
-          onPressed: onPressed,
-          color: AppTheme.accentCyan,
-          child: Text(
-            etiqueta,
-            style: const TextStyle(
-              color: Colors.black,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Bloque 2 (acciones): ingreso manual, escáner cámara y catálogo.
-  Widget _accionesBusqueda() {
-    return Row(
-      children: [
-        _accionRapida(
-          'Agregar manual',
-          () => setState(() => _mostrarManual = !_mostrarManual),
-        ),
-        const SizedBox(width: 8),
-        _accionRapida('Escáner cámara', _escanearCamara),
-        const SizedBox(width: 8),
-        _accionRapida('Catálogo', () => context.push('/productos')),
-      ],
-    );
-  }
-
-  void _buscarRapido(String termino) {
-    setState(() {
-      _mostrarManual = false;
-      _busquedaCtrl.text = termino;
-      _busquedaQuery = termino;
-    });
-    _snack('Buscando «$termino» en el catálogo');
-  }
-
-  Widget _chipRapido(String termino) {
-    return ActionChip(
-      label: Text(termino),
-      backgroundColor: AppTheme.glassSurface,
-      labelStyle: const TextStyle(color: Colors.white70, fontSize: 13),
-      onPressed: () => _buscarRapido(termino),
-    );
-  }
-
-  /// Bloque 3 (vacío): patrón dot-matrix discreto + canasta + accesos.
-  Widget _carritoVacio() {
-    return GlassSurface(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        children: [
-          const DotMatrixDivider(spacing: 10),
-          const SizedBox(height: 8),
-          const DotMatrixDivider(spacing: 10, color: Color(0x3300F2FF)),
-          const SizedBox(height: 14),
-          const Icon(
-            Icons.shopping_basket_outlined,
-            color: AppTheme.accentCyan,
-            size: 36,
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Carrito vacío',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Toca un acceso rápido o busca por SKU o código.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white54, fontSize: 12),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
-            children: [
-              _chipRapido('Pan'),
-              _chipRapido('Gaseosa'),
-              _chipRapido('Galletas'),
-              _chipRapido('Agua'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Bloque 4 (visor): TOTAL A COBRAR en tratamiento cartelera.
-  Widget _visorTotal(PosState s) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-      decoration: BoxDecoration(
-        color: const Color(0x59000000),
-        border: Border.all(color: AppTheme.borderEmerald, width: 1.5),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'TOTAL A COBRAR',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppTheme.accentCyan,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 2.5,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            CurrencyUtils.format(s.total),
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppTheme.accentGreen,
-              fontSize: 34,
-            ).merge(AppTheme.money),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(posCartProvider);
@@ -1094,8 +882,6 @@ class _PosPageState extends ConsumerState<PosPage> {
         state.metodoPago == 'plin' ||
         state.metodoPago == 'tarjeta' ||
         state.metodoPago == 'transferencia';
-    final totalItems =
-        state.lines.fold<int>(0, (acc, l) => acc + l.cantidad);
     final vueltoEfectivo = state.metodoPago == 'efectivo' &&
             state.montoRecibidoEfectivo > state.total
         ? state.montoRecibidoEfectivo - state.total
@@ -1116,12 +902,47 @@ class _PosPageState extends ConsumerState<PosPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _headerPos(),
+                  const GlassCard(
+                    child: Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.point_of_sale_rounded,
+                            color: AppTheme.accentGreen,
+                            size: 36,
+                          ),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'POS — Punto de venta',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Text(
+                                  'Fluxo GO · Cobro offline-first',
+                                  style: TextStyle(
+                                    color: AppTheme.accentCyan,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 16),
 
                   // --- Agregar producto ---
-                  GlassSurface(
-                    borderColor: AppTheme.borderCyan,
+                  GlassCard(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -1151,8 +972,6 @@ class _PosPageState extends ConsumerState<PosPage> {
                             onSubmitted: _buscarExactoOCatalogo,
                           ),
                           const SizedBox(height: 10),
-                          _accionesBusqueda(),
-                          const SizedBox(height: 10),
                           if (_busquedaQuery.isEmpty)
                             const Text(
                               'Escribe para buscar en el catálogo local y '
@@ -1165,13 +984,6 @@ class _PosPageState extends ConsumerState<PosPage> {
                           else
                             _resultadosCatalogo(),
                           const SizedBox(height: 14),
-                          if (!_mostrarManual)
-                            const Text(
-                              'Usa «Agregar manual» para el ingreso por '
-                              'campos.',
-                              style: TextStyle(color: Colors.white54),
-                            )
-                          else ...[
                           const Text(
                             'o agrégalo manualmente:',
                             style: TextStyle(color: Colors.white70),
@@ -1261,40 +1073,65 @@ class _PosPageState extends ConsumerState<PosPage> {
                               ),
                             ),
                           ),
-                          ],
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
 
-                  // --- Carrito ---
-                  Row(
-                    children: [
-                      Expanded(child: _titulo('Carrito')),
-                      Text(
-                        '$totalItems ítems · Subtotal '
-                        '${CurrencyUtils.format(state.subtotal)}',
-                        style: const TextStyle(
-                          color: AppTheme.accentCyan,
-                          fontSize: 13,
-                        ).merge(AppTheme.money),
+                  // --- Alerta stock negativo (no bloqueante) ---
+                  if (state.tieneStockNegativo) ...[
+                    const GlassCard(
+                      color: Color(0x33FFB340),
+                      child: const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              color: Color(0xFFFFB340),
+                              size: 26,
+                            ),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Stock negativo permitido: una línea supera '
+                                'el stock disponible. El cobro NO se bloquea; '
+                                'regulariza el inventario después.',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // --- Carrito ---
+                  _titulo('Carrito'),
                   if (state.lines.isEmpty)
-                    _carritoVacio()
+                    const GlassCard(
+                      child: Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Text(
+                          'Carrito vacío. Agrega el primer producto.',
+                          style: TextStyle(color: Colors.white70),
+                        ),
+                      ),
+                    )
                   else
                     ...state.lines.map((line) {
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 10),
-                        child: GlassSurface(
-                          borderColor: line.excedeStock
-                              ? AppTheme.borderDanger
-                              : AppTheme.glassBorder,
-                          fillColor: line.excedeStock
-                              ? const Color(0x26FF3B30)
-                              : const Color(0x17FFFFFF),
+                        child: GlassCard(
+                          color: line.excedeStock
+                              ? const Color(0x33FF3B30)
+                              : null,
                           child: Padding(
                             padding: const EdgeInsets.all(12),
                             child: Row(
@@ -1340,7 +1177,8 @@ class _PosPageState extends ConsumerState<PosPage> {
                                   '${line.cantidad}',
                                   style: const TextStyle(
                                     color: Colors.white,
-                                  ).merge(AppTheme.money),
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                                 IconButton(
                                   onPressed: () => notifier.setCantidad(
@@ -1358,7 +1196,8 @@ class _PosPageState extends ConsumerState<PosPage> {
                                     color: line.excedeStock
                                         ? AppTheme.accentDanger
                                         : Colors.white,
-                                  ).merge(AppTheme.money),
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                                 IconButton(
                                   onPressed: () =>
@@ -1377,17 +1216,13 @@ class _PosPageState extends ConsumerState<PosPage> {
                   const SizedBox(height: 16),
 
                   // --- Pago ---
-                  // Panel de cobro: blur real PUNTUAL permitido aquí
-                  // (nunca en la lista del carrito).
-                  GlassSurface(
-                    blurred: true,
-                    borderColor: AppTheme.borderCyan,
+                  GlassCard(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _titulo('Método de pago y total'),
+                          _titulo('Pago'),
                           DropdownButtonFormField<String>(
                             value: state.metodoPago,
                             decoration: const InputDecoration(
@@ -1443,18 +1278,6 @@ class _PosPageState extends ConsumerState<PosPage> {
                               ),
                             ),
                           ),
-                          if (_estadoCajaTexto != null)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: Text(
-                                _estadoCajaTexto!,
-                                style: const TextStyle(
-                                  color: AppTheme.accentCyan,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ).merge(AppTheme.money),
-                              ),
-                            ),
                           const SizedBox(height: 12),
                           if (state.metodoPago == 'efectivo')
                             TextField(
@@ -1556,7 +1379,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                   // Borde de acento (Paso 14): esmeralda en estado
                   // normal, rojo cuando hay stock negativo en el
                   // carrito (informativo, no bloquea).
-                  GlassSurface(
+                  GlassCard(
                     borderColor: state.tieneStockNegativo
                         ? AppTheme.borderDanger
                         : AppTheme.borderEmerald,
@@ -1591,7 +1414,11 @@ class _PosPageState extends ConsumerState<PosPage> {
                             'Impuesto (18%)',
                             CurrencyUtils.format(state.impuesto),
                           ),
-                          _visorTotal(state),
+                          _filaTotal(
+                            'TOTAL',
+                            CurrencyUtils.format(state.total),
+                            destacado: true,
+                          ),
                           if (vueltoEfectivo > 0)
                             _filaTotal(
                               'Vuelto',
@@ -1619,12 +1446,11 @@ class _PosPageState extends ConsumerState<PosPage> {
                               ? null
                               : _cobrar,
                       child: Text(
-                        state.isSubmitting ? 'REGISTRANDO...' : 'COBRAR',
+                        state.isSubmitting ? 'Registrando...' : 'Cobrar venta',
                         style: const TextStyle(
                           color: Colors.black,
                           fontSize: 17,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 1.5,
                         ),
                       ),
                     ),

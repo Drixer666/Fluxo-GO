@@ -564,7 +564,7 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
                               '${producto.codigoBarras} · '
                               '${CurrencyUtils.format(producto.precioVenta)} · '
                               'Stock actual: ${producto.stockActual}'
-                              '${producto.stockBajo ? ' · bajo mínimo (${producto.stockMinimo})' : ''}',
+                              '${producto.stockBajo ? ' ⚠ bajo mínimo (${producto.stockMinimo})' : ''}',
                               style: TextStyle(
                                 color: producto.stockBajo
                                     ? AppTheme.accentDanger
