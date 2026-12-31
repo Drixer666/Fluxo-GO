@@ -12,29 +12,31 @@ class AppShell extends StatelessWidget {
 
   final StatefulNavigationShell navigationShell;
 
+  // Iconos Material abiertos: outlined en reposo, filled al activar
+  // (guía M3 de navigation bar). Paso 16.
   static const _destinos = [
     NavigationDestination(
-      icon: Icon(Icons.point_of_sale_rounded),
+      icon: Icon(Icons.point_of_sale_outlined),
       selectedIcon: Icon(Icons.point_of_sale_rounded),
       label: 'POS',
     ),
     NavigationDestination(
-      icon: Icon(Icons.account_balance_wallet_rounded),
+      icon: Icon(Icons.account_balance_wallet_outlined),
       selectedIcon: Icon(Icons.account_balance_wallet_rounded),
       label: 'Caja',
     ),
     NavigationDestination(
-      icon: Icon(Icons.inventory_rounded),
+      icon: Icon(Icons.inventory_2_outlined),
       selectedIcon: Icon(Icons.inventory_rounded),
       label: 'Inventario',
     ),
     NavigationDestination(
-      icon: Icon(Icons.people_rounded),
+      icon: Icon(Icons.people_outline),
       selectedIcon: Icon(Icons.people_rounded),
       label: 'Clientes',
     ),
     NavigationDestination(
-      icon: Icon(Icons.settings_rounded),
+      icon: Icon(Icons.settings_outlined),
       selectedIcon: Icon(Icons.settings_rounded),
       label: 'Ajustes',
     ),
@@ -61,8 +63,9 @@ class AppShell extends StatelessWidget {
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: _onTap,
-        backgroundColor: AppTheme.surfaceDark,
-        indicatorColor: AppTheme.accentGreen.withValues(alpha: 0.25),
+        // Superficie tonal M3 (Paso 16): sin blur, contraste directo.
+        backgroundColor: AppTheme.surfaceContainer,
+        indicatorColor: AppTheme.accentGreen.withValues(alpha: 0.3),
         destinations: _destinos,
       ),
     );

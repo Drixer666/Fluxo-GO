@@ -10,6 +10,15 @@ class AppTheme {
   static const Color accentCyan = Color(0xFF00F2FF);  // cian fluorescente
   static const Color accentDanger = Color(0xFFFF3B30); // rojo para alertas (stock negativo)
 
+  // === Superficies tonales M3 (Paso 16, Material You Expressivo) ===
+  // Jerarquía por tonos de superficie, sin blur ni sombras.
+  static const Color surfaceDim = Color(0xFF0B1712); // fondo de pantalla
+  static const Color surfaceContainer = Color(0xFF12241B); // tarjetas
+  static const Color surfaceContainerHigh = Color(0xFF1B3327); // buscador, filas
+  static const Color onPrimaryDark = Color(0xFF00301F); // texto sobre esmeralda
+  static const Color darkText = Color(0xFFE8F5EE); // texto principal
+  static const Color darkTextSecondary = Color(0xFF9DB8AA); // texto secundario
+
   // Bordes translúcidos de acento (Paso 14: contraste del vendedor).
   // Misma paleta que los acentos, ~50% de opacidad para vidrio.
   static const Color borderEmerald = Color(0x8000FF9D);
@@ -58,6 +67,25 @@ class AppTheme {
         color: Color(0xFFFFFFFF),
         fontWeight: FontWeight.w800,
         letterSpacing: -0.5,
+      ),
+      // Escala expresiva (Paso 16): saludo editorial y títulos de sección.
+      headlineSmall: TextStyle(
+        color: Color(0xFFE8F5EE),
+        fontSize: 27,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.2,
+        height: 1.15,
+      ),
+      titleMedium: TextStyle(
+        color: Color(0xFFE8F5EE),
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+      ),
+      labelLarge: TextStyle(
+        color: Color(0xFF00F2FF),
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1.2,
       ),
       bodyLarge: TextStyle(
         color: Color(0xFFE8E8EA),
@@ -142,15 +170,16 @@ class GlassCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: borderRadius ?? BorderRadius.circular(20),
+      borderRadius: borderRadius ?? BorderRadius.circular(24),
       child: Container(
         decoration: BoxDecoration(
-          color: color ?? AppTheme.glassSurface,
+          // Paso 16: superficie tonal M3 por defecto (sin blur).
+          color: color ?? AppTheme.surfaceContainer,
           border: Border.all(
-            color: borderColor ?? AppTheme.glassBorder,
+            color: borderColor ?? const Color(0x1FFFFFFF),
             width: borderWidth,
           ),
-          borderRadius: borderRadius ?? BorderRadius.circular(20),
+          borderRadius: borderRadius ?? BorderRadius.circular(24),
         ),
         child: child,
       ),

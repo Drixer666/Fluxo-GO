@@ -81,6 +81,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 320));
 
-    expect(find.text('POS — Punto de venta'), findsOneWidget);
+    // Header editorial M3 (Paso 16): saludo + píldora de estado.
+    expect(find.text('Hola, Mi Tiendita'), findsOneWidget);
+    expect(find.text('OFFLINE-FIRST'), findsOneWidget);
   });
 }
