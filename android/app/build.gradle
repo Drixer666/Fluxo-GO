@@ -5,6 +5,18 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+// Firma release estable (Paso 24): el keystore vive FUERA del repo
+// (gitignore: **/*.jks, /key.properties). En CI el workflow escribe
+// android/key.properties + android/fluxo-release.jks desde los secretos
+// FLUXO_KEYSTORE_BASE64 / FLUXO_KEYSTORE_PASSWORD / FLUXO_KEY_ALIAS.
+// Sin ese fichero (máquina local) cae al debug para no romper `flutter run --release`.
+def keystorePropertiesFile = rootProject.file("key.properties")
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+def hasReleaseSigning = keystorePropertiesFile.exists()
+
 android {
     namespace = "com.fluxogo.app"
     compileSdk = 36
@@ -30,11 +42,22 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile = rootProject.file(keystoreProperties['storeFile'])
+                storePassword = keystoreProperties['storePassword']
+                keyAlias = keystoreProperties['keyAlias']
+                keyPassword = keystoreProperties['keyPassword']
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            // Firma release cuando hay keystore (CI con secretos); debug
+            // como fallback local para que `flutter run --release` siga andando.
+            signingConfig = hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
         }
     }
 }

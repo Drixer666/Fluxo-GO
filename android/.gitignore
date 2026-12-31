@@ -5,3 +5,4 @@ GeneratedPluginRegistrant.java
 .keystore
 **/*.keystore
 **/*.jks
+/key.properties

@@ -25,6 +25,33 @@ jobs:
           channel: 'stable'
           flutter-version: '3.50.4'
 
+      - name: Sincronizar versión con el tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          CODE="${TAG##*.}"
+          sed -i "s/^version: .*/version: ${TAG}+${CODE}/" pubspec.yaml
+          grep "^version:" pubspec.yaml
+
+      - name: Configurar firma release
+        env:
+          FLUXO_KEYSTORE_BASE64: ${{ secrets.FLUXO_KEYSTORE_BASE64 }}
+          FLUXO_KEYSTORE_PASSWORD: ${{ secrets.FLUXO_KEYSTORE_PASSWORD }}
+          FLUXO_KEY_ALIAS: ${{ secrets.FLUXO_KEY_ALIAS }}
+        run: |
+          if [ -n "$FLUXO_KEYSTORE_BASE64" ]; then
+            echo "$FLUXO_KEYSTORE_BASE64" | base64 -d > android/fluxo-release.jks
+            {
+              echo "storeFile=fluxo-release.jks"
+              echo "storePassword=$FLUXO_KEYSTORE_PASSWORD"
+              echo "keyAlias=$FLUXO_KEY_ALIAS"
+              echo "keyPassword=$FLUXO_KEYSTORE_PASSWORD"
+            } > android/key.properties
+            echo "Firma release: keystore + key.properties escritos OK"
+          else
+            echo "Firma release: sin secretos (fallback a debug)"
+          fi
+
       - name: Obtener dependencias
         run: flutter pub get
 
