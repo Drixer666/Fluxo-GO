@@ -397,9 +397,13 @@ class AppDatabase extends _$AppDatabase {
     },
   );
 
-  /// Índices unique de remoteId + triggers de cola (11 tablas × 3 + 11).
-  /// Los nombres de tabla/columna son los EXACTOS que genera Drift
-  /// (nombre de clase tal cual: 'ItemsVenta'; getter tal cual: 'remoteId').
+  /// Índices unique de remote_id + triggers de cola (11 tablas × 3 + 11).
+  ///
+  /// OJO (verificado en el .g.dart generado): Drift snake_case-iza tanto
+  /// los nombres de TABLA ('ItemsVenta' → 'items_venta', 'SyncQueue' →
+  /// 'sync_queue') como los de COLUMNA ('remoteId' → 'remote_id',
+  /// 'codigoBarras' → 'codigo_barras'). Todo SQL crudo debe usar los
+  /// nombres snake_case del esquema real, NO los getters de Dart.
   Future<void> _instalarEsquemaSync(Migrator m) async {
     for (final sql in _syncSchemaSql()) {
       // Migrator no expone customStatement: se ejecuta vía la
@@ -408,19 +412,20 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
-  /// (tabla local exacta, columna PK local) de las 11 sincronizables.
+  /// (tabla local exacta en snake_case, columna PK local) de las 11
+  /// sincronizables — nombres reales del esquema que genera Drift.
   static const List<(String, String)> _syncTables = [
-    ('Configuracion', 'clave'),
-    ('Categorias', 'id'),
-    ('Productos', 'id'),
-    ('Clientes', 'id'),
-    ('Cajas', 'id'),
-    ('Ventas', 'id'),
-    ('ItemsVenta', 'id'),
-    ('PagosVenta', 'id'),
-    ('FiadosCreditos', 'id'),
-    ('MovimientosStock', 'id'),
-    ('CorteCaja', 'id'),
+    ('configuracion', 'clave'),
+    ('categorias', 'id'),
+    ('productos', 'id'),
+    ('clientes', 'id'),
+    ('cajas', 'id'),
+    ('ventas', 'id'),
+    ('items_venta', 'id'),
+    ('pagos_venta', 'id'),
+    ('fiados_creditos', 'id'),
+    ('movimientos_stock', 'id'),
+    ('corte_caja', 'id'),
   ];
 
   /// SQL de índices + triggers de la cola de sync.
@@ -438,28 +443,28 @@ class AppDatabase extends _$AppDatabase {
   ///   cambios (evita el bucle pull→push→pull infinito).
   static List<String> _syncSchemaSql() {
     const guard =
-        "(SELECT value FROM SyncMeta WHERE key = 'applying') IS NOT '1'";
+        "(SELECT value FROM sync_meta WHERE key = 'applying') IS NOT '1'";
     const millis = "CAST(strftime('%s','now') AS INTEGER) * 1000";
     final out = <String>[];
     for (final (t, pk) in _syncTables) {
       out.add(
-        'CREATE UNIQUE INDEX IF NOT EXISTS ux_sync_${t}_remoteId ON $t(remoteId)',
+        'CREATE UNIQUE INDEX IF NOT EXISTS ux_sync_${t}_remote_id ON $t(remote_id)',
       );
       out.add(
         "CREATE TRIGGER IF NOT EXISTS trg_sync_${t}_ins AFTER INSERT ON $t\n"
-        'WHEN NEW.remoteId IS NULL AND $guard\n'
+        'WHEN NEW.remote_id IS NULL AND $guard\n'
         'BEGIN\n'
-        "  INSERT INTO SyncQueue(tabla, recordId, operation, remoteId, createdAt, attempts)\n"
-        "  VALUES ('$t', CAST(NEW.$pk AS TEXT), 'insert', NEW.remoteId, $millis, 0);\n"
+        "  INSERT INTO sync_queue(tabla, record_id, operation, remote_id, created_at, attempts)\n"
+        "  VALUES ('$t', CAST(NEW.$pk AS TEXT), 'insert', NEW.remote_id, $millis, 0);\n"
         'END',
       );
       out.add(
         "CREATE TRIGGER IF NOT EXISTS trg_sync_${t}_upd AFTER UPDATE ON $t\n"
-        'WHEN NEW.remoteId IS OLD.remoteId AND $guard\n'
+        'WHEN NEW.remote_id IS OLD.remote_id AND $guard\n'
         'BEGIN\n'
-        "  INSERT INTO SyncQueue(tabla, recordId, operation, remoteId, createdAt, attempts)\n"
-        "  VALUES ('$t', CAST(NEW.$pk AS TEXT), 'update', NEW.remoteId, $millis, 0);\n"
-        '  UPDATE $t SET updatedAt = CAST(strftime(\'%s\',\'now\') AS INTEGER) '
+        "  INSERT INTO sync_queue(tabla, record_id, operation, remote_id, created_at, attempts)\n"
+        "  VALUES ('$t', CAST(NEW.$pk AS TEXT), 'update', NEW.remote_id, $millis, 0);\n"
+        '  UPDATE $t SET updated_at = CAST(strftime(\'%s\',\'now\') AS INTEGER) '
         'WHERE $pk = NEW.$pk;\n'
         'END',
       );
@@ -467,8 +472,8 @@ class AppDatabase extends _$AppDatabase {
         "CREATE TRIGGER IF NOT EXISTS trg_sync_${t}_del AFTER DELETE ON $t\n"
         'WHEN $guard\n'
         'BEGIN\n'
-        "  INSERT INTO SyncQueue(tabla, recordId, operation, remoteId, createdAt, attempts)\n"
-        "  VALUES ('$t', CAST(OLD.$pk AS TEXT), 'delete', OLD.remoteId, $millis, 0);\n"
+        "  INSERT INTO sync_queue(tabla, record_id, operation, remote_id, created_at, attempts)\n"
+        "  VALUES ('$t', CAST(OLD.$pk AS TEXT), 'delete', OLD.remote_id, $millis, 0);\n"
         'END',
       );
     }

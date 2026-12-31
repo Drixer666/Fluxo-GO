@@ -53,7 +53,7 @@ class SyncRepositoryImpl implements SyncRepository {
   @override
   Future<int> pendientesCount() async {
     final rows =
-        await _database.customSelect('SELECT COUNT(*) AS n FROM SyncQueue').get();
+        await _database.customSelect('SELECT COUNT(*) AS n FROM sync_queue').get();
     return rows.isEmpty ? 0 : (rows.first.data['n'] as int? ?? 0);
   }
 
@@ -137,7 +137,7 @@ class SyncRepositoryImpl implements SyncRepository {
               procesadas.add(e.id);
               continue;
             }
-            var remoteId = row['remoteId'] as String?;
+            var remoteId = row['remote_id'] as String?;
             if (remoteId == null || remoteId.isEmpty) {
               remoteId = _uuid.v4();
               backfills.add((e.recordId, remoteId));
@@ -145,7 +145,7 @@ class SyncRepositoryImpl implements SyncRepository {
             final remota = _ds.filaARemota(tabla, row, userId, fkRemota);
             if (remota == null) continue; // padre no listo: sigue en cola
             remota['id'] = remoteId;
-            if (tabla == 'Configuracion') remota['clave'] = row['clave'];
+            if (tabla == 'configuracion') remota['clave'] = row['clave'];
             filas.add(remota);
             enviados.add(e.id);
           }
@@ -195,7 +195,7 @@ class SyncRepositoryImpl implements SyncRepository {
     // Bandera applying: los triggers NO encolan mientras se aplican
     // filas traídas de la nube (evita el bucle pull→push→pull).
     await _database.customStatement(
-      "INSERT OR REPLACE INTO SyncMeta(key, value) VALUES ('applying', '1')",
+      "INSERT OR REPLACE INTO sync_meta(key, value) VALUES ('applying', '1')",
     );
     try {
       for (final tabla in SupabaseSyncDatasource.ordenPush) {
@@ -213,7 +213,7 @@ class SyncRepositoryImpl implements SyncRepository {
       }
     } finally {
       await _database.customStatement(
-        "DELETE FROM SyncMeta WHERE key = 'applying'",
+        "DELETE FROM sync_meta WHERE key = 'applying'",
       );
     }
     // Las escrituras crudo no marcan tablas de Drift: avisar para que
@@ -230,7 +230,7 @@ class SyncRepositoryImpl implements SyncRepository {
     final remoteId = filaRemota['id'] as String?;
     if (remoteId == null) return;
     final claveRemota =
-        tabla == 'Configuracion' ? filaRemota['clave'] as String? : null;
+        tabla == 'configuracion' ? filaRemota['clave'] as String? : null;
 
     final pkLocal = await _buscarLocal(tabla, remoteId, claveRemota);
     final tombstone = filaRemota['deleted_at'] != null;
@@ -248,7 +248,7 @@ class SyncRepositoryImpl implements SyncRepository {
 
     final valores = _ds.filaALocal(tabla, filaRemota, fkLocal);
     if (valores == null) return; // FK sin resolver: omitir este ciclo
-    if (tabla == 'Configuracion' && claveRemota != null) {
+    if (tabla == 'configuracion' && claveRemota != null) {
       valores['clave'] = claveRemota;
     }
     final updatedAt = filaRemota['updated_at'] == null
@@ -293,11 +293,11 @@ class SyncRepositoryImpl implements SyncRepository {
       for (final t in SupabaseSyncDatasource.ordenPush) {
         final pk = SupabaseSyncDatasource.pkLocal(t);
         await _database.customStatement(
-          'INSERT INTO SyncQueue(tabla, recordId, operation, remoteId, '
-          'createdAt, attempts) '
-          "SELECT '$t', CAST($pk AS TEXT), 'insert', remoteId, "
+          'INSERT INTO sync_queue(tabla, record_id, operation, remote_id, '
+          'created_at, attempts) '
+          "SELECT '$t', CAST($pk AS TEXT), 'insert', remote_id, "
           "CAST(strftime('%s','now') AS INTEGER) * 1000, 0 "
-          'FROM "$t" WHERE remoteId IS NULL',
+          'FROM "$t" WHERE remote_id IS NULL',
         );
       }
     } else {
@@ -326,16 +326,16 @@ class SyncRepositoryImpl implements SyncRepository {
   @override
   Future<void> limpiarTodoLocal() async {
     await _database.customStatement(
-      "INSERT OR REPLACE INTO SyncMeta(key, value) VALUES ('applying', '1')",
+      "INSERT OR REPLACE INTO sync_meta(key, value) VALUES ('applying', '1')",
     );
     try {
       for (final t in SupabaseSyncDatasource.ordenPush) {
         await _database.customStatement('DELETE FROM "$t"');
       }
-      await _database.customStatement('DELETE FROM SyncQueue');
+      await _database.customStatement('DELETE FROM sync_queue');
     } finally {
       await _database.customStatement(
-        "DELETE FROM SyncMeta WHERE key = 'applying'",
+        "DELETE FROM sync_meta WHERE key = 'applying'",
       );
     }
     final prefs = await SharedPreferences.getInstance();
@@ -373,12 +373,12 @@ class SyncRepositoryImpl implements SyncRepository {
   Future<Map<String, String>> _mapaRemoteId(String tabla) async {
     final pk = SupabaseSyncDatasource.pkLocal(tabla);
     final rows = await _database.customSelect(
-      'SELECT "$pk" AS k, remoteId FROM "$tabla" WHERE remoteId IS NOT NULL',
+      'SELECT "$pk" AS k, remote_id FROM "$tabla" WHERE remote_id IS NOT NULL',
     ).get();
     final out = <String, String>{};
     for (final r in rows) {
       final k = r.data['k'];
-      final rid = r.data['remoteId'] as String?;
+      final rid = r.data['remote_id'] as String?;
       if (k != null && rid != null) out['$k'] = rid;
     }
     return out;
@@ -387,12 +387,12 @@ class SyncRepositoryImpl implements SyncRepository {
   Future<Map<String, int>> _mapaInverso(String tabla) async {
     final pk = SupabaseSyncDatasource.pkLocal(tabla);
     final rows = await _database.customSelect(
-      'SELECT "$pk" AS k, remoteId FROM "$tabla" WHERE remoteId IS NOT NULL',
+      'SELECT "$pk" AS k, remote_id FROM "$tabla" WHERE remote_id IS NOT NULL',
     ).get();
     final out = <String, int>{};
     for (final r in rows) {
       final k = r.data['k'];
-      final rid = r.data['remoteId'] as String?;
+      final rid = r.data['remote_id'] as String?;
       if (k is int && rid != null) out[rid] = k;
     }
     return out;
@@ -403,9 +403,9 @@ class SyncRepositoryImpl implements SyncRepository {
     String remoteId,
     String? claveRemota,
   ) async {
-    if (tabla == 'Configuracion') {
+    if (tabla == 'configuracion') {
       final rows = await _database.customSelect(
-        'SELECT clave FROM Configuracion WHERE remoteId = ? OR clave = ?',
+        'SELECT clave FROM configuracion WHERE remote_id = ? OR clave = ?',
         variables: [
           Variable.withString(remoteId),
           Variable.withString(claveRemota ?? ''),
@@ -414,7 +414,7 @@ class SyncRepositoryImpl implements SyncRepository {
       return rows.isEmpty ? null : rows.first.data['clave'] as String?;
     }
     final rows = await _database.customSelect(
-      'SELECT id FROM "$tabla" WHERE remoteId = ?',
+      'SELECT id FROM "$tabla" WHERE remote_id = ?',
       variables: [Variable.withString(remoteId)],
     ).get();
     return rows.isEmpty ? null : rows.first.data['id'] as int?;
@@ -429,7 +429,7 @@ class SyncRepositoryImpl implements SyncRepository {
     final Object? arg = pk == 'id' ? int.tryParse(recordId) : recordId;
     if (arg == null) return;
     await _database.customStatement(
-      'UPDATE "$tabla" SET remoteId = ? WHERE "$pk" = ?',
+      'UPDATE "$tabla" SET remote_id = ? WHERE "$pk" = ?',
       [uuid, arg],
     );
   }
@@ -442,13 +442,13 @@ class SyncRepositoryImpl implements SyncRepository {
   ) async {
     final spec = SupabaseSyncDatasource.specs[tabla]!;
     final cols = <String>[
-      if (tabla == 'Configuracion') 'clave',
+      if (tabla == 'configuracion') 'clave',
       ...spec.map((c) => c.$1),
-      'remoteId',
-      'updatedAt',
+      'remote_id',
+      'updated_at',
     ];
     final args = <Object?>[
-      if (tabla == 'Configuracion') valores['clave'],
+      if (tabla == 'configuracion') valores['clave'],
       ...spec.map((c) => valores[c.$1]),
       remoteId,
       updatedAt,
@@ -458,7 +458,7 @@ class SyncRepositoryImpl implements SyncRepository {
       'INSERT INTO "$tabla" (${cols.join(', ')}) VALUES ($placeholders)',
       args.map(_bind).toList(),
     );
-    if (tabla == 'Configuracion') return null;
+    if (tabla == 'configuracion') return null;
     final rows = await _database.customSelect(
       'SELECT last_insert_rowid() AS id',
     ).get();
@@ -476,8 +476,8 @@ class SyncRepositoryImpl implements SyncRepository {
     final pk = SupabaseSyncDatasource.pkLocal(tabla);
     final sets = <String>[
       ...spec.map((c) => '${c.$1} = ?'),
-      'remoteId = ?',
-      'updatedAt = ?',
+      'remote_id = ?',
+      'updated_at = ?',
     ];
     final args = <Object?>[
       ...spec.map((c) => valores[c.$1]),
@@ -502,7 +502,7 @@ class SyncRepositoryImpl implements SyncRepository {
   Future<void> _borrarEntradas(List<int> ids) async {
     final placeholders = List.filled(ids.length, '?').join(', ');
     await _database.customStatement(
-      'DELETE FROM SyncQueue WHERE id IN ($placeholders)',
+      'DELETE FROM sync_queue WHERE id IN ($placeholders)',
       ids,
     );
   }
@@ -512,7 +512,7 @@ class SyncRepositoryImpl implements SyncRepository {
     final placeholders = List.filled(ids.length, '?').join(', ');
     final msg = error.length > 400 ? error.substring(0, 400) : error;
     await _database.customStatement(
-      'UPDATE SyncQueue SET attempts = attempts + 1, lastError = ? '
+      'UPDATE sync_queue SET attempts = attempts + 1, last_error = ? '
       'WHERE id IN ($placeholders)',
       [msg, ...ids],
     );

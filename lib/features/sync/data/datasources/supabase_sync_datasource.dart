@@ -3,9 +3,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// Datasource de Supabase para el sync offline-first (Paso 28).
 ///
 /// Responsabilidades:
-/// * Espejo de columnas locales (Drift, nombres tal cual los genera el
-///   codegen: 'codigoBarras', 'ItemsVenta'…) ↔ columnas remotas
-///   (Postgres snake_case) mediante [specs].
+/// * Espejo de columnas locales ↔ remotas mediante [specs]. **Los nombres
+///   locales son los SQL reales de Drift** (snake_case: 'codigo_barras',
+///   'remote_id'…) — verificado en el .g.dart generado; los getters Dart
+///   ('codigoBarras') NO son los nombres SQL. Las columnas remotas
+///   (Postgres, snake_case a propósito) coinciden 1:1 con las locales.
 /// * Mapeo fila-local → fila-remota (push) y fila-remota → valores
 ///   locales (pull), incluyendo la traducción de llaves foráneas
 ///   (int local ↔ uuid remoto) vía resolvers inyectados.
@@ -23,204 +25,206 @@ class SupabaseSyncDatasource {
 
   final SupabaseClient _client;
 
-  /// Tabla local (exacta, como la nombra Drift) → tabla remota.
+  /// Tabla local (snake_case real de Drift) → tabla remota (Postgres).
   static const Map<String, String> tablaRemota = {
-    'Configuracion': 'configuracion',
-    'Categorias': 'categorias',
-    'Productos': 'productos',
-    'Clientes': 'clientes',
-    'Cajas': 'cajas',
-    'Ventas': 'ventas',
-    'ItemsVenta': 'items_venta',
-    'PagosVenta': 'pagos_venta',
-    'FiadosCreditos': 'fiados_creditos',
-    'MovimientosStock': 'movimientos_stock',
-    'CorteCaja': 'cortes_caja',
+    'configuracion': 'configuracion',
+    'categorias': 'categorias',
+    'productos': 'productos',
+    'clientes': 'clientes',
+    'cajas': 'cajas',
+    'ventas': 'ventas',
+    'items_venta': 'items_venta',
+    'pagos_venta': 'pagos_venta',
+    'fiados_creditos': 'fiados_creditos',
+    'movimientos_stock': 'movimientos_stock',
+    'corte_caja': 'cortes_caja',
   };
 
   /// Orden de push/pull respetando llaves foráneas (padres antes que
   /// hijos): configuración/negocio → catálogo → turnos/ventas →
   /// detalles → cortes.
   static const List<String> ordenPush = [
-    'Configuracion',
-    'Categorias',
-    'Productos',
-    'Clientes',
-    'Cajas',
-    'Ventas',
-    'ItemsVenta',
-    'PagosVenta',
-    'FiadosCreditos',
-    'MovimientosStock',
-    'CorteCaja',
+    'configuracion',
+    'categorias',
+    'productos',
+    'clientes',
+    'cajas',
+    'ventas',
+    'items_venta',
+    'pagos_venta',
+    'fiados_creditos',
+    'movimientos_stock',
+    'corte_caja',
   ];
 
-  /// PK local por tabla (Configuracion usa 'clave'; el resto 'id').
-  static String pkLocal(String tabla) =>
-      tabla == 'Configuracion' ? 'clave' : 'id';
+  /// Tablas padre cuyos mapas id↔uuid necesita el ciclo (en orden).
+  static const List<String> padres = [
+    'categorias',
+    'clientes',
+    'cajas',
+    'productos',
+    'ventas',
+  ];
 
+  /// PK local por tabla (configuracion usa 'clave'; el resto 'id').
+  static String pkLocal(String tabla) =>
+      tabla == 'configuracion' ? 'clave' : 'id';
+
+  // Especificaciones de columnas: (columna SQL local, columna remota,
+  // tipo, tabla padre si es FK). Nombres locales = SQL reales de Drift.
   static const List<(String, String, String, String?)> _specConfiguracion = [
     ('valor', 'valor', 's', null),
   ];
 
   static const List<(String, String, String, String?)> _specCategorias = [
     ('nombre', 'nombre', 's', null),
-    ('colorHex', 'color_hex', 's', null),
+    ('color_hex', 'color_hex', 's', null),
     ('activo', 'activo', 'b', null),
-    ('createdAt', 'created_at', 't', null),
+    ('created_at', 'created_at', 't', null),
   ];
 
   static const List<(String, String, String, String?)> _specProductos = [
-    ('codigoBarras', 'codigo_barras', 's', null),
+    ('codigo_barras', 'codigo_barras', 's', null),
     ('nombre', 'nombre', 's', null),
     ('descripcion', 'descripcion', 's', null),
-    ('precioCosto', 'precio_costo', 'd', null),
-    ('precioVenta', 'precio_venta', 'd', null),
-    ('stockActual', 'stock_actual', 'i', null),
-    ('stockMinimo', 'stock_minimo', 'i', null),
-    ('categoriaId', 'categoria_id', 'k', 'Categorias'),
+    ('precio_costo', 'precio_costo', 'd', null),
+    ('precio_venta', 'precio_venta', 'd', null),
+    ('stock_actual', 'stock_actual', 'i', null),
+    ('stock_minimo', 'stock_minimo', 'i', null),
+    ('categoria_id', 'categoria_id', 'k', 'categorias'),
     ('unidad', 'unidad', 's', null),
     ('activo', 'activo', 'b', null),
     ('version', 'version', 'i', null),
-    ('createdAt', 'created_at', 't', null),
+    ('created_at', 'created_at', 't', null),
   ];
 
   static const List<(String, String, String, String?)> _specClientes = [
     ('nombre', 'nombre', 's', null),
     ('telefono', 'telefono', 's', null),
     ('direccion', 'direccion', 's', null),
-    ('creditoDisponible', 'credito_disponible', 'd', null),
-    ('deudaTotal', 'deuda_total', 'd', null),
+    ('credito_disponible', 'credito_disponible', 'd', null),
+    ('deuda_total', 'deuda_total', 'd', null),
     ('activo', 'activo', 'b', null),
-    ('createdAt', 'created_at', 't', null),
+    ('created_at', 'created_at', 't', null),
   ];
 
   static const List<(String, String, String, String?)> _specCajas = [
     ('nombre', 'nombre', 's', null),
     ('estado', 'estado', 's', null),
-    ('saldoInicial', 'saldo_inicial', 'd', null),
-    ('saldoActual', 'saldo_actual', 'd', null),
-    ('usuarioId', 'usuario_id', 'n', null),
-    ('fechaApertura', 'fecha_apertura', 't', null),
-    ('fechaCierre', 'fecha_cierre', 't', null),
+    ('saldo_inicial', 'saldo_inicial', 'd', null),
+    ('saldo_actual', 'saldo_actual', 'd', null),
+    ('usuario_id', 'usuario_id', 'n', null),
+    ('fecha_apertura', 'fecha_apertura', 't', null),
+    ('fecha_cierre', 'fecha_cierre', 't', null),
   ];
 
   static const List<(String, String, String, String?)> _specVentas = [
     ('folio', 'folio', 's', null),
     ('tipo', 'tipo', 's', null),
-    ('clienteId', 'cliente_id', 'k', 'Clientes'),
-    ('cajaId', 'caja_id', 'k', 'Cajas'),
-    ('usuarioId', 'usuario_id', 'n', null),
+    ('cliente_id', 'cliente_id', 'k', 'clientes'),
+    ('caja_id', 'caja_id', 'k', 'cajas'),
+    ('usuario_id', 'usuario_id', 'n', null),
     ('subtotal', 'subtotal', 'd', null),
     ('descuento', 'descuento', 'd', null),
     ('impuesto', 'impuesto', 'd', null),
     ('total', 'total', 'd', null),
-    ('metodoPago', 'metodo_pago', 's', null),
-    ('montoPagado', 'monto_pagado', 'd', null),
-    ('saldoPendiente', 'saldo_pendiente', 'd', null),
+    ('metodo_pago', 'metodo_pago', 's', null),
+    ('monto_pagado', 'monto_pagado', 'd', null),
+    ('saldo_pendiente', 'saldo_pendiente', 'd', null),
     ('vuelto', 'vuelto', 'd', null),
     ('estado', 'estado', 's', null),
     ('fecha', 'fecha', 't', null),
-    ('motivoAnulacion', 'motivo_anulacion', 's', null),
-    ('fechaAnulacion', 'fecha_anulacion', 't', null),
-    ('anuladaPorId', 'anulada_por_id', 'n', null),
+    ('motivo_anulacion', 'motivo_anulacion', 's', null),
+    ('fecha_anulacion', 'fecha_anulacion', 't', null),
+    ('anulada_por_id', 'anulada_por_id', 'n', null),
   ];
 
   static const List<(String, String, String, String?)> _specItemsVenta = [
-    ('ventaId', 'venta_id', 'k', 'Ventas'),
-    ('productoId', 'producto_id', 'k', 'Productos'),
-    ('codigoBarrasSnapshot', 'codigo_barras_snapshot', 's', null),
-    ('nombreSnapshot', 'nombre_snapshot', 's', null),
-    ('precioUnitario', 'precio_unitario', 'd', null),
+    ('venta_id', 'venta_id', 'k', 'ventas'),
+    ('producto_id', 'producto_id', 'k', 'productos'),
+    ('codigo_barras_snapshot', 'codigo_barras_snapshot', 's', null),
+    ('nombre_snapshot', 'nombre_snapshot', 's', null),
+    ('precio_unitario', 'precio_unitario', 'd', null),
     ('cantidad', 'cantidad', 'i', null),
     ('subtotal', 'subtotal', 'd', null),
-    ('descuentoLinea', 'descuento_linea', 'd', null),
-    ('stockNegativo', 'stock_negativo', 'b', null),
+    ('descuento_linea', 'descuento_linea', 'd', null),
+    ('stock_negativo', 'stock_negativo', 'b', null),
   ];
 
   static const List<(String, String, String, String?)> _specPagosVenta = [
-    ('ventaId', 'venta_id', 'k', 'Ventas'),
-    ('metodoCodigo', 'metodo_codigo', 's', null),
+    ('venta_id', 'venta_id', 'k', 'ventas'),
+    ('metodo_codigo', 'metodo_codigo', 's', null),
     ('monto', 'monto', 'd', null),
-    ('montoRecibido', 'monto_recibido', 'd', null),
+    ('monto_recibido', 'monto_recibido', 'd', null),
     ('vuelto', 'vuelto', 'd', null),
     ('referencia', 'referencia', 's', null),
-    ('comprobanteRuta', 'comprobante_ruta', 's', null),
-    ('estadoVerificacion', 'estado_verificacion', 's', null),
+    ('comprobante_ruta', 'comprobante_ruta', 's', null),
+    ('estado_verificacion', 'estado_verificacion', 's', null),
     ('fecha', 'fecha', 't', null),
   ];
 
   static const List<(String, String, String, String?)> _specFiados = [
-    ('clienteId', 'cliente_id', 'k', 'Clientes'),
-    ('ventaId', 'venta_id', 'k', 'Ventas'),
+    ('cliente_id', 'cliente_id', 'k', 'clientes'),
+    ('venta_id', 'venta_id', 'k', 'ventas'),
     ('monto', 'monto', 'd', null),
-    ('montoPagado', 'monto_pagado', 'd', null),
+    ('monto_pagado', 'monto_pagado', 'd', null),
     ('saldo', 'saldo', 'd', null),
     ('estado', 'estado', 's', null),
-    ('fechaVencimiento', 'fecha_vencimiento', 't', null),
+    ('fecha_vencimiento', 'fecha_vencimiento', 't', null),
     ('notas', 'notas', 's', null),
   ];
 
   static const List<(String, String, String, String?)> _specMovimientos = [
-    ('productoId', 'producto_id', 'k', 'Productos'),
+    ('producto_id', 'producto_id', 'k', 'productos'),
     ('tipo', 'tipo', 's', null),
     ('cantidad', 'cantidad', 'i', null),
-    ('stockAnterior', 'stock_anterior', 'i', null),
-    ('stockNuevo', 'stock_nuevo', 'i', null),
+    ('stock_anterior', 'stock_anterior', 'i', null),
+    ('stock_nuevo', 'stock_nuevo', 'i', null),
     ('motivo', 'motivo', 's', null),
-    ('referenciaId', 'referencia_id', 'n', null),
-    ('usuarioId', 'usuario_id', 'n', null),
+    ('referencia_id', 'referencia_id', 'n', null),
+    ('usuario_id', 'usuario_id', 'n', null),
     ('fecha', 'fecha', 't', null),
   ];
 
   static const List<(String, String, String, String?)> _specCorteCaja = [
-    ('cajaId', 'caja_id', 'k', 'Cajas'),
+    ('caja_id', 'caja_id', 'k', 'cajas'),
     ('fecha', 'fecha', 't', null),
-    ('totalEfectivo', 'total_efectivo', 'd', null),
-    ('totalYape', 'total_yape', 'd', null),
-    ('totalPlin', 'total_plin', 'd', null),
-    ('totalTarjeta', 'total_tarjeta', 'd', null),
-    ('totalTransferencia', 'total_transferencia', 'd', null),
-    ('totalFiado', 'total_fiado', 'd', null),
-    ('totalMixto', 'total_mixto', 'd', null),
-    ('saldoEsperado', 'saldo_esperado', 'd', null),
-    ('saldoReal', 'saldo_real', 'd', null),
+    ('total_efectivo', 'total_efectivo', 'd', null),
+    ('total_yape', 'total_yape', 'd', null),
+    ('total_plin', 'total_plin', 'd', null),
+    ('total_tarjeta', 'total_tarjeta', 'd', null),
+    ('total_transferencia', 'total_transferencia', 'd', null),
+    ('total_fiado', 'total_fiado', 'd', null),
+    ('total_mixto', 'total_mixto', 'd', null),
+    ('saldo_esperado', 'saldo_esperado', 'd', null),
+    ('saldo_real', 'saldo_real', 'd', null),
     ('diferencia', 'diferencia', 'd', null),
     ('estado', 'estado', 's', null),
-    ('usuarioId', 'usuario_id', 'n', null),
+    ('usuario_id', 'usuario_id', 'n', null),
   ];
 
   static final Map<String, List<(String, String, String, String?)>> specs = {
-    'Configuracion': _specConfiguracion,
-    'Categorias': _specCategorias,
-    'Productos': _specProductos,
-    'Clientes': _specClientes,
-    'Cajas': _specCajas,
-    'Ventas': _specVentas,
-    'ItemsVenta': _specItemsVenta,
-    'PagosVenta': _specPagosVenta,
-    'FiadosCreditos': _specFiados,
-    'MovimientosStock': _specMovimientos,
-    'CorteCaja': _specCorteCaja,
+    'configuracion': _specConfiguracion,
+    'categorias': _specCategorias,
+    'productos': _specProductos,
+    'clientes': _specClientes,
+    'cajas': _specCajas,
+    'ventas': _specVentas,
+    'items_venta': _specItemsVenta,
+    'pagos_venta': _specPagosVenta,
+    'fiados_creditos': _specFiados,
+    'movimientos_stock': _specMovimientos,
+    'corte_caja': _specCorteCaja,
   };
-
-  /// Tablas padre cuyos mapas id↔uuid necesita el ciclo (en orden).
-  static const List<String> padres = [
-    'Categorias',
-    'Clientes',
-    'Cajas',
-    'Productos',
-    'Ventas',
-  ];
 
   // =========================================================================
   // Operaciones REST
   // =========================================================================
 
-  /// Upsert por lote (conflicto por id; Configuracion por user_id+clave).
+  /// Upsert por lote (conflicto por id; configuracion por user_id+clave).
   Future<void> upsertLote(String tabla, List<Map<String, Object?>> filas) {
     final onConflict =
-        tabla == 'Configuracion' ? 'user_id,clave' : 'id';
+        tabla == 'configuracion' ? 'user_id,clave' : 'id';
     return _client.from(tablaRemota[tabla]!).upsert(filas,
         onConflict: onConflict);
   }
@@ -255,7 +259,7 @@ class SupabaseSyncDatasource {
   // Mapeos
   // =========================================================================
 
-  /// Fila local (mapa de [QueryRow.data]: claves = columnas locales,
+  /// Fila local (mapa de [QueryRow.data]: claves = columnas SQL locales,
   /// valores crudos de SQLite —DateTime en segundos unix—) → fila
   /// remota. Devuelve `null` si una FK apunta a un padre cuyo uuid
   /// remoto aún no existe (la fila se conserva en cola para el
