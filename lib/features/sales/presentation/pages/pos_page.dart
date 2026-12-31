@@ -1574,7 +1574,20 @@ class _PosPageState extends ConsumerState<PosPage> {
                               _lineaCarrito(state.lines[index], notifier),
                         ),
                 ),
-                _bloquePago(state, notifier, isDigital, vueltoEfectivo, saldoFiado),
+                // Pago flexible: si el alto es justo (G53 ~640dp
+                // lógicos), el bloque scrollea por dentro en vez de
+                // desbordar (overflow = toques rotos al fondo).
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: _bloquePago(
+                      state,
+                      notifier,
+                      isDigital,
+                      vueltoEfectivo,
+                      saldoFiado,
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 8),
                 _checkoutBar(state),
               ],
