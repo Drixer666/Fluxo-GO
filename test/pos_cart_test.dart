@@ -91,7 +91,7 @@ void main() {
       agregarLineaBase();
       notifier().setMetodoPago('mixto');
       notifier().setMixtoEfectivo(10);
-      notifier().setMixtoDigital(13.6);
+      notifier().setMixtoDigital(10); // total 20 (sin cargo extra)
       notifier().setReferencia('123456');
 
       final venta = notifier().buildVenta(cajaId: 1, usuarioId: 1);

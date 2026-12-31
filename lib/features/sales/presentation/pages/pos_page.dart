@@ -1571,22 +1571,28 @@ class _PosPageState extends ConsumerState<PosPage> {
                               _lineaCarrito(state.lines[index], notifier),
                         ),
                 ),
-                // Pago con alto ESTABLE basado en el tamaño de la
-                // ventana (no en el espacio restante, que cambia con
-                // el teclado y hacía saltar el layout entre frames).
-                // El carrito (Expanded) absorbe la diferencia.
-                SizedBox(
-                  height: (MediaQuery.sizeOf(context).height * 0.36)
-                      .clamp(170.0, 360.0),
-                  child: SingleChildScrollView(
-                    child: _bloquePago(
-                      state,
-                      notifier,
-                      isDigital,
-                      vueltoEfectivo,
-                      saldoFiado,
-                    ),
-                  ),
+                // Pago acotado por el alto real del cuerpo
+                // (LayoutBuilder): 32% con piso 150 garantiza que
+                // header+buscador+chips+pago+barra nunca desborden,
+                // ni con teclado ni en pantallas bajas. El bloque
+                // scrollea por dentro si su contenido es más alto.
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final pagoH =
+                        (constraints.maxHeight * 0.32).clamp(150.0, 360.0);
+                    return SizedBox(
+                      height: pagoH,
+                      child: SingleChildScrollView(
+                        child: _bloquePago(
+                          state,
+                          notifier,
+                          isDigital,
+                          vueltoEfectivo,
+                          saldoFiado,
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 8),
                 _checkoutBar(state),
