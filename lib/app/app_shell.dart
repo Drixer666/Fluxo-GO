@@ -1,7 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/app/branch_ticker.dart';
+import 'package:fluxo_go/core/config/supabase_config.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
+import 'package:fluxo_go/features/auth/presentation/providers/auth_providers.dart';
+import 'package:fluxo_go/features/sync/domain/entities/estado_sync.dart';
+import 'package:fluxo_go/features/sync/presentation/providers/sync_providers.dart';
 import 'package:go_router/go_router.dart';
 
 /// Contenedor con navegación inferior por tabs estilo Mostrador Editorial.
@@ -162,10 +167,90 @@ class _EditorialNavBar extends StatelessWidget {
                 onTap: () => onTap(4),
               ),
             ),
+            // Indicador discreto del estado de la nube (Paso 28).
+            const _IndicadorNube(),
           ],
         ),
       ),
     );
+  }
+}
+
+/// Indicador discreto de sincronización en la barra principal: icono de
+/// nube coloreado según el estado; al tocarlo (con sesión) sincroniza
+/// ahora. Desaparece por completo en builds sin Supabase configurado
+/// (modo local puro — p. ej. los APK de CI).
+class _IndicadorNube extends ConsumerWidget {
+  const _IndicadorNube();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!SupabaseConfig.isConfigured) return const SizedBox.shrink();
+    final estado =
+        ref.watch(syncStateProvider).valueOrNull ?? const EstadoSync();
+    final sesion = ref.watch(authStateProvider);
+    final (icono, color, _) = _visual(estado);
+    return SizedBox(
+      width: 44,
+      child: GestureDetector(
+        onTap: sesion.autenticado
+            ? () => ref.read(syncServiceProvider).sincronizarAhora()
+            : null,
+        behavior: HitTestBehavior.opaque,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icono, size: 20, color: color),
+            const SizedBox(height: 3),
+            const Text(
+              'Nube',
+              style: TextStyle(
+                color: Color(0xFFB8AEA2),
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static (IconData, Color, String) _visual(EstadoSync e) {
+    switch (e.estado) {
+      case EstadoSyncEnum.noConfigurado:
+        return (Icons.cloud_off_rounded, const Color(0xFFB8AEA2), 'No config.');
+      case EstadoSyncEnum.sinSesion:
+        return (Icons.cloud_off_rounded, const Color(0xFFB8AEA2), 'Local');
+      case EstadoSyncEnum.idle:
+        return (
+          Icons.cloud_done_rounded,
+          AppTheme.accentGreen,
+          'Al día',
+        );
+      case EstadoSyncEnum.sincronizando:
+        return (
+          Icons.cloud_sync_rounded,
+          AppTheme.accentCyan,
+          'Sincronizando',
+        );
+      case EstadoSyncEnum.sincronizado:
+        return (Icons.cloud_done_rounded, AppTheme.accentGreen, 'Sync');
+      case EstadoSyncEnum.pendiente:
+        return (
+          Icons.cloud_upload_rounded,
+          AppTheme.accentWarning,
+          'Pendiente ${e.pendientes}',
+        );
+      case EstadoSyncEnum.sinConexion:
+        return (Icons.wifi_off_rounded, const Color(0xFFB8AEA2), 'Sin red');
+      case EstadoSyncEnum.error:
+        return (
+          Icons.error_outline_rounded,
+          AppTheme.accentDanger,
+          'Error',
+        );
+    }
   }
 }
 
