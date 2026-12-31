@@ -1136,37 +1136,31 @@ class _PosPageState extends ConsumerState<PosPage> {
   }
 
   Widget _carritoVacio() {
-    // Scrolleable por dentro: jamás desborda aunque el alto
-    // asignado sea mínimo (pantallas bajas).
-    return const Center(
-      child: SingleChildScrollView(
-        child: Padding(
-        padding: EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.shopping_basket_outlined,
-              color: AppTheme.accentCyan,
-              size: 48,
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.shopping_basket_outlined,
+            color: AppTheme.accentCyan,
+            size: 48,
+          ),
+          SizedBox(height: 12),
+          Text(
+            'Carrito vacío',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
             ),
-            SizedBox(height: 12),
-            Text(
-              'Carrito vacío',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            SizedBox(height: 4),
-            Text(
-              'Busca un producto o escanea su código',
-              style: TextStyle(color: AppTheme.darkTextSecondary, fontSize: 13),
-            ),
-          ],
-        ),
-        ),
+          ),
+          SizedBox(height: 4),
+          Text(
+            'Busca un producto o escanea su código',
+            style: TextStyle(color: AppTheme.darkTextSecondary, fontSize: 13),
+          ),
+        ],
       ),
     );
   }
@@ -1348,7 +1342,7 @@ class _PosPageState extends ConsumerState<PosPage> {
     double saldoFiado,
   ) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppTheme.surfaceContainer,
@@ -1517,13 +1511,7 @@ class _PosPageState extends ConsumerState<PosPage> {
         children: [
           const AppBackground(),
           SafeArea(
-            child: LayoutBuilder(
-              builder: (context, box) {
-                // Alto del pago desde el cuerpo completo (estable):
-                // 32% del alto útil, piso 120 (nunca desborda).
-                final pagoH =
-                    (box.maxHeight * 0.32).clamp(120.0, 320.0);
-                return Column(
+            child: Column(
               children: [
                 _headerM3(),
                 Padding(
@@ -1551,54 +1539,55 @@ class _PosPageState extends ConsumerState<PosPage> {
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                     child: _chipsTerminos(),
                   ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                  child: Row(
-                    children: [
-                      Expanded(child: _titulo('Carrito')),
-                      Text(
-                        '$totalItems ítems · Subtotal '
-                        '${CurrencyUtils.format(state.subtotal)}',
-                        style: const TextStyle(
-                          color: AppTheme.accentCyan,
-                          fontSize: 13,
-                        ).merge(AppTheme.money),
-                      ),
-                    ],
-                  ),
-                ),
                 Expanded(
-                  child: state.lines.isEmpty
-                      ? _carritoVacio()
-                      : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                          itemCount: state.lines.length,
-                          itemBuilder: (context, index) =>
-                              _lineaCarrito(state.lines[index], notifier),
-                        ),
-                ),
-                // Pago acotado por el alto real del cuerpo
-                // (LayoutBuilder): 32% con piso 150 garantiza que
-                // header+buscador+chips+pago+barra nunca desborden,
-                // ni con teclado ni en pantallas bajas. El bloque
-                // scrollea por dentro si su contenido es más alto.
-                SizedBox(
-                  height: pagoH,
                   child: SingleChildScrollView(
-                    child: _bloquePago(
-                      state,
-                      notifier,
-                      isDigital,
-                      vueltoEfectivo,
-                      saldoFiado,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(0, 14, 0, 8),
+                          child: Row(
+                            children: [
+                              Expanded(child: _titulo('Carrito')),
+                              Text(
+                                '$totalItems ítems · Subtotal '
+                                '${CurrencyUtils.format(state.subtotal)}',
+                                style: const TextStyle(
+                                  color: AppTheme.accentCyan,
+                                  fontSize: 13,
+                                ).merge(AppTheme.money),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (state.lines.isEmpty)
+                          _carritoVacio()
+                        else
+                          ListView.builder(
+                            shrinkWrap: true,
+                            physics:
+                                const NeverScrollableScrollPhysics(),
+                            padding: EdgeInsets.zero,
+                            itemCount: state.lines.length,
+                            itemBuilder: (context, index) =>
+                                _lineaCarrito(
+                                    state.lines[index], notifier),
+                          ),
+                        _bloquePago(
+                          state,
+                          notifier,
+                          isDigital,
+                          vueltoEfectivo,
+                          saldoFiado,
+                        ),
+                      ],
                     ),
                   ),
                 ),
                 const SizedBox(height: 8),
                 _checkoutBar(state),
               ],
-            );
-              },
             ),
           ),
         ],
