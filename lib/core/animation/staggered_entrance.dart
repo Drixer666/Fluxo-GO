@@ -149,13 +149,11 @@ class _StaggeredEntranceState extends State<StaggeredEntrance>
       animation: _controller,
       builder: (context, child) {
         final t = interval.transform(_controller.value);
-        return Opacity(
-          opacity: t,
-          child: Transform.translate(
-            offset: Offset(0, (1 - t) * 14),
-            child: child,
-          ),
-        );
+        // SOLO opacidad (Paso 21): sin Transform.translate. Con
+        // transforms en listas el área de toque migra respecto a lo
+        // pintado (issue oficial flutter/flutter #39656). Opacity no
+        // altera geometría ni hit-test.
+        return Opacity(opacity: t, child: child);
       },
       child: child,
     );

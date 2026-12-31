@@ -479,9 +479,11 @@ class _PosPageState extends ConsumerState<PosPage> {
       tween: Tween(begin: 0.0, end: 1.0),
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOutCubic,
+      // Solo fade (Paso 21): sin Transform.scale sobre contenido
+      // tocable (hit-test sigue a la matriz; mejor no arriesgar).
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.scale(scale: 0.94 + 0.06 * t, child: child),
+        child: child,
       ),
       child: child,
     );
@@ -1164,6 +1166,12 @@ class _PosPageState extends ConsumerState<PosPage> {
   }
 
   Widget _lineaCarrito(CartLine line, PosCartNotifier notifier) {
+    // Dos filas (Paso 21): imposible desbordar a cualquier ancho.
+    // Antes una sola Row con stepper+monto+borrar podía pintar
+    // fuera de los límites, y lo pintado fuera NO recibe toques
+    // (framework: el hit-test exige estar dentro del bounds).
+    final colorStock =
+        line.excedeStock ? AppTheme.accentDanger : Colors.white70;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Container(
@@ -1177,90 +1185,114 @@ class _PosPageState extends ConsumerState<PosPage> {
             width: line.excedeStock ? 1.5 : 1,
           ),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Column(
           children: [
-            CircleAvatar(
-              backgroundColor: line.excedeStock
-                  ? AppTheme.borderDanger
-                  : AppTheme.accentGreen.withValues(alpha: 0.18),
-              child: Text(
-                line.nombre.isEmpty ? '?' : line.nombre[0].toUpperCase(),
-                style: TextStyle(
-                  color: line.excedeStock
-                      ? AppTheme.accentDanger
-                      : AppTheme.accentGreen,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    line.nombre,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    '${CurrencyUtils.format(line.precioUnitario)} × ${line.cantidad}'
-                    '${line.stockDisponible != null ? ' · Stock: ${line.stockDisponible}' : ''}',
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  backgroundColor: line.excedeStock
+                      ? AppTheme.borderDanger
+                      : AppTheme.accentGreen.withValues(alpha: 0.18),
+                  child: Text(
+                    line.nombre.isEmpty
+                        ? '?'
+                        : line.nombre[0].toUpperCase(),
                     style: TextStyle(
                       color: line.excedeStock
                           ? AppTheme.accentDanger
-                          : Colors.white70,
-                      fontSize: 13,
+                          : AppTheme.accentGreen,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        line.nombre,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${CurrencyUtils.format(line.precioUnitario)} × ${line.cantidad}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: colorStock, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  CurrencyUtils.format(line.subtotal),
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: line.excedeStock
+                        ? AppTheme.accentDanger
+                        : Colors.white,
+                  ).merge(AppTheme.money),
+                ),
+              ],
             ),
-            IconButton(
-              tooltip: 'Menos',
-              onPressed: () =>
-                  notifier.setCantidad(line.productoId, line.cantidad - 1),
-              icon: const Icon(
-                Icons.remove_circle_outline,
-                color: AppTheme.accentCyan,
-              ),
-            ),
-            Text(
-              '${line.cantidad}',
-              style: const TextStyle(color: Colors.white)
-                  .merge(AppTheme.money),
-            ),
-            IconButton(
-              tooltip: 'Más',
-              onPressed: () =>
-                  notifier.setCantidad(line.productoId, line.cantidad + 1),
-              icon: const Icon(
-                Icons.add_circle_outline,
-                color: AppTheme.accentGreen,
-              ),
-            ),
-            Text(
-              CurrencyUtils.format(line.subtotal),
-              style: TextStyle(
-                color: line.excedeStock ? AppTheme.accentDanger : Colors.white,
-              ).merge(AppTheme.money),
-            ),
-            IconButton(
-              tooltip: 'Quitar',
-              onPressed: () => notifier.removeLine(line.productoId),
-              icon: const Icon(
-                Icons.delete_outline,
-                color: AppTheme.accentDanger,
-              ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    line.stockDisponible != null
+                        ? 'Stock: ${line.stockDisponible}'
+                        : 'Sin stock registrado',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: colorStock, fontSize: 12),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Menos',
+                  onPressed: () => notifier.setCantidad(
+                    line.productoId,
+                    line.cantidad - 1,
+                  ),
+                  icon: const Icon(
+                    Icons.remove_circle_outline,
+                    color: AppTheme.accentCyan,
+                  ),
+                ),
+                Text(
+                  '${line.cantidad}',
+                  style: const TextStyle(color: Colors.white)
+                      .merge(AppTheme.money),
+                ),
+                IconButton(
+                  tooltip: 'Más',
+                  onPressed: () => notifier.setCantidad(
+                    line.productoId,
+                    line.cantidad + 1,
+                  ),
+                  icon: const Icon(
+                    Icons.add_circle_outline,
+                    color: AppTheme.accentGreen,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Quitar',
+                  onPressed: () => notifier.removeLine(line.productoId),
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    color: AppTheme.accentDanger,
+                  ),
+                ),
+              ],
             ),
           ],
         ),

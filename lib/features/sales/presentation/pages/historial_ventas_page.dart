@@ -54,7 +54,6 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage>
 
   AnimationController? _staggerCtrl;
   List<CurvedAnimation> _staggerAnims = const [];
-  List<Animation<Offset>> _staggerSlides = const [];
 
   bool _reduceMotion() {
     final mq = MediaQuery.maybeOf(context);
@@ -65,7 +64,6 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage>
     final n = count.clamp(0, _staggerMax);
     if (_reduceMotion() || n == 0) {
       _staggerAnims = const [];
-      _staggerSlides = const [];
       _staggerCtrl?.stop();
       return;
     }
@@ -90,22 +88,17 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage>
         ),
       );
     });
-    final slide = Tween<Offset>(
-      begin: const Offset(0, 0.04),
-      end: Offset.zero,
-    );
-    _staggerSlides = [for (final a in _staggerAnims) slide.animate(a)];
     _staggerCtrl!.forward(from: 0);
   }
 
   Widget _staggerWrap(int index, Widget child) {
     if (index >= _staggerAnims.length) return child;
+    // Solo fade (Paso 21): SlideTransition es un Transform y en
+    // listas desplaza el área de toque respecto a lo pintado
+    // (issue oficial flutter/flutter #39656).
     return FadeTransition(
       opacity: _staggerAnims[index],
-      child: SlideTransition(
-        position: _staggerSlides[index],
-        child: child,
-      ),
+      child: child,
     );
   }
 
