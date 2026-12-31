@@ -3,6 +3,7 @@ import 'package:flutter/services.dart'; // HapticFeedback (no lo re-exporta mate
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/animation/dot_matrix.dart';
 import 'package:fluxo_go/core/animation/motion_prefs.dart';
+import 'package:expressive_ui_kit/expressive_ui_kit.dart';
 import 'package:fluxo_go/features/sales/presentation/widgets/m3_pos_widgets.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
@@ -931,6 +932,67 @@ class _PosPageState extends ConsumerState<PosPage> {
     );
   }
 
+  /// Barra de cobro fija (Paso 17): total + CTA siempre visibles,
+  /// patrón retail de mostrador. El desglose queda en la tarjeta de
+  /// totales del scroll.
+  Widget _checkoutBar(PosState s) {
+    final deshabilitado = s.lines.isEmpty || s.isSubmitting;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: AppTheme.borderEmerald, width: 1.5),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'TOTAL A COBRAR',
+                  style: TextStyle(
+                    color: AppTheme.accentCyan,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 2.0,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  CurrencyUtils.format(s.total),
+                  style: const TextStyle(
+                    color: AppTheme.accentGreen,
+                    fontSize: 30,
+                  ).merge(AppTheme.money),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          FilledButton(
+            onPressed: deshabilitado ? null : _cobrar,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.accentGreen,
+              foregroundColor: AppTheme.onPrimaryDark,
+              minimumSize: const Size(150, 56),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            child: Text(s.isSubmitting ? 'Registrando…' : 'Cobrar'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(posCartProvider);
@@ -967,9 +1029,12 @@ class _PosPageState extends ConsumerState<PosPage> {
         children: [
           const AppBackground(),
           SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
+            child: Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                    child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Column(
@@ -1274,6 +1339,8 @@ Row(
                                     children: [
                                       Text(
                                         line.nombre,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
                                           color: Colors.white,
                                           fontWeight: FontWeight.w700,
@@ -1282,6 +1349,8 @@ Row(
                                       ),
                                       const SizedBox(height: 3),
                                       Text(
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         '${CurrencyUtils.format(line.precioUnitario)} × ${line.cantidad}'
                                         '${line.stockDisponible != null ? ' · Stock: ${line.stockDisponible}' : ''}',
                                         style: TextStyle(
@@ -1294,31 +1363,15 @@ Row(
                                     ],
                                   ),
                                 ),
-                                IconButton(
-                                  onPressed: () => notifier.setCantidad(
+                                // Stepper expresivo (kit verificado):
+                                // targets 48dp, sin desborde de fila.
+                                MEQuantityStepper(
+                                  value: line.cantidad,
+                                  min: 0,
+                                  onChanged: (v) =>
+                                      notifier.setCantidad(
                                     line.productoId,
-                                    line.cantidad - 1,
-                                  ),
-                                  icon: const Icon(
-                                    Icons.remove_circle_outline,
-                                    color: AppTheme.accentCyan,
-                                  ),
-                                ),
-                                Text(
-                                  '${line.cantidad}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                IconButton(
-                                  onPressed: () => notifier.setCantidad(
-                                    line.productoId,
-                                    line.cantidad + 1,
-                                  ),
-                                  icon: const Icon(
-                                    Icons.add_circle_outline,
-                                    color: AppTheme.accentGreen,
+                                    v,
                                   ),
                                 ),
                                 Text(
@@ -1515,11 +1568,6 @@ Row(
                             'Impuesto (18%)',
                             CurrencyUtils.format(state.impuesto),
                           ),
-                          _filaTotal(
-                            'TOTAL',
-                            CurrencyUtils.format(state.total),
-                            destacado: true,
-                          ),
                           if (vueltoEfectivo > 0)
                             _filaTotal(
                               'Vuelto',
@@ -1539,33 +1587,7 @@ Row(
                   // --- Estado visual del cobro (Paso 14) ---
                   _estadoCobroChip(state),
 
-                  SizedBox(
-                    height: 56,
-                    child: FilledButton(
-                      onPressed:
-                          (state.lines.isEmpty || state.isSubmitting)
-                              ? null
-                              : _cobrar,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.accentGreen,
-                        foregroundColor: AppTheme.onPrimaryDark,
-                        minimumSize: const Size.fromHeight(56),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      child: Text(
-                        state.isSubmitting
-                            ? 'Registrando…'
-                            : 'Cobrar ${CurrencyUtils.format(state.total)}',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 8),
 
                   // --- Recientes / búsqueda por folio ---
                   GlassCard(
@@ -1684,8 +1706,12 @@ Row(
                     ),
                   ),
                   const SizedBox(height: 24),
-                ],
-              ),
+                    ],
+                  ),
+                ),
+                ),
+                _checkoutBar(state),
+              ],
             ),
           ),
         ],

@@ -59,7 +59,16 @@ class AppTheme {
       error: accentDanger,
       onPrimary: Color(0xFF000000),
       onSecondary: Color(0xFF000000),
-      onSurface: Color(0xFFFFFFFF),
+      onSurface: Color(0xFFE8F5EE),
+      // Tonales M3 (Paso 17): el kit expresivo lee secondaryContainer
+      // (thumb destacado = esmeralda), outlineVariant y surfaceContainer*.
+      secondaryContainer: accentGreen,
+      onSecondaryContainer: Color(0xFF00301F),
+      surfaceContainerLow: Color(0xFF0E1D15),
+      surfaceContainer: Color(0xFF12241B),
+      surfaceContainerHigh: Color(0xFF1B3327),
+      outlineVariant: Color(0x33FFFFFF),
+      onSurfaceVariant: Color(0xFF9DB8AA),
     ),
 
     textTheme: const TextTheme(
@@ -201,18 +210,12 @@ class GlassButton extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(16),
+        // Paso 17: píldora M3 plena, sin sombra de desenfoque (costo).
+        borderRadius: BorderRadius.circular(999),
         child: Ink(
           decoration: BoxDecoration(
             color: color ?? AppTheme.accentGreen,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: (color ?? AppTheme.accentGreen).withValues(alpha: 0.4),
-                blurRadius: 12,
-                spreadRadius: 1,
-              ),
-            ],
+            borderRadius: BorderRadius.circular(999),
           ),
           child: Center(child: child),
         ),
