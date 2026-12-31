@@ -174,8 +174,9 @@ class AuthRepositoryImpl implements AuthRepository {
     return 'Error de autenticación: $s';
   }
 
-  @visibleForTesting
-  void disposeParaTest() {
+  /// Libera la suscripción de sesiones y el controller de estado.
+  /// Lo llama el provider (ref.onDispose) al morir el contenedor.
+  void dispose() {
     _subSesion?.cancel();
     _cambios.close();
   }

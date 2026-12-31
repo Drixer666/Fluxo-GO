@@ -12,7 +12,7 @@ import 'package:fluxo_go/features/auth/domain/usecases/iniciar_sesion_google.dar
 /// Singleton de contenedor: una sola escucha de `onAuthStateChange`.
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final repo = AuthRepositoryImpl();
-  ref.onDispose(repo.disposeParaTest);
+  ref.onDispose(repo.dispose);
   return repo;
 });
 
