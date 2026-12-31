@@ -404,25 +404,25 @@ class _SyncCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!SupabaseConfig.isConfigured) {
-      return GlassCard(
+      return const GlassCard(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(16),
           child: Row(
             children: [
-              const Icon(Icons.cloud_off_rounded, color: Colors.white38),
-              const SizedBox(width: 10),
+              Icon(Icons.cloud_off_rounded, color: Colors.white38),
+              SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Sincronización en la nube',
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    SizedBox(height: 4),
                     Text(
                       'No configurada en esta build. Se activa al compilar '
                       'con --dart-define=SUPABASE_URL=… '

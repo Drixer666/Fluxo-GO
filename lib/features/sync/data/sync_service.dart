@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/widgets.dart'; // debugPrint (vía re-export de foundation)
 
 import 'package:fluxo_go/core/config/supabase_config.dart';
 import 'package:fluxo_go/features/auth/domain/entities/estado_sesion.dart';
