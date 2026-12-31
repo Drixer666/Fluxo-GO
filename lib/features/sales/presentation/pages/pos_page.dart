@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // HapticFeedback (no lo re-exporta material)
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fluxo_go/core/animation/dot_matrix.dart';
 import 'package:fluxo_go/core/animation/motion_prefs.dart';
 import 'package:fluxo_go/features/sales/presentation/widgets/m3_pos_widgets.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
