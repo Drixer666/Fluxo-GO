@@ -1101,7 +1101,7 @@ class _PosPageState extends ConsumerState<PosPage> {
         hintText: 'Buscar o escanear código',
         hintStyle: const TextStyle(color: AppTheme.darkTextSecondary),
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(999),
           borderSide: BorderSide.none,
@@ -1517,7 +1517,13 @@ class _PosPageState extends ConsumerState<PosPage> {
         children: [
           const AppBackground(),
           SafeArea(
-            child: Column(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                // Alto del pago desde el cuerpo completo (estable):
+                // 32% del alto útil, piso 120 (nunca desborda).
+                final pagoH =
+                    (box.maxHeight * 0.32).clamp(120.0, 320.0);
+                return Column(
               children: [
                 _headerM3(),
                 Padding(
@@ -1576,27 +1582,23 @@ class _PosPageState extends ConsumerState<PosPage> {
                 // header+buscador+chips+pago+barra nunca desborden,
                 // ni con teclado ni en pantallas bajas. El bloque
                 // scrollea por dentro si su contenido es más alto.
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final pagoH =
-                        (constraints.maxHeight * 0.32).clamp(150.0, 360.0);
-                    return SizedBox(
-                      height: pagoH,
-                      child: SingleChildScrollView(
-                        child: _bloquePago(
-                          state,
-                          notifier,
-                          isDigital,
-                          vueltoEfectivo,
-                          saldoFiado,
-                        ),
-                      ),
-                    );
-                  },
+                SizedBox(
+                  height: pagoH,
+                  child: SingleChildScrollView(
+                    child: _bloquePago(
+                      state,
+                      notifier,
+                      isDigital,
+                      vueltoEfectivo,
+                      saldoFiado,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 _checkoutBar(state),
               ],
+            );
+              },
             ),
           ),
         ],
