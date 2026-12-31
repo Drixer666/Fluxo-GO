@@ -95,11 +95,6 @@ class AppTheme {
         color: Color(0xFFB8B8C0),
         fontSize: 14,
       ),
-      labelLarge: TextStyle(
-        color: Color(0xFF00FF9D),
-        fontWeight: FontWeight.w700,
-        fontSize: 14,
-      ),
     ),
 
     elevatedButtonTheme: ElevatedButtonThemeData(
