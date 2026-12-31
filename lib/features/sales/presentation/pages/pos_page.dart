@@ -1526,7 +1526,11 @@ class _PosPageState extends ConsumerState<PosPage> {
     // POS de una sola pantalla (Paso 18): sin scroll de página. El
     // carrito es la única zona que scrollea por dentro (Expanded).
     return Scaffold(
-      floatingActionButton: FloatingActionButton(
+      // Margen inferior (Paso 22): el FAB no debe tapar la barra de
+      // cobro fija (110dp ≈ alto de la barra + respiro).
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 110),
+        child: FloatingActionButton(
         onPressed: () => showQuickAddSheet(
           context,
           onManual: _mostrarAltaManual,
@@ -1536,6 +1540,7 @@ class _PosPageState extends ConsumerState<PosPage> {
         backgroundColor: AppTheme.accentGreen,
         foregroundColor: AppTheme.onPrimaryDark,
         child: const Icon(Icons.add),
+        ),
       ),
       body: Stack(
         children: [

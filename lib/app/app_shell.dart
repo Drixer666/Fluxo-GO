@@ -53,7 +53,40 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // PopScope en la raíz (Paso 22): con el predictive back de
+    // Android 17 en shell routes la ventana entra en bucle de
+    // encogimiento. canPop=false siempre: atrás vuelve al POS y
+    // desde el POS pide confirmación de salida.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (navigationShell.currentIndex != 0) {
+          navigationShell.goBranch(0);
+          return;
+        }
+        final salir = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('¿Salir de Fluxo GO?'),
+            content: const Text('Se cerrará la aplicación.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Cancelar'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Salir'),
+              ),
+            ],
+          ),
+        );
+        if (salir == true) {
+          await SystemNavigator.pop();
+        }
+      },
+      child: Scaffold(
       // Expone el tab activo a las branches: [BranchTickerHost] (en
       // cada ruta de rama) silencia el Ticker de las pestañas ocultas.
       body: BranchTickerScope(
@@ -67,6 +100,7 @@ class AppShell extends StatelessWidget {
         backgroundColor: AppTheme.surfaceContainer,
         indicatorColor: AppTheme.accentGreen.withValues(alpha: 0.3),
         destinations: _destinos,
+      ),
       ),
     );
   }

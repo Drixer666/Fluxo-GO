@@ -46,11 +46,8 @@ class AppTheme {
   );
 
   static final ThemeData dark = ThemeData(
-    useMaterial3: true,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: surfaceDim,
-    cardColor: surfaceDark,
-    dividerColor: glassBorder,
 
     colorScheme: const ColorScheme.dark(
       surface: surfaceDark,
@@ -137,7 +134,6 @@ class AppTheme {
   );
 
   static final ThemeData light = ThemeData(
-    useMaterial3: true,
     brightness: Brightness.light,
     scaffoldBackgroundColor: const Color(0xFFF5F7FA),
     colorScheme: const ColorScheme.light(
