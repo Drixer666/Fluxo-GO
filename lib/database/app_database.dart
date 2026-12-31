@@ -17,6 +17,12 @@ class Categorias extends Table {
   TextColumn? get colorHex => text().nullable()();
   BoolColumn get activo => boolean().withDefault(const Constant(true))();
   DateTimeColumn get createdAt => dateTime().clientDefault(() => DateTime.now())();
+
+  // === Sync (esquema v3): uuid remoto + marca temporal + tombstone ===
+  TextColumn? get remoteId => text().nullable()();
+  DateTimeColumn? get updatedAt =>
+      dateTime().nullable().clientDefault(() => DateTime.now())();
+  DateTimeColumn? get deletedAt => dateTime().nullable()();
 }
 
 class Productos extends Table {
@@ -34,11 +40,22 @@ class Productos extends Table {
   IntColumn get version => integer().withDefault(const Constant(1))();
   DateTimeColumn get createdAt => dateTime().clientDefault(() => DateTime.now())();
   DateTimeColumn get updatedAt => dateTime().clientDefault(() => DateTime.now())();
+
+  // === Sync (esquema v3): updatedAt ya existía arriba ===
+  TextColumn? get remoteId => text().nullable()();
+  DateTimeColumn? get deletedAt => dateTime().nullable()();
 }
 
 class Configuracion extends Table {
   TextColumn get clave => text()();
   TextColumn get valor => text()();
+
+  // === Sync (esquema v3) ===
+  TextColumn? get remoteId => text().nullable()();
+  DateTimeColumn? get updatedAt =>
+      dateTime().nullable().clientDefault(() => DateTime.now())();
+  DateTimeColumn? get deletedAt => dateTime().nullable()();
+
   @override
   Set<Column> get primaryKey => {clave};
 }
@@ -61,6 +78,12 @@ class Cajas extends Table {
   IntColumn get usuarioId => integer().references(Usuarios, #id)();
   DateTimeColumn? get fechaApertura => dateTime().nullable()();
   DateTimeColumn? get fechaCierre => dateTime().nullable()();
+
+  // === Sync (esquema v3) ===
+  TextColumn? get remoteId => text().nullable()();
+  DateTimeColumn? get updatedAt =>
+      dateTime().nullable().clientDefault(() => DateTime.now())();
+  DateTimeColumn? get deletedAt => dateTime().nullable()();
 }
 
 class Clientes extends Table {
@@ -72,6 +95,12 @@ class Clientes extends Table {
   RealColumn get deudaTotal => real().withDefault(const Constant(0))();
   BoolColumn get activo => boolean().withDefault(const Constant(true))();
   DateTimeColumn get createdAt => dateTime().clientDefault(() => DateTime.now())();
+
+  // === Sync (esquema v3) ===
+  TextColumn? get remoteId => text().nullable()();
+  DateTimeColumn? get updatedAt =>
+      dateTime().nullable().clientDefault(() => DateTime.now())();
+  DateTimeColumn? get deletedAt => dateTime().nullable()();
 }
 
 class MetodosPago extends Table {
@@ -110,6 +139,12 @@ class Ventas extends Table {
   TextColumn? get motivoAnulacion => text().nullable()();
   DateTimeColumn? get fechaAnulacion => dateTime().nullable()();
   IntColumn? get anuladaPorId => integer().nullable().references(Usuarios, #id)();
+
+  // === Sync (esquema v3) ===
+  TextColumn? get remoteId => text().nullable()();
+  DateTimeColumn? get updatedAt =>
+      dateTime().nullable().clientDefault(() => DateTime.now())();
+  DateTimeColumn? get deletedAt => dateTime().nullable()();
 }
 
 class ItemsVenta extends Table {
@@ -123,6 +158,12 @@ class ItemsVenta extends Table {
   RealColumn get subtotal => real().withDefault(const Constant(0))();
   RealColumn get descuentoLinea => real().withDefault(const Constant(0))();
   BoolColumn get stockNegativo => boolean().withDefault(const Constant(false))(); // alerta visual, no bloquea
+
+  // === Sync (esquema v3) ===
+  TextColumn? get remoteId => text().nullable()();
+  DateTimeColumn? get updatedAt =>
+      dateTime().nullable().clientDefault(() => DateTime.now())();
+  DateTimeColumn? get deletedAt => dateTime().nullable()();
 }
 
 class PagosVenta extends Table {
@@ -136,6 +177,12 @@ class PagosVenta extends Table {
   TextColumn? get comprobanteRuta => text().nullable()();
   TextColumn get estadoVerificacion => text().withDefault(const Constant('pendiente'))(); // pendiente | verificado | rechazado
   DateTimeColumn get fecha => dateTime().clientDefault(() => DateTime.now())();
+
+  // === Sync (esquema v3) ===
+  TextColumn? get remoteId => text().nullable()();
+  DateTimeColumn? get updatedAt =>
+      dateTime().nullable().clientDefault(() => DateTime.now())();
+  DateTimeColumn? get deletedAt => dateTime().nullable()();
 }
 
 class FiadosCreditos extends Table {
@@ -148,6 +195,12 @@ class FiadosCreditos extends Table {
   TextColumn get estado => text().withDefault(const Constant('pendiente'))(); // pendiente | parcial | pagado | anulado
   DateTimeColumn? get fechaVencimiento => dateTime().nullable()();
   TextColumn? get notas => text().nullable()();
+
+  // === Sync (esquema v3) ===
+  TextColumn? get remoteId => text().nullable()();
+  DateTimeColumn? get updatedAt =>
+      dateTime().nullable().clientDefault(() => DateTime.now())();
+  DateTimeColumn? get deletedAt => dateTime().nullable()();
 }
 
 class MovimientosStock extends Table {
@@ -161,6 +214,12 @@ class MovimientosStock extends Table {
   IntColumn? get referenciaId => integer().nullable()();
   IntColumn get usuarioId => integer().references(Usuarios, #id)();
   DateTimeColumn get fecha => dateTime().clientDefault(() => DateTime.now())();
+
+  // === Sync (esquema v3) ===
+  TextColumn? get remoteId => text().nullable()();
+  DateTimeColumn? get updatedAt =>
+      dateTime().nullable().clientDefault(() => DateTime.now())();
+  DateTimeColumn? get deletedAt => dateTime().nullable()();
 }
 
 class CorteCaja extends Table {
@@ -184,6 +243,12 @@ class CorteCaja extends Table {
 
   TextColumn get estado => text().withDefault(const Constant('pendiente'))(); // pendiente | cuadrado | desajustado
   IntColumn get usuarioId => integer().references(Usuarios, #id)();
+
+  // === Sync (esquema v3) ===
+  TextColumn? get remoteId => text().nullable()();
+  DateTimeColumn? get updatedAt =>
+      dateTime().nullable().clientDefault(() => DateTime.now())();
+  DateTimeColumn? get deletedAt => dateTime().nullable()();
 }
 
 class Backups extends Table {
@@ -194,6 +259,52 @@ class Backups extends Table {
   IntColumn get tamano => integer()();
   TextColumn get checksum => text()();
   DateTimeColumn get fecha => dateTime().clientDefault(() => DateTime.now())();
+}
+
+// =============================================================================
+// SYNC (esquema v3) — cola de cambios + meta de aplicación de pull
+// =============================================================================
+
+/// Cola de cambios locales pendientes de subir (Paso 28).
+///
+/// La llenan los triggers SQLite `_syncSchemaSql()` dentro de la MISMA
+/// transacción de cada escritura local (requisito del diseño offline-first):
+/// todo INSERT/UPDATE/DELETE sobre las 11 tablas sincronizables encola su
+/// operación. `createdAt` son milisegundos unix escritos por el trigger
+/// (entero crudo, sin depender del mapeo de fechas de Drift).
+class SyncQueue extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// Nombre EXACTO de la tabla local (p.ej. 'ItemsVenta').
+  TextColumn get tabla => text()();
+
+  /// PK local del registro como texto (id entero o clave de configuración).
+  TextColumn get recordId => text()();
+
+  /// 'insert' | 'update' | 'delete'.
+  TextColumn get operation => text()();
+
+  /// uuid remoto capturado por el trigger EN EL MOMENTO de la operación
+  /// (OLD.remoteId en DELETE: la fila ya no existirá para leerlo después;
+  /// es lo que permite construir el tombstone remoto).
+  TextColumn? get remoteId => text().nullable()();
+
+  /// Milisegundos unix (escritos por el trigger).
+  IntColumn get createdAt => integer()();
+
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
+  TextColumn get lastError => text().nullable()();
+}
+
+/// Metadatos clave/valor del sync. Usada por el trigger con la bandera
+/// 'applying' (el pull aplica filas SIN re-encolar cambios) y cualquier
+/// marca futura. SIN triggers propios.
+class SyncMeta extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
 }
 
 // =============================================================================
@@ -215,6 +326,8 @@ class Backups extends Table {
   MovimientosStock,
   CorteCaja,
   Backups,
+  SyncQueue,
+  SyncMeta,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
@@ -224,12 +337,13 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (Migrator m) async {
       await m.createAll();
+      await _instalarEsquemaSync(m);
     },
     onUpgrade: (Migrator m, int oldVersion, int newVersion) async {
       // v1 -> v2: traza de anulación en ventas (columnas nullable,
@@ -239,8 +353,125 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(ventas, ventas.fechaAnulacion);
         await m.addColumn(ventas, ventas.anuladaPorId);
       }
+      // v2 -> v3: sincronización en la nube (Paso 28). No destructivo:
+      // las columnas nuevas son nullable (las filas existentes quedan con
+      // NULL en updatedAt/deletedAt hasta su primer cambio local, que el
+      // trigger marca y sellar). Las tablas sync nacen vacías.
+      if (oldVersion < 3) {
+        await m.createTable(syncQueue);
+        await m.createTable(syncMeta);
+        await m.addColumn(categorias, categorias.remoteId);
+        await m.addColumn(categorias, categorias.updatedAt);
+        await m.addColumn(categorias, categorias.deletedAt);
+        await m.addColumn(productos, productos.remoteId);
+        await m.addColumn(productos, productos.deletedAt);
+        await m.addColumn(configuracion, configuracion.remoteId);
+        await m.addColumn(configuracion, configuracion.updatedAt);
+        await m.addColumn(configuracion, configuracion.deletedAt);
+        await m.addColumn(cajas, cajas.remoteId);
+        await m.addColumn(cajas, cajas.updatedAt);
+        await m.addColumn(cajas, cajas.deletedAt);
+        await m.addColumn(clientes, clientes.remoteId);
+        await m.addColumn(clientes, clientes.updatedAt);
+        await m.addColumn(clientes, clientes.deletedAt);
+        await m.addColumn(ventas, ventas.remoteId);
+        await m.addColumn(ventas, ventas.updatedAt);
+        await m.addColumn(ventas, ventas.deletedAt);
+        await m.addColumn(itemsVenta, itemsVenta.remoteId);
+        await m.addColumn(itemsVenta, itemsVenta.updatedAt);
+        await m.addColumn(itemsVenta, itemsVenta.deletedAt);
+        await m.addColumn(pagosVenta, pagosVenta.remoteId);
+        await m.addColumn(pagosVenta, pagosVenta.updatedAt);
+        await m.addColumn(pagosVenta, pagosVenta.deletedAt);
+        await m.addColumn(fiadosCreditos, fiadosCreditos.remoteId);
+        await m.addColumn(fiadosCreditos, fiadosCreditos.updatedAt);
+        await m.addColumn(fiadosCreditos, fiadosCreditos.deletedAt);
+        await m.addColumn(movimientosStock, movimientosStock.remoteId);
+        await m.addColumn(movimientosStock, movimientosStock.updatedAt);
+        await m.addColumn(movimientosStock, movimientosStock.deletedAt);
+        await m.addColumn(corteCaja, corteCaja.remoteId);
+        await m.addColumn(corteCaja, corteCaja.updatedAt);
+        await m.addColumn(corteCaja, corteCaja.deletedAt);
+        await _instalarEsquemaSync(m);
+      }
     },
   );
+
+  /// Índices unique de remoteId + triggers de cola (11 tablas × 3 + 11).
+  /// Los nombres de tabla/columna son los EXACTOS que genera Drift
+  /// (nombre de clase tal cual: 'ItemsVenta'; getter tal cual: 'remoteId').
+  Future<void> _instalarEsquemaSync(Migrator m) async {
+    for (final sql in _syncSchemaSql()) {
+      await m.customStatement(sql);
+    }
+  }
+
+  /// (tabla local exacta, columna PK local) de las 11 sincronizables.
+  static const List<(String, String)> _syncTables = [
+    ('Configuracion', 'clave'),
+    ('Categorias', 'id'),
+    ('Productos', 'id'),
+    ('Clientes', 'id'),
+    ('Cajas', 'id'),
+    ('Ventas', 'id'),
+    ('ItemsVenta', 'id'),
+    ('PagosVenta', 'id'),
+    ('FiadosCreditos', 'id'),
+    ('MovimientosStock', 'id'),
+    ('CorteCaja', 'id'),
+  ];
+
+  /// SQL de índices + triggers de la cola de sync.
+  ///
+  /// Reglas de los triggers (diseño anti-bucle, Paso 28):
+  /// * INSERT: encola solo si `remoteId IS NULL` (los INSERT del pull ya
+  ///   vienen con remoteId → no re-encolan).
+  /// * UPDATE: encola solo si `remoteId` NO cambió (el backfill de uuid
+  ///   durante el push no re-encola) y sella `updatedAt` (segundos unix,
+  ///   el formato que Drift lee/escribe por defecto para DateTime).
+  /// * DELETE: encola la operación 'delete' (el push la convierte en
+  ///   tombstone remoto; localmente la fila ya no existe).
+  /// * La bandera `applying` (SyncMeta) bloquea TODOS los triggers durante
+  ///   la aplicación del pull → las filas traídas de la nube no re-encolan
+  ///   cambios (evita el bucle pull→push→pull infinito).
+  static List<String> _syncSchemaSql() {
+    const guard =
+        "(SELECT value FROM SyncMeta WHERE key = 'applying') IS NOT '1'";
+    const millis = "CAST(strftime('%s','now') AS INTEGER) * 1000";
+    final out = <String>[];
+    for (final (t, pk) in _syncTables) {
+      out.add(
+        'CREATE UNIQUE INDEX IF NOT EXISTS ux_sync_${t}_remoteId ON $t(remoteId)',
+      );
+      out.add(
+        "CREATE TRIGGER IF NOT EXISTS trg_sync_${t}_ins AFTER INSERT ON $t\n"
+        'WHEN NEW.remoteId IS NULL AND $guard\n'
+        'BEGIN\n'
+        "  INSERT INTO SyncQueue(tabla, recordId, operation, remoteId, createdAt, attempts)\n"
+        "  VALUES ('$t', CAST(NEW.$pk AS TEXT), 'insert', NEW.remoteId, $millis, 0);\n"
+        'END',
+      );
+      out.add(
+        "CREATE TRIGGER IF NOT EXISTS trg_sync_${t}_upd AFTER UPDATE ON $t\n"
+        'WHEN NEW.remoteId IS OLD.remoteId AND $guard\n'
+        'BEGIN\n'
+        "  INSERT INTO SyncQueue(tabla, recordId, operation, remoteId, createdAt, attempts)\n"
+        "  VALUES ('$t', CAST(NEW.$pk AS TEXT), 'update', NEW.remoteId, $millis, 0);\n"
+        '  UPDATE $t SET updatedAt = CAST(strftime(\'%s\',\'now\') AS INTEGER) '
+        'WHERE $pk = NEW.$pk;\n'
+        'END',
+      );
+      out.add(
+        "CREATE TRIGGER IF NOT EXISTS trg_sync_${t}_del AFTER DELETE ON $t\n"
+        'WHEN $guard\n'
+        'BEGIN\n'
+        "  INSERT INTO SyncQueue(tabla, recordId, operation, remoteId, createdAt, attempts)\n"
+        "  VALUES ('$t', CAST(OLD.$pk AS TEXT), 'delete', OLD.remoteId, $millis, 0);\n"
+        'END',
+      );
+    }
+    return out;
+  }
 }
 
 /// Ruta del archivo SQLite de la app (fuente única para conexión y backup).
