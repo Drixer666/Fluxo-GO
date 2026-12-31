@@ -106,7 +106,7 @@ class MovimientoRepositoryImpl implements MovimientoRepository {
   @override
   Future<List<MovimientoStock>> historialPorProducto(int productoId) async {
     try {
-      return _datasource.historialPorProducto(productoId);
+      return await _datasource.historialPorProducto(productoId);
     } on DatabaseException {
       rethrow;
     } catch (e, s) {
@@ -120,7 +120,7 @@ class MovimientoRepositoryImpl implements MovimientoRepository {
   @override
   Future<List<MovimientoStock>> listarRecientes({int limite = 50}) async {
     try {
-      return _datasource.listarRecientes(limite: limite);
+      return await _datasource.listarRecientes(limite: limite);
     } on DatabaseException {
       rethrow;
     } catch (e, s) {

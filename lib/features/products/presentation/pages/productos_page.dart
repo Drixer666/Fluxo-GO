@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
@@ -166,7 +166,7 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
                         children: [
                           Switch(
                             value: _mostrarInactivos,
-                            activeColor: AppTheme.accentGreen,
+                            activeThumbColor: AppTheme.accentGreen,
                             onChanged: (v) =>
                                 setState(() => _mostrarInactivos = v),
                           ),
@@ -472,7 +472,7 @@ class _ProductoFormDialogState extends State<_ProductoFormDialog> {
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                value: _unidad,
+                initialValue: _unidad,
                 decoration: const InputDecoration(labelText: 'Unidad'),
                 items: const [
                   DropdownMenuItem(value: 'und', child: Text('Unidad')),

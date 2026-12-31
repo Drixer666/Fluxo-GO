@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/constants/app_constants.dart';
 import 'package:fluxo_go/core/animation/motion_prefs.dart';
@@ -310,7 +310,7 @@ class _ReduceMotionCardState extends State<_ReduceMotionCard> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             child: SwitchListTile(
               value: reduce,
-              activeColor: AppTheme.accentGreen,
+              activeThumbColor: AppTheme.accentGreen,
               secondary: const Icon(
                 Icons.speed_rounded,
                 color: AppTheme.accentCyan,

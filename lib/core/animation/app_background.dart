@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 
 /// Fondo de las pantallas (Paso 17 — corrección del Paso 16).

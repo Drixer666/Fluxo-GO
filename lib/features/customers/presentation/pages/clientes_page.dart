@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
@@ -414,7 +414,7 @@ class _ClientesPageState extends ConsumerState<ClientesPage> {
                                     CrossAxisAlignment.stretch,
                                 children: [
                                   DropdownButtonFormField<int>(
-                                    value: _fiadoSeleccionadoId,
+                                    initialValue: _fiadoSeleccionadoId,
                                     decoration: const InputDecoration(
                                       labelText: 'Fiado pendiente',
                                     ),
@@ -452,7 +452,7 @@ class _ClientesPageState extends ConsumerState<ClientesPage> {
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: DropdownButtonFormField<String>(
-                                          value: _metodoAbono,
+                                          initialValue: _metodoAbono,
                                           decoration: const InputDecoration(
                                             labelText: 'Método',
                                           ),

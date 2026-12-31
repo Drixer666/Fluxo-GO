@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/animation/motion_prefs.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
@@ -343,7 +343,7 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage>
                         children: [
                           Expanded(
                             child: DropdownButtonFormField<String?>(
-                              value: _metodo,
+                              initialValue: _metodo,
                               decoration: const InputDecoration(
                                 labelText: 'Método de pago',
                                 isDense: true,
@@ -369,7 +369,7 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage>
                           const SizedBox(width: 10),
                           Expanded(
                             child: DropdownButtonFormField<String?>(
-                              value: _estado,
+                              initialValue: _estado,
                               decoration: const InputDecoration(
                                 labelText: 'Estado',
                                 isDense: true,

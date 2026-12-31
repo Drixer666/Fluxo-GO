@@ -41,7 +41,7 @@ class ClienteRepositoryImpl implements ClienteRepository {
   @override
   Future<List<Cliente>> listar({bool soloActivos = true}) async {
     try {
-      return _datasource.listar(soloActivos: soloActivos);
+      return await _datasource.listar(soloActivos: soloActivos);
     } on DatabaseException {
       rethrow;
     } catch (e, s) {
@@ -52,7 +52,7 @@ class ClienteRepositoryImpl implements ClienteRepository {
   @override
   Future<List<Cliente>> buscar(String query) async {
     try {
-      return _datasource.buscar(query);
+      return await _datasource.buscar(query);
     } on DatabaseException {
       rethrow;
     } catch (e, s) {
@@ -63,7 +63,7 @@ class ClienteRepositoryImpl implements ClienteRepository {
   @override
   Future<Cliente?> obtenerPorTelefono(String telefono) async {
     try {
-      return _datasource.obtenerPorTelefono(telefono);
+      return await _datasource.obtenerPorTelefono(telefono);
     } on DatabaseException {
       rethrow;
     } catch (e, s) {
@@ -77,7 +77,7 @@ class ClienteRepositoryImpl implements ClienteRepository {
   @override
   Future<Cliente?> obtenerPorId(int id) async {
     try {
-      return _datasource.obtenerPorId(id);
+      return await _datasource.obtenerPorId(id);
     } on DatabaseException {
       rethrow;
     } catch (e, s) {

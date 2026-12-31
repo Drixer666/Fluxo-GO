@@ -31,7 +31,7 @@ class VentaRepositoryImpl implements VentaRepository {
   @override
   Future<Venta?> obtenerVentaPorFolio(String folio) async {
     try {
-      return _datasource.obtenerVentaPorFolio(folio);
+      return await _datasource.obtenerVentaPorFolio(folio);
     } on DatabaseException {
       rethrow;
     } catch (e, s) {
@@ -42,7 +42,7 @@ class VentaRepositoryImpl implements VentaRepository {
   @override
   Future<List<ItemVenta>> obtenerItemsDeVenta(int ventaId) async {
     try {
-      return _datasource.obtenerItemsDeVenta(ventaId);
+      return await _datasource.obtenerItemsDeVenta(ventaId);
     } on DatabaseException {
       rethrow;
     } catch (e, s) {
@@ -56,7 +56,7 @@ class VentaRepositoryImpl implements VentaRepository {
   @override
   Future<List<PagoVenta>> obtenerPagosDeVenta(int ventaId) async {
     try {
-      return _datasource.obtenerPagosDeVenta(ventaId);
+      return await _datasource.obtenerPagosDeVenta(ventaId);
     } on DatabaseException {
       rethrow;
     } catch (e, s) {
@@ -76,7 +76,7 @@ class VentaRepositoryImpl implements VentaRepository {
     String? estado,
   }) async {
     try {
-      return _datasource.listarVentasResumen(
+      return await _datasource.listarVentasResumen(
         desde: desde,
         hasta: hasta,
         soloSincronizados: soloSincronizados,

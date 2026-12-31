@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Tema líquido / vidrio (glassmorphism) oscuro.
 /// Acentos verde y cian fluorescentes. Sin diseños planos ni genéricos.

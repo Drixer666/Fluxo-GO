@@ -10,12 +10,12 @@ class FiadoRepositoryImpl implements FiadoRepository {
   FiadoRepositoryImpl(this._datasource);
 
   @override
-  Future<List<FiadoCredito>> listar({
+  Future<List<FiadoCredito>> listar(async {
     int? clienteId,
     String? estado,
   }) async {
     try {
-      return _datasource.listar(clienteId: clienteId, estado: estado);
+      return await _datasource.listar(clienteId: clienteId, estado: estado);
     } on DatabaseException {
       rethrow;
     } catch (e, s) {
@@ -26,7 +26,7 @@ class FiadoRepositoryImpl implements FiadoRepository {
   @override
   Future<FiadoCredito?> obtenerPorId(int id) async {
     try {
-      return _datasource.obtenerPorId(id);
+      return await _datasource.obtenerPorId(id);
     } on DatabaseException {
       rethrow;
     } catch (e, s) {

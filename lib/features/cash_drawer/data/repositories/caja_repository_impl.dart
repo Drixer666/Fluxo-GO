@@ -13,7 +13,7 @@ class CajaRepositoryImpl implements CajaRepository {
   @override
   Future<TurnoCaja?> obtenerActiva() async {
     try {
-      return _datasource.obtenerActiva();
+      return await _datasource.obtenerActiva();
     } on DatabaseException {
       rethrow;
     } catch (e, s) {
@@ -64,7 +64,7 @@ class CajaRepositoryImpl implements CajaRepository {
   @override
   Future<List<TurnoCaja>> listarTurnos() async {
     try {
-      return _datasource.listarTurnos();
+      return await _datasource.listarTurnos();
     } on DatabaseException {
       rethrow;
     } catch (e, s) {
@@ -75,7 +75,7 @@ class CajaRepositoryImpl implements CajaRepository {
   @override
   Future<List<CorteCaja>> listarCortes() async {
     try {
-      return _datasource.listarCortes();
+      return await _datasource.listarCortes();
     } on DatabaseException {
       rethrow;
     } catch (e, s) {

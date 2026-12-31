@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'motion_prefs.dart';
 
 /// Entrada escalonada (stagger) sutil: fade + deslizamiento corto por

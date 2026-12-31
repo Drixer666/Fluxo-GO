@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
@@ -574,7 +574,7 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
                             ),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
-                              value: _tipoMovimiento,
+                              initialValue: _tipoMovimiento,
                               decoration: const InputDecoration(
                                 labelText: 'Tipo de movimiento',
                               ),

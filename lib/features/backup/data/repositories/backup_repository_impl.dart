@@ -40,7 +40,7 @@ class BackupRepositoryImpl implements BackupRepository {
   @override
   Future<List<BackupInfo>> listar() async {
     try {
-      return _datasource.listar();
+      return await _datasource.listar();
     } on DatabaseException {
       rethrow;
     } catch (e, s) {

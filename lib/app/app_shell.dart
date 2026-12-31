@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart'; // HapticFeedback (no lo re-exporta material)
 import 'package:fluxo_go/app/branch_ticker.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';

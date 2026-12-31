@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:fluxo_go/app/routes/app_routes.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 
