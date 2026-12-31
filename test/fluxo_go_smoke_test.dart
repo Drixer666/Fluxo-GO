@@ -90,8 +90,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 320));
 
-    // Header editorial M3 (Paso 16): saludo + píldora de estado.
+    // Header editorial M3 (Paso 18): saludo de una pantalla; la
+    // píldora OFFLINE-FIRST del Paso 16 salió con la reescritura.
     expect(find.text('Hola, Mi Tiendita'), findsOneWidget);
-    expect(find.text('OFFLINE-FIRST'), findsOneWidget);
+    expect(find.text('¿Qué vendemos hoy?'), findsOneWidget);
   });
 }
