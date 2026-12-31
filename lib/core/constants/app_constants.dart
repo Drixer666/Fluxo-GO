@@ -10,8 +10,8 @@ class AppConstants {
   static const String currencyCode = 'PEN';
   static const String currencySymbol = 'S/';
 
-  // Impuesto por defecto (IGV Perú)
-  static const double defaultTaxRate = 0.18;
+  // Los precios incluyen impuestos; no se agrega cargo adicional.
+  static const double defaultTaxRate = 0.0;
 
   // Identificadores de métodos de pago (códigos de base de datos)
   static const String pagoEfectivo = 'efectivo';

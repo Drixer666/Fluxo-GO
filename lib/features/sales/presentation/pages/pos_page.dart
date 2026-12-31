@@ -969,23 +969,15 @@ class _PosPageState extends ConsumerState<PosPage> {
   }
 
   Widget _chipsTerminos() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          _chipTermino('Pan'),
-          const SizedBox(width: 8),
-          _chipTermino('Gaseosa'),
-          const SizedBox(width: 8),
-          _chipTermino('Galletas'),
-          const SizedBox(width: 8),
-          _chipTermino('Agua'),
-          const SizedBox(width: 8),
-          _chipTermino('Arroz'),
-          const SizedBox(width: 8),
-          _chipTermino('Aceite'),
-        ],
-      ),
+    // Wrap (sin scroll horizontal): los chips jamás quedan cortados
+    // en el borde ni saltan de posición entre frames.
+    return Wrap(
+      spacing: 8,
+      children: [
+        _chipTermino('Pan'),
+        _chipTermino('Gaseosa'),
+        _chipTermino('Agua'),
+      ],
     );
   }
 
@@ -1020,6 +1012,8 @@ class _PosPageState extends ConsumerState<PosPage> {
                 const SizedBox(height: 2),
                 Text(
                   CurrencyUtils.format(s.total),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: AppTheme.accentGreen,
                     fontSize: 30,
@@ -1034,7 +1028,7 @@ class _PosPageState extends ConsumerState<PosPage> {
             style: FilledButton.styleFrom(
               backgroundColor: AppTheme.accentGreen,
               foregroundColor: AppTheme.onPrimaryDark,
-              minimumSize: const Size(150, 56),
+              minimumSize: const Size(120, 56),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(999),
               ),
@@ -1291,7 +1285,6 @@ class _PosPageState extends ConsumerState<PosPage> {
     return Column(
       children: [
         _filaTotal('Subtotal', CurrencyUtils.format(state.subtotal)),
-        _filaTotal('Impuesto (18%)', CurrencyUtils.format(state.impuesto)),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(
@@ -1578,28 +1571,22 @@ class _PosPageState extends ConsumerState<PosPage> {
                               _lineaCarrito(state.lines[index], notifier),
                         ),
                 ),
-                // Pago con alto acotado determinista: un Flexible
-                // suelto con scrollview le roba el espacio al
-                // carrito (overflow). Aquí el pago nunca supera el
-                // 36% del alto útil (tope 360) y scrollea por dentro
-                // solo si su contenido (fiado/mixto) es más alto.
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final pagoH =
-                        (constraints.maxHeight * 0.36).clamp(170.0, 360.0);
-                    return SizedBox(
-                      height: pagoH,
-                      child: SingleChildScrollView(
-                        child: _bloquePago(
-                          state,
-                          notifier,
-                          isDigital,
-                          vueltoEfectivo,
-                          saldoFiado,
-                        ),
-                      ),
-                    );
-                  },
+                // Pago con alto ESTABLE basado en el tamaño de la
+                // ventana (no en el espacio restante, que cambia con
+                // el teclado y hacía saltar el layout entre frames).
+                // El carrito (Expanded) absorbe la diferencia.
+                SizedBox(
+                  height: (MediaQuery.sizeOf(context).height * 0.36)
+                      .clamp(170.0, 360.0),
+                  child: SingleChildScrollView(
+                    child: _bloquePago(
+                      state,
+                      notifier,
+                      isDigital,
+                      vueltoEfectivo,
+                      saldoFiado,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 _checkoutBar(state),

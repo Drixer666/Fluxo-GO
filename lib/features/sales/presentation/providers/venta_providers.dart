@@ -161,11 +161,12 @@ class PosState extends Equatable {
     return base < 0 ? 0 : CurrencyUtils.round2(base);
   }
 
-  /// IGV Perú (18%) sobre la base imponible. Los precios de línea se
-  /// consideran sin IGV; el impuesto se muestra desglosado en el POS.
-  double get impuesto => CurrencyUtils.round2(baseImponible * 0.18);
+  /// Los precios ya incluyen los impuestos: no se cobra nada adicional
+  /// (decisión del negocio, Paso 19). El campo se conserva en 0 por
+  /// compatibilidad con el esquema y los reportes históricos.
+  double get impuesto => 0;
 
-  double get total => CurrencyUtils.round2(baseImponible + impuesto);
+  double get total => baseImponible;
 
   bool get tieneStockNegativo => lines.any((l) => l.excedeStock);
 

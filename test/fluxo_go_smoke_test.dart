@@ -95,4 +95,24 @@ void main() {
     expect(find.text('Hola, Mi Tiendita'), findsOneWidget);
     expect(find.text('¿Qué vendemos hoy?'), findsOneWidget);
   });
+
+  // Pantalla chica (360x640 lógicos): el POS no debe desbordar a
+  // ningún alto (overflow = toques rotos y cortes en los bordes).
+  testWidgets('el POS monta sin overflow a 360x640', (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(360, 640);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: FluxoGoApp(),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 320));
+
+    expect(find.text('Hola, Mi Tiendita'), findsOneWidget);
+    expect(find.text('Cobrar'), findsOneWidget);
+  });
 }

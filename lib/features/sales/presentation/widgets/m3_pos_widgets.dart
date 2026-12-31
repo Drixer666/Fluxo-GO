@@ -75,8 +75,12 @@ class SegmentedPago extends StatelessWidget {
             for (final entry in _segmentos.entries)
               ButtonSegment<String>(
                 value: entry.key,
-                icon: Icon(entry.value.$1, size: 20),
-                label: Text(entry.value.$2),
+                icon: Icon(entry.value.$1, size: 18),
+                label: Text(
+                  entry.value.$2,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
           ],
           selected: esPrimario ? {metodo} : const <String>{},
@@ -87,8 +91,14 @@ class SegmentedPago extends StatelessWidget {
           },
           style: ButtonStyle(
             minimumSize: const WidgetStatePropertyAll(Size(0, 52)),
+            // Padding mínimo por segmento: sin esto, el texto se
+            // recorta cuando el segmento es angosto (issue oficial
+            // flutter/flutter #126905).
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 4),
+            ),
             textStyle: const WidgetStatePropertyAll(
-              TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+              TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
             ),
             backgroundColor: WidgetStateProperty.resolveWith((states) {
               if (states.contains(WidgetState.selected)) {

@@ -523,9 +523,6 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
                                               if (venta.descuento > 0)
                                                 _fila('Descuento',
                                                     '-${CurrencyUtils.format(venta.descuento)}'),
-                                              if (venta.impuesto > 0)
-                                                _fila('Impuesto',
-                                                    CurrencyUtils.format(venta.impuesto)),
                                               _fila(
                                                 'TOTAL',
                                                 CurrencyUtils.format(venta.total),

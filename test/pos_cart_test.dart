@@ -34,11 +34,12 @@ void main() {
 
       final venta = notifier().buildVenta(cajaId: 1, usuarioId: 1);
 
-      // Subtotal 20 + IGV 18% = 23.60; recibido 50 → vuelto 26.40.
-      expect(venta.total, closeTo(23.6, 0.001));
-      expect(venta.montoPagado, closeTo(23.6, 0.001));
+      // Los precios incluyen impuestos (Paso 19): total = subtotal.
+      // Recibido 50 → vuelto 30.
+      expect(venta.total, closeTo(20.0, 0.001));
+      expect(venta.montoPagado, closeTo(20.0, 0.001));
       expect(venta.saldoPendiente, 0);
-      expect(venta.vuelto, closeTo(26.4, 0.001));
+      expect(venta.vuelto, closeTo(30.0, 0.001));
       expect(venta.metodoPago, 'efectivo');
       expect(venta.pagos.single.metodoCodigo, 'efectivo');
     });
@@ -54,7 +55,7 @@ void main() {
       expect(venta.clienteId, 7);
       expect(venta.pagos, isEmpty);
       expect(venta.montoPagado, 0);
-      expect(venta.saldoPendiente, closeTo(23.6, 0.001));
+      expect(venta.saldoPendiente, closeTo(20.0, 0.001));
     });
 
     test('fiado sin cliente: ValidationException', () {

@@ -60,9 +60,6 @@ class TicketGenerator {
     if (venta.descuento > 0) {
       linea(_dosColumnas('Descuento', '-${_monto(venta.descuento)}'));
     }
-    if (venta.impuesto > 0) {
-      linea(_dosColumnas('Impuesto', _monto(venta.impuesto)));
-    }
     linea(_dosColumnas('TOTAL', _monto(venta.total)));
     fino();
 
