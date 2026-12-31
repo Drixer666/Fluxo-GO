@@ -1,19 +1,15 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart'; // HapticFeedback (no lo re-exporta material)
+import 'package:flutter/services.dart';
 import 'package:fluxo_go/app/branch_ticker.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:go_router/go_router.dart';
 
-/// Contenedor con navegación inferior por tabs entre los módulos
-/// operativos principales. Las rutas full-screen (`/productos`,
-/// `/backup`) siguen accesibles desde Ajustes y por navegación directa.
+/// Contenedor con navegación inferior por tabs estilo Mostrador Editorial.
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
-  // Iconos Material abiertos: outlined en reposo, filled al activar
-  // (guía M3 de navigation bar). Paso 16.
   static const _destinos = [
     NavigationDestination(
       icon: Icon(Icons.point_of_sale_outlined),
@@ -43,7 +39,6 @@ class AppShell extends StatelessWidget {
   ];
 
   void _onTap(int index) {
-    // Micro-feedback háptico al cambiar de tab (servicio estándar).
     HapticFeedback.selectionClick();
     navigationShell.goBranch(
       index,
@@ -53,10 +48,10 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // PopScope en la raíz (Paso 22): con el predictive back de
-    // Android 17 en shell routes la ventana entra en bucle de
-    // encogimiento. canPop=false siempre: atrás vuelve al POS y
-    // desde el POS pide confirmación de salida.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final navBg = isDark ? const Color(0xFF0F0D0B) : AppTheme.dayInk;
+    final activePill = isDark ? AppTheme.accentCyan : AppTheme.dayCopper;
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
@@ -87,20 +82,42 @@ class AppShell extends StatelessWidget {
         }
       },
       child: Scaffold(
-      // Expone el tab activo a las branches: [BranchTickerHost] (en
-      // cada ruta de rama) silencia el Ticker de las pestañas ocultas.
-      body: BranchTickerScope(
-        currentIndex: navigationShell.currentIndex,
-        child: navigationShell,
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: _onTap,
-        // Superficie tonal M3 (Paso 16): sin blur, contraste directo.
-        backgroundColor: AppTheme.surfaceContainer,
-        indicatorColor: AppTheme.accentGreen.withValues(alpha: 0.3),
-        destinations: _destinos,
-      ),
+        body: BranchTickerScope(
+          currentIndex: navigationShell.currentIndex,
+          child: navigationShell,
+        ),
+        bottomNavigationBar: NavigationBarTheme(
+          data: NavigationBarThemeData(
+            backgroundColor: navBg,
+            indicatorColor: activePill,
+            labelTextStyle: WidgetStateProperty.resolveWith((states) {
+              final selected = states.contains(WidgetState.selected);
+              return TextStyle(
+                color: selected
+                    ? const Color(0xFFFFFDF8)
+                    : const Color(0xFFB8AEA2),
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+              );
+            }),
+            iconTheme: WidgetStateProperty.resolveWith((states) {
+              final selected = states.contains(WidgetState.selected);
+              return IconThemeData(
+                color: selected
+                    ? const Color(0xFFFFFDF8)
+                    : const Color(0xFFB8AEA2),
+                size: 22,
+              );
+            }),
+          ),
+          child: NavigationBar(
+            selectedIndex: navigationShell.currentIndex,
+            onDestinationSelected: _onTap,
+            backgroundColor: navBg,
+            indicatorColor: activePill,
+            destinations: _destinos,
+          ),
+        ),
       ),
     );
   }

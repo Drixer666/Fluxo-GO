@@ -157,6 +157,8 @@ class AjustesPage extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  const _ThemeModeCard(),
+                  const SizedBox(height: 10),
                   const _ReduceMotionCard(),
                   const SizedBox(height: 10),
                   _tile(
@@ -260,30 +262,74 @@ class AjustesPage extends ConsumerWidget {
     required String subtitulo,
     required String ruta,
   }) {
+    final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GlassCard(
         child: ListTile(
-          leading: Icon(icon, color: AppTheme.accentGreen),
+          leading: Icon(icon, color: cs.primary),
           title: Text(
             titulo,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: cs.onSurface,
               fontWeight: FontWeight.w700,
             ),
           ),
           subtitle: Text(
             subtitulo,
-            style: const TextStyle(color: Colors.white70),
+            style: TextStyle(color: cs.onSurfaceVariant),
           ),
-          trailing: const Icon(
+          trailing: Icon(
             Icons.arrow_forward_ios_rounded,
-            color: AppTheme.accentCyan,
+            color: cs.secondary,
             size: 18,
           ),
           onTap: () => context.go(ruta),
         ),
       ),
+    );
+  }
+}
+
+/// Interruptor de tema Día (Papel & Tinta) / Noche (Grafito & Cobre).
+class _ThemeModeCard extends StatelessWidget {
+  const _ThemeModeCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: FluxoThemeMode.notifier,
+      builder: (context, mode, _) {
+        final isDark = mode == ThemeMode.dark;
+        return GlassCard(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            child: SwitchListTile(
+              value: isDark,
+              activeThumbColor: cs.primary,
+              secondary: Icon(
+                isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                color: cs.secondary,
+              ),
+              title: Text(
+                isDark ? 'Modo Noche (Grafito & Cobre)' : 'Modo Día (Papel & Tinta)',
+                style: TextStyle(
+                  color: cs.onSurface,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                isDark
+                    ? 'Cálido y descansado para turnos nocturnos.'
+                    : 'Máximo contraste bajo luz solar en mostrador.',
+                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+              ),
+              onChanged: (v) => FluxoThemeMode.setDark(v),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -302,6 +348,7 @@ class _ReduceMotionCard extends StatefulWidget {
 class _ReduceMotionCardState extends State<_ReduceMotionCard> {
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return ValueListenableBuilder<bool>(
       valueListenable: MotionPrefs.notifier,
       builder: (context, reduce, _) {
@@ -310,22 +357,22 @@ class _ReduceMotionCardState extends State<_ReduceMotionCard> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             child: SwitchListTile(
               value: reduce,
-              activeThumbColor: AppTheme.accentGreen,
-              secondary: const Icon(
+              activeThumbColor: cs.primary,
+              secondary: Icon(
                 Icons.speed_rounded,
-                color: AppTheme.accentCyan,
+                color: cs.secondary,
               ),
-              title: const Text(
+              title: Text(
                 'Reducir movimiento',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: cs.onSurface,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              subtitle: const Text(
+              subtitle: Text(
                 'Fondo estático y transiciones instantáneas. También '
                 'respeta «quitar animaciones» del sistema.',
-                style: TextStyle(color: Colors.white70, fontSize: 12),
+                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
               ),
               onChanged: (v) => MotionPrefs.set(v),
             ),

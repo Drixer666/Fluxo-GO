@@ -986,13 +986,27 @@ class _PosPageState extends ConsumerState<PosPage> {
   /// totales del scroll.
   Widget _checkoutBar(PosState s) {
     final deshabilitado = s.lines.isEmpty || s.isSubmitting;
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: AppTheme.borderEmerald, width: 1.5),
+        color: isDark ? AppTheme.surfaceContainer : AppTheme.dayInk,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: deshabilitado
+              ? (isDark ? AppTheme.glassBorder : AppTheme.dayInk)
+              : cs.primary,
+          width: 1.8,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33000000),
+            offset: Offset(0, 3),
+            blurRadius: 0,
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -1000,13 +1014,15 @@ class _PosPageState extends ConsumerState<PosPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'TOTAL A COBRAR',
                   style: TextStyle(
-                    color: AppTheme.accentCyan,
-                    fontSize: 11,
+                    color: isDark
+                        ? AppTheme.darkTextSecondary
+                        : const Color(0xFFB8AEA2),
+                    fontSize: 10,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 2.0,
+                    letterSpacing: 1.4,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -1014,9 +1030,9 @@ class _PosPageState extends ConsumerState<PosPage> {
                   CurrencyUtils.format(s.total),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppTheme.accentGreen,
-                    fontSize: 30,
+                  style: TextStyle(
+                    color: isDark ? cs.primary : const Color(0xFF46B985),
+                    fontSize: 28,
                   ).merge(AppTheme.money),
                 ),
               ],
@@ -1026,18 +1042,18 @@ class _PosPageState extends ConsumerState<PosPage> {
           FilledButton(
             onPressed: deshabilitado ? null : _cobrar,
             style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.accentGreen,
-              foregroundColor: AppTheme.onPrimaryDark,
-              minimumSize: const Size(120, 56),
+              backgroundColor: cs.primary,
+              foregroundColor: cs.onPrimary,
+              minimumSize: const Size(126, 52),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(14),
               ),
               textStyle: const TextStyle(
-                fontSize: 17,
+                fontSize: 16,
                 fontWeight: FontWeight.w900,
               ),
             ),
-            child: Text(s.isSubmitting ? 'Registrando…' : 'Cobrar'),
+            child: Text(s.isSubmitting ? 'Cobrando…' : 'Cobrar →'),
           ),
         ],
       ),
@@ -1047,8 +1063,10 @@ class _PosPageState extends ConsumerState<PosPage> {
   // --- Paso 18: POS de una sola pantalla (sin scroll de página) ---
 
   Widget _headerM3() {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 14, 4, 0),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 0),
       child: Row(
         children: [
           Expanded(
@@ -1056,35 +1074,58 @@ class _PosPageState extends ConsumerState<PosPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Hola, Mi Tiendita',
+                  'Fluxo GO',
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
-                const Text(
-                  '¿Qué vendemos hoy?',
+                Text(
+                  'Mi Tiendita · ¿Qué vendemos hoy?',
                   style: TextStyle(
-                    color: AppTheme.darkTextSecondary,
-                    fontSize: 14,
+                    color: cs.onSurfaceVariant,
+                    fontSize: 13,
                   ),
                 ),
               ],
             ),
           ),
           IconButton(
+            tooltip: 'Agregar producto rápido',
+            onPressed: () => showQuickAddSheet(
+              context,
+              onManual: _mostrarAltaManual,
+              onScan: _escanearCamara,
+              onCatalog: () => context.push('/productos'),
+            ),
+            style: IconButton.styleFrom(
+              backgroundColor: cs.secondary,
+              foregroundColor: const Color(0xFFFFFDF8),
+            ),
+            icon: const Icon(Icons.add_rounded, size: 22),
+          ),
+          IconButton(
+            tooltip: isDark ? 'Cambiar a modo Día' : 'Cambiar a modo Noche',
+            onPressed: () => FluxoThemeMode.setDark(!isDark),
+            icon: Icon(
+              isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+              color: cs.secondary,
+              size: 22,
+            ),
+          ),
+          IconButton(
             tooltip: 'Historial de ventas',
             onPressed: () => context.push('/historial'),
-            icon: const Icon(
+            icon: Icon(
               Icons.history_rounded,
-              color: AppTheme.accentCyan,
-              size: 26,
+              color: cs.onSurface,
+              size: 23,
             ),
           ),
           IconButton(
             tooltip: 'Catálogo',
             onPressed: () => context.push('/productos'),
-            icon: const Icon(
+            icon: Icon(
               Icons.menu_book_rounded,
-              color: AppTheme.accentCyan,
-              size: 26,
+              color: cs.onSurface,
+              size: 22,
             ),
           ),
         ],
@@ -1523,25 +1564,9 @@ class _PosPageState extends ConsumerState<PosPage> {
             ? state.total - state.mixtoEfectivo - state.mixtoDigital
             : 0.0;
 
-    // POS de una sola pantalla (Paso 18): sin scroll de página. El
-    // carrito es la única zona que scrollea por dentro (Expanded).
+    // POS de una sola pantalla: la acción "+" ahora vive en el header
+    // para que jamás tape la barra fija de "Cobrar →".
     return Scaffold(
-      // Margen inferior (Paso 22): el FAB no debe tapar la barra de
-      // cobro fija (110dp ≈ alto de la barra + respiro).
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 110),
-        child: FloatingActionButton(
-        onPressed: () => showQuickAddSheet(
-          context,
-          onManual: _mostrarAltaManual,
-          onScan: _escanearCamara,
-          onCatalog: () => context.push('/productos'),
-        ),
-        backgroundColor: AppTheme.accentGreen,
-        foregroundColor: AppTheme.onPrimaryDark,
-        child: const Icon(Icons.add),
-        ),
-      ),
       body: Stack(
         children: [
           const AppBackground(),

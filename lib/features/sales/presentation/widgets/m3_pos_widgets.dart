@@ -64,32 +64,28 @@ class SegmentedPago extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final esPrimario = _metodosPrimarios.contains(metodo);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Control segmentado propio (Paso 20): segmentos de ancho
-        // EXACTO e igual (Expanded), alto fijo 52 y etiquetas con
-        // ellipsis. El SegmentedButton stock recorta textos en
-        // segmentos angostos según el método elegido (issue oficial
-        // flutter/flutter #126905): este diseño es determinista.
         Container(
           height: 52,
           decoration: BoxDecoration(
-            color: AppTheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: const Color(0x33FFFFFF)),
+            color: cs.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: cs.outlineVariant, width: 1.2),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(13),
             child: Row(
               children: [
                 for (var i = 0; i < _segmentos.length; i++) ...[
                   if (i > 0)
                     Container(
                       width: 1,
-                      height: 32,
-                      color: const Color(0x1FFFFFFF),
+                      height: 30,
+                      color: cs.outlineVariant,
                     ),
                   Expanded(
                     child: _SegmentoPagoItem(
@@ -111,7 +107,7 @@ class SegmentedPago extends StatelessWidget {
           alignment: Alignment.centerRight,
           child: PopupMenuButton<String>(
             tooltip: 'Más métodos de pago',
-            color: AppTheme.surfaceContainerHigh,
+            color: cs.surfaceContainerHigh,
             initialValue: esPrimario ? null : metodo,
             onSelected: onChanged,
             itemBuilder: (context) => [
@@ -126,12 +122,10 @@ class SegmentedPago extends StatelessWidget {
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: esPrimario
-                    ? AppTheme.surfaceContainerHigh
-                    : AppTheme.accentGreen.withValues(alpha: 0.16),
+                    ? cs.surfaceContainerHigh
+                    : cs.primary.withValues(alpha: 0.14),
                 border: Border.all(
-                  color: esPrimario
-                      ? const Color(0x33FFFFFF)
-                      : AppTheme.borderEmerald,
+                  color: esPrimario ? cs.outlineVariant : cs.primary,
                 ),
                 borderRadius: BorderRadius.circular(999),
               ),
@@ -141,9 +135,7 @@ class SegmentedPago extends StatelessWidget {
                   Icon(
                     Icons.expand_more_rounded,
                     size: 18,
-                    color: esPrimario
-                        ? AppTheme.darkTextSecondary
-                        : AppTheme.accentGreen,
+                    color: esPrimario ? cs.onSurfaceVariant : cs.primary,
                   ),
                   const SizedBox(width: 4),
                   Text(
@@ -151,9 +143,7 @@ class SegmentedPago extends StatelessWidget {
                         ? 'Más métodos'
                         : etiquetaMetodoCorta(metodo),
                     style: TextStyle(
-                      color: esPrimario
-                          ? AppTheme.darkTextSecondary
-                          : AppTheme.accentGreen,
+                      color: esPrimario ? cs.onSurfaceVariant : cs.primary,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
@@ -290,8 +280,8 @@ class _SegmentoPagoItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg =
-        seleccionado ? AppTheme.onPrimaryDark : AppTheme.darkText;
+    final cs = Theme.of(context).colorScheme;
+    final fg = seleccionado ? cs.onPrimary : cs.onSurface;
     return Semantics(
       selected: seleccionado,
       button: true,
@@ -299,19 +289,17 @@ class _SegmentoPagoItem extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          height: 46,
+          height: 44,
           margin: const EdgeInsets.all(3),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: seleccionado
-                ? AppTheme.accentGreen
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
+            color: seleccionado ? cs.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 18, color: fg),
+              Icon(icon, size: 17, color: fg),
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
@@ -320,7 +308,7 @@ class _SegmentoPagoItem extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: fg,
-                    fontSize: 13,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

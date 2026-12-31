@@ -1,154 +1,286 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// Tema líquido / vidrio (glassmorphism) oscuro.
-/// Acentos verde y cian fluorescentes. Sin diseños planos ni genéricos.
+/// Preferencia persistida de tema Día (Papel & Tinta) / Noche (Grafito & Cobre).
+class FluxoThemeMode {
+  FluxoThemeMode._();
+
+  static const String _key = 'fluxo_theme_mode';
+  static final ValueNotifier<ThemeMode> notifier =
+      ValueNotifier<ThemeMode>(ThemeMode.dark);
+
+  static bool get isDark => notifier.value == ThemeMode.dark;
+
+  static Future<void> load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_key);
+      if (raw == 'light') {
+        notifier.value = ThemeMode.light;
+      } else {
+        notifier.value = ThemeMode.dark;
+      }
+    } catch (e) {
+      debugPrint('FluxoThemeMode.load falló: $e');
+    }
+  }
+
+  static Future<void> setDark(bool dark) async {
+    notifier.value = dark ? ThemeMode.dark : ThemeMode.light;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_key, dark ? 'dark' : 'light');
+    } catch (e) {
+      debugPrint('FluxoThemeMode.setDark no pudo persistir: $e');
+    }
+  }
+}
+
+/// Sistema de diseño **Mostrador Editorial** para Fluxo GO.
+///
+/// Identidad dual de alto contraste sin *glassmorphism* ni `BackdropFilter`
+/// pesado (alto rendimiento en gama media):
+/// - **Noche (Grafito & Cobre):** fondo `#151210`, tarjeta `#201B18`,
+///   tinta `#F7F1E6`, cobre `#F0784B`, acción Cobrar `#46B985`.
+/// - **Día (Papel & Tinta):** fondo `#F6F1E7`, tarjeta `#FFFDF8`,
+///   tinta `#1B1714`, cobre `#C84B24`, acción Cobrar `#1E5E43`.
+///
+/// Conserva los nombres públicos históricos (`accentGreen`, `accentCyan`,
+/// `surfaceContainer`, `GlassCard`, `GlassButton`, etc.) para no romper
+/// ningún módulo ni test existente.
 class AppTheme {
   AppTheme._();
 
-  // Colores de acento fluorescente
-  static const Color accentGreen = Color(0xFF00FF9D); // verde fluorescente
-  static const Color accentCyan = Color(0xFF00F2FF);  // cian fluorescente
-  static const Color accentDanger = Color(0xFFFF3B30); // rojo para alertas (stock negativo)
+  // === Paleta semántica (Modo Noche — Grafito & Cobre) ===
+  static const Color accentGreen = Color(0xFF46B985); // Cobrar / Éxito
+  static const Color accentCyan = Color(0xFFF0784B); // Cobre Mostrador (acentos/títulos)
+  static const Color accentDanger = Color(0xFFF97066); // Alerta / Stock negativo / Anular
+  static const Color accentWarning = Color(0xFFF2B441); // Stock bajo / Fiado
 
-  // === Superficies tonales M3 (Paso 16, Material You Expressivo) ===
-  // Jerarquía por tonos de superficie, sin blur ni sombras.
-  static const Color surfaceDim = Color(0xFF0B1712); // fondo de pantalla
-  static const Color surfaceContainer = Color(0xFF1A3226); // tarjetas
-  static const Color surfaceContainerHigh = Color(0xFF24402F); // buscador, filas
-  static const Color onPrimaryDark = Color(0xFF00301F); // texto sobre esmeralda
-  static const Color darkText = Color(0xFFE8F5EE); // texto principal
-  static const Color darkTextSecondary = Color(0xFF9DB8AA); // texto secundario
+  static const Color surfaceDim = Color(0xFF151210); // Grafito cálido
+  static const Color surfaceContainer = Color(0xFF201B18); // Tarjeta elevada
+  static const Color surfaceContainerHigh = Color(0xFF2A2420); // Buscador / filas
+  static const Color onPrimaryDark = Color(0xFF0E2118); // Texto sobre Cobrar
+  static const Color darkText = Color(0xFFF7F1E6); // Papel hueso (>14:1)
+  static const Color darkTextSecondary = Color(0xFFB8AEA2); // Meta (>7:1)
 
-  // Bordes translúcidos de acento (Paso 14: contraste del vendedor).
-  // Misma paleta que los acentos, ~50% de opacidad para vidrio.
-  static const Color borderEmerald = Color(0x8000FF9D);
-  static const Color borderCyan = Color(0x8000F2FF);
-  static const Color borderDanger = Color(0x80FF3B30);
+  // === Paleta semántica (Modo Día — Papel & Tinta) ===
+  static const Color dayCanvas = Color(0xFFF6F1E7);
+  static const Color daySurface = Color(0xFFFFFDF8);
+  static const Color daySunken = Color(0xFFECE5D8);
+  static const Color dayBorder = Color(0xFFD8CEBE);
+  static const Color dayInk = Color(0xFF1B1714);
+  static const Color dayInkSecondary = Color(0xFF5C534A);
+  static const Color dayCopper = Color(0xFFC84B24);
+  static const Color dayOlive = Color(0xFF1E5E43);
+  static const Color dayDanger = Color(0xFFB42318);
+  static const Color dayWarning = Color(0xFFB86B0A);
 
-  // Colores de superficie vidriosa
-  static const Color glassSurface = Color(0x1AFFFFFF);      // blanco translúcido oscuro
-  static const Color glassSurfaceStrong = Color(0x33FFFFFF);  // más opaco
-  static const Color glassBorder = Color(0x4DFFFFFF);         // borde de vidrio
+  // Bordes táctiles sólidos (sin brillo neón).
+  static const Color borderEmerald = Color(0x9946B985);
+  static const Color borderCyan = Color(0x99F0784B);
+  static const Color borderDanger = Color(0x99F97066);
 
-  // Fondo oscuro profundo
-  static const Color surfaceDark = Color(0xFF121216);
+  static const Color glassSurface = Color(0xFF2A2420);
+  static const Color glassSurfaceStrong = Color(0xFF362F2A);
+  static const Color glassBorder = Color(0xFF3B332E);
+  static const Color surfaceDark = Color(0xFF201B18);
 
-  /// Estilo editorial de importes (Paso 13-14): peso fuerte, tracking
-  /// cerrado y **cifras tabulares** (`FontFeature.tabularFigures()`,
-  /// constructor const confirmado en la API oficial de dart:ui) para
-  /// que los importes queden alineados en columnas — lectura rápida
-  /// en caja. Combinar con el color de cada fila vía
-  /// `.merge(AppTheme.money)`.
+  /// Estilo tabular editorial para importes, subtotales y códigos.
   static const TextStyle money = TextStyle(
     fontWeight: FontWeight.w800,
-    letterSpacing: -0.2,
+    letterSpacing: -0.3,
     fontFeatures: [FontFeature.tabularFigures()],
   );
 
   static final ThemeData dark = ThemeData(
+    useMaterial3: true,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: surfaceDim,
-
     colorScheme: const ColorScheme.dark(
-      surface: surfaceDark,
+      surface: surfaceContainer,
       primary: accentGreen,
       secondary: accentCyan,
+      tertiary: accentWarning,
       error: accentDanger,
-      onPrimary: Color(0xFF000000),
-      onSecondary: Color(0xFF000000),
-      onSurface: Color(0xFFE8F5EE),
-      // Tonales M3 (Paso 17): el kit expresivo lee secondaryContainer
-      // (thumb destacado = esmeralda), outlineVariant y surfaceContainer*.
-      secondaryContainer: accentGreen,
-      onSecondaryContainer: Color(0xFF00301F),
-      surfaceContainerLow: Color(0xFF0E1D15),
-      surfaceContainer: Color(0xFF1A3226),
-      surfaceContainerHigh: Color(0xFF24402F),
-      outlineVariant: Color(0x33FFFFFF),
-      onSurfaceVariant: Color(0xFF9DB8AA),
+      onPrimary: onPrimaryDark,
+      onSecondary: Color(0xFF1E0D07),
+      onSurface: darkText,
+      secondaryContainer: accentCyan,
+      onSecondaryContainer: Color(0xFFFFFDF8),
+      surfaceContainerLow: Color(0xFF191512),
+      surfaceContainer: surfaceContainer,
+      surfaceContainerHigh: surfaceContainerHigh,
+      outlineVariant: glassBorder,
+      onSurfaceVariant: darkTextSecondary,
     ),
-
     textTheme: const TextTheme(
       displayLarge: TextStyle(
-        color: Color(0xFFFFFFFF),
+        color: darkText,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -1.0,
+      ),
+      headlineSmall: TextStyle(
+        color: darkText,
+        fontSize: 26,
         fontWeight: FontWeight.w800,
         letterSpacing: -0.5,
-      ),
-      // Escala expresiva (Paso 16): saludo editorial y títulos de sección.
-      headlineSmall: TextStyle(
-        color: Color(0xFFE8F5EE),
-        fontSize: 27,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.2,
-        height: 1.15,
+        height: 1.12,
       ),
       titleMedium: TextStyle(
-        color: Color(0xFFE8F5EE),
+        color: darkText,
         fontSize: 17,
         fontWeight: FontWeight.w700,
       ),
       labelLarge: TextStyle(
-        color: Color(0xFF00F2FF),
+        color: accentCyan,
         fontSize: 12,
         fontWeight: FontWeight.w800,
-        letterSpacing: 1.2,
+        letterSpacing: 1.0,
       ),
-      bodyLarge: TextStyle(
-        color: Color(0xFFE8E8EA),
-        fontSize: 16,
-      ),
-      bodyMedium: TextStyle(
-        color: Color(0xFFB8B8C0),
-        fontSize: 14,
+      bodyLarge: TextStyle(color: darkText, fontSize: 15),
+      bodyMedium: TextStyle(color: darkTextSecondary, fontSize: 13),
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: surfaceDim,
+      foregroundColor: darkText,
+      elevation: 0,
+      centerTitle: false,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: surfaceContainer,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: glassBorder, width: 1.2),
       ),
     ),
-
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: darkText,
+      contentTextStyle: const TextStyle(
+        color: surfaceDim,
+        fontWeight: FontWeight.w700,
+      ),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: accentGreen,
-        foregroundColor: Colors.black,
+        foregroundColor: onPrimaryDark,
         elevation: 0,
-        shadowColor: accentGreen.withValues(alpha: 0.5),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     ),
-
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: glassSurface,
+      fillColor: surfaceContainerHigh,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: glassBorder, width: 1.5),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: glassBorder, width: 1.2),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: glassBorder, width: 1.5),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: glassBorder, width: 1.2),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: accentCyan, width: 2),
       ),
     ),
   );
 
   static final ThemeData light = ThemeData(
+    useMaterial3: true,
     brightness: Brightness.light,
-    scaffoldBackgroundColor: const Color(0xFFF5F7FA),
+    scaffoldBackgroundColor: dayCanvas,
     colorScheme: const ColorScheme.light(
-      surface: const Color(0xFFFFFFFF),
-      primary: accentGreen,
-      secondary: accentCyan,
-      error: accentDanger,
+      surface: daySurface,
+      primary: dayOlive,
+      secondary: dayCopper,
+      tertiary: dayWarning,
+      error: dayDanger,
+      onPrimary: daySurface,
+      onSecondary: daySurface,
+      onSurface: dayInk,
+      secondaryContainer: dayCopper,
+      onSecondaryContainer: daySurface,
+      surfaceContainerLow: dayCanvas,
+      surfaceContainer: daySurface,
+      surfaceContainerHigh: daySunken,
+      outlineVariant: dayBorder,
+      onSurfaceVariant: dayInkSecondary,
+    ),
+    textTheme: const TextTheme(
+      displayLarge: TextStyle(
+        color: dayInk,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -1.0,
+      ),
+      headlineSmall: TextStyle(
+        color: dayInk,
+        fontSize: 26,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.5,
+        height: 1.12,
+      ),
+      titleMedium: TextStyle(
+        color: dayInk,
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+      ),
+      labelLarge: TextStyle(
+        color: dayCopper,
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1.0,
+      ),
+      bodyLarge: TextStyle(color: dayInk, fontSize: 15),
+      bodyMedium: TextStyle(color: dayInkSecondary, fontSize: 13),
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: dayCanvas,
+      foregroundColor: dayInk,
+      elevation: 0,
+      centerTitle: false,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: daySurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: dayInk, width: 1.5),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: dayInk,
+      contentTextStyle: const TextStyle(
+        color: daySurface,
+        fontWeight: FontWeight.w700,
+      ),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: daySurface,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: dayBorder, width: 1.5),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: dayBorder, width: 1.5),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: dayCopper, width: 2),
+      ),
     ),
   );
 }
 
-/// Widget de tarjeta de vidrio reutilizable (esqueleto).
-///
-/// [borderColor]/[borderWidth] permiten bordes translúcidos de acento
-/// (Paso 14) sin tocar los usages existentes (defaults intactos).
+/// Tarjeta editorial táctil (mantiene el nombre `GlassCard` para compatibilidad
+/// total con todos los módulos existentes). Sin blur costoso.
 class GlassCard extends StatelessWidget {
   final Widget child;
   final double? blur;
@@ -164,30 +296,41 @@ class GlassCard extends StatelessWidget {
     this.color,
     this.borderRadius,
     this.borderColor,
-    this.borderWidth = 1.5,
+    this.borderWidth = 1.2,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: borderRadius ?? BorderRadius.circular(24),
-      child: Container(
-        decoration: BoxDecoration(
-          // Paso 16: superficie tonal M3 por defecto (sin blur).
-          color: color ?? AppTheme.surfaceContainer,
-          border: Border.all(
-            color: borderColor ?? const Color(0x1FFFFFFF),
-            width: borderWidth,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final radius = borderRadius ?? BorderRadius.circular(18);
+    final bg = color ?? (isDark ? AppTheme.surfaceContainer : AppTheme.daySurface);
+    final stroke = borderColor ??
+        (isDark ? AppTheme.glassBorder : AppTheme.dayBorder);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: bg,
+        border: Border.all(color: stroke, width: borderWidth),
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: isDark
+                ? const Color(0x55000000)
+                : const Color(0x221B1714),
+            offset: const Offset(0, 2),
+            blurRadius: 0,
           ),
-          borderRadius: borderRadius ?? BorderRadius.circular(24),
-        ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
         child: child,
       ),
     );
   }
 }
 
-/// Botón de vidrio fluorescente.
+/// Botón táctil editorial (mantiene el nombre `GlassButton` por compatibilidad).
 class GlassButton extends StatelessWidget {
   final Widget child;
   final VoidCallback? onPressed;
@@ -202,16 +345,23 @@ class GlassButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(14);
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onPressed,
-        // Paso 17: píldora M3 plena, sin sombra de desenfoque (costo).
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: radius,
         child: Ink(
           decoration: BoxDecoration(
             color: color ?? AppTheme.accentGreen,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: radius,
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x33000000),
+                offset: Offset(0, 2),
+                blurRadius: 0,
+              ),
+            ],
           ),
           child: Center(child: child),
         ),
