@@ -11,11 +11,22 @@ subprojects {
 }
 
 // Flutter 3.50 / AGP 9: forzar compileSdk 36 en los subproyectos del
-// plugin (file_picker compila contra android-34 y flutter_plugin_android_lifecycle
-// lo exige >=36 en su metadata). Sin esto el checkReleaseAarMetadata falla.
-gradle.beforeProject { project ->
-    project.plugins.withId("com.android.library") {
-        project.extensions.findByName("android")?.compileSdkVersion = 36
+// plugin DESPUES de que se evaluen (file_picker compila contra android-34
+// y flutter_plugin_android_lifecycle lo exige >=36 en su metadata AAR).
+// Se intenta el DSL nuevo (compileSdk) y el legado (compileSdkVersion);
+// el que exista gana. afterEvaluate garantiza que la extension ya existe.
+subprojects {
+    afterEvaluate { project ->
+        def android = project.extensions.findByName("android")
+        if (android == null) return
+        def seteos = 0
+        try { android.compileSdk = 36; seteos++ } catch (Throwable ignored) {}
+        try { android.compileSdkVersion = 36; seteos++ } catch (Throwable ignored) {}
+        if (seteos == 0) {
+            try { android.compileSdkVersion(36); seteos++ } catch (Throwable ignored) {}
+            try { android.compileSdk(36); seteos++ } catch (Throwable ignored) {}
+        }
+        project.logger.lifecycle("[fluxo] compileSdk 36 forzado en ${project.name} (intentos exitosos: $seteos)")
     }
 }
 subprojects {
