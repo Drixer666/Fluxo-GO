@@ -10,7 +10,7 @@ class FiadoRepositoryImpl implements FiadoRepository {
   FiadoRepositoryImpl(this._datasource);
 
   @override
-  Future<List<FiadoCredito>> listar(async {
+  Future<List<FiadoCredito>> listar({
     int? clienteId,
     String? estado,
   }) async {
