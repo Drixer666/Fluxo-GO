@@ -36,6 +36,7 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage>
   String? _estado; // null = todas
   bool _cargando = true;
   List<VentaResumen> _ventas = const [];
+  final _folioCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -109,7 +110,15 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage>
   }
 
   @override
+  void _buscarPorFolio(String folio) {
+    final limpio = folio.trim();
+    if (limpio.isEmpty) return;
+    context.push('/ventas/$limpio');
+  }
+
+  @override
   void dispose() {
+    _folioCtrl.dispose();
     for (final a in _staggerAnims) {
       a.dispose();
     }
@@ -298,6 +307,20 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage>
                         ),
                       ),
                       const SizedBox(height: 14),
+
+                      // --- Búsqueda directa por folio (Paso 18) ---
+                      TextField(
+                        controller: _folioCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Buscar por folio',
+                          prefixIcon: Icon(
+                            Icons.receipt_long_outlined,
+                            color: AppTheme.accentCyan,
+                          ),
+                        ),
+                        onSubmitted: _buscarPorFolio,
+                      ),
+                      const SizedBox(height: 10),
 
                       // --- Filtro de fechas ---
                       Wrap(

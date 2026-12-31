@@ -13,7 +13,6 @@ import 'package:fluxo_go/features/customers/domain/entities/cliente.dart' as dom
 import 'package:fluxo_go/features/customers/presentation/providers/cliente_providers.dart';
 import 'package:fluxo_go/features/cash_drawer/presentation/providers/caja_providers.dart';
 import 'package:fluxo_go/features/products/presentation/providers/producto_providers.dart';
-import 'package:fluxo_go/features/sales/domain/repositories/venta_repository.dart';
 import 'package:fluxo_go/features/sales/domain/services/ticket_generator.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
 import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
@@ -55,13 +54,10 @@ class _PosPageState extends ConsumerState<PosPage> {
   final _pagoInicialCtrl = TextEditingController();
   final _mixtoEfectivoCtrl = TextEditingController();
   final _mixtoDigitalCtrl = TextEditingController();
-  final _folioCtrl = TextEditingController();
   final _busquedaCtrl = TextEditingController();
   String _busquedaQuery = '';
   final _manualFocus = FocusNode();
 
-  List<VentaResumen> _recientes = const [];
-  bool _cargandoRecientes = false;
 
   @override
   void dispose() {
@@ -80,7 +76,6 @@ class _PosPageState extends ConsumerState<PosPage> {
     _pagoInicialCtrl.dispose();
     _mixtoEfectivoCtrl.dispose();
     _mixtoDigitalCtrl.dispose();
-    _folioCtrl.dispose();
     _busquedaCtrl.dispose();
     _manualFocus.dispose();
     super.dispose();
@@ -564,91 +559,6 @@ class _PosPageState extends ConsumerState<PosPage> {
   }
 
   /// Ticket de una venta ya registrada (toca un recent del historial).
-  Future<void> _verTicketHistorial(String folio) async {
-    try {
-      final venta = await ref.read(obtenerVentaPorFolioProvider).call(folio);
-      if (!mounted) return;
-      if (venta == null) {
-        _snack('No se encontró la venta $folio');
-        return;
-      }
-      final nombreCajero = await _nombreUsuario(venta.usuarioId);
-      if (!mounted) return;
-      final ticket = TicketGenerator.generar(
-        venta: venta,
-        nombreCajero: nombreCajero,
-      );
-      await _mostrarDialogoTicket(folio: folio, ticket: ticket);
-    } on AppException catch (e) {
-      if (mounted) _mostrarError(e.message);
-    } catch (e) {
-      if (mounted) _mostrarError('Error cargando el ticket: $e');
-    }
-  }
-
-  Future<void> _cargarRecientes() async {
-    setState(() => _cargandoRecientes = true);
-    try {
-      final ventas = await ref.read(listarVentasProvider).call();
-      if (mounted) {
-        setState(() {
-          _recientes = ventas;
-          _cargandoRecientes = false;
-        });
-      }
-    } on AppException catch (e) {
-      if (mounted) {
-        setState(() => _cargandoRecientes = false);
-        _snack(e.message);
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _cargandoRecientes = false);
-        _snack('No se pudieron cargar las ventas: $e');
-      }
-    }
-  }
-
-  Future<void> _buscarPorFolio() async {
-    final folio = _folioCtrl.text.trim();
-    if (folio.isEmpty) {
-      _mostrarError('Ingresa un folio para buscar');
-      return;
-    }
-    try {
-      final venta = await ref.read(obtenerVentaPorFolioProvider).call(folio);
-      if (!mounted) return;
-      if (venta == null) {
-        _mostrarError('No se encontró la venta con folio $folio');
-        return;
-      }
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text('Venta ${venta.folio}'),
-          content: Text(
-            'Tipo: ${venta.tipo}\n'
-            'Total: ${CurrencyUtils.format(venta.total)}\n'
-            'Pagado: ${CurrencyUtils.format(venta.montoPagado)}\n'
-            'Saldo: ${CurrencyUtils.format(venta.saldoPendiente)}\n'
-            'Método: ${venta.metodoPago}\n'
-            'Ítems: ${venta.items.length} · Pagos: ${venta.pagos.length}',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cerrar'),
-            ),
-          ],
-        ),
-      );
-    } on AppException catch (e) {
-      if (mounted) _mostrarError(e.message);
-    } catch (e) {
-      if (mounted) _mostrarError('Error al buscar la venta: $e');
-    }
-  }
-
   Widget _titulo(String texto) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -879,8 +789,144 @@ class _PosPageState extends ConsumerState<PosPage> {
 
   // --- Paso 16: componentes M3 del POS ---
 
-  void _enfocarManual() {
-    FocusScope.of(context).requestFocus(_manualFocus);
+  /// Alta manual en hoja modal (Paso 18): la pantalla principal ya
+  /// no scrollea; los campos viven aquí, accesibles desde el FAB.
+  void _mostrarAltaManual() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.surfaceContainer,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
+          left: 20,
+          right: 20,
+          top: 8,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Agregar manual',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Cerrar',
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    icon: const Icon(Icons.close_rounded,
+                        color: AppTheme.darkTextSecondary),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _productoIdCtrl,
+                focusNode: _manualFocus,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'ID producto (según catálogo)',
+                  prefixIcon: Icon(
+                    Icons.badge_outlined,
+                    color: AppTheme.accentCyan,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _codigoCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Código de barras (opcional)',
+                  prefixIcon: Icon(
+                    Icons.qr_code_scanner_rounded,
+                    color: AppTheme.accentCyan,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _nombreCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Nombre del producto',
+                  prefixIcon: Icon(
+                    Icons.inventory_2_outlined,
+                    color: AppTheme.accentCyan,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _precioCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Precio S/',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _cantidadCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Cantidad',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _stockCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Stock disp. (opc.)',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 54,
+                child: FilledButton(
+                  onPressed: _agregarProducto,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.accentGreen,
+                    foregroundColor: AppTheme.onPrimaryDark,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  child: const Text('Agregar al carrito'),
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _montoRapido(double valor) {
@@ -917,17 +963,23 @@ class _PosPageState extends ConsumerState<PosPage> {
   }
 
   Widget _chipsTerminos() {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        _chipTermino('Pan'),
-        _chipTermino('Gaseosa'),
-        _chipTermino('Galletas'),
-        _chipTermino('Agua'),
-        _chipTermino('Arroz'),
-        _chipTermino('Aceite'),
-      ],
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _chipTermino('Pan'),
+          const SizedBox(width: 8),
+          _chipTermino('Gaseosa'),
+          const SizedBox(width: 8),
+          _chipTermino('Galletas'),
+          const SizedBox(width: 8),
+          _chipTermino('Agua'),
+          const SizedBox(width: 8),
+          _chipTermino('Arroz'),
+          const SizedBox(width: 8),
+          _chipTermino('Aceite'),
+        ],
+      ),
     );
   }
 
@@ -992,6 +1044,438 @@ class _PosPageState extends ConsumerState<PosPage> {
     );
   }
 
+  // --- Paso 18: POS de una sola pantalla (sin scroll de página) ---
+
+  Widget _headerM3() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Hola, Mi Tiendita',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const Text(
+                  '¿Qué vendemos hoy?',
+                  style: TextStyle(
+                    color: AppTheme.darkTextSecondary,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Historial de ventas',
+            onPressed: () => context.push('/historial'),
+            icon: const Icon(
+              Icons.history_rounded,
+              color: AppTheme.accentCyan,
+              size: 26,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Catálogo',
+            onPressed: () => context.push('/productos'),
+            icon: const Icon(
+              Icons.menu_book_rounded,
+              color: AppTheme.accentCyan,
+              size: 26,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buscadorPill() {
+    return TextField(
+      controller: _busquedaCtrl,
+      decoration: InputDecoration(
+        filled: true,
+        fillColor: AppTheme.surfaceContainerHigh,
+        hintText: 'Buscar o escanear código',
+        hintStyle: const TextStyle(color: AppTheme.darkTextSecondary),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(color: Color(0x33FFFFFF)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(
+            color: AppTheme.accentGreen,
+            width: 1.5,
+          ),
+        ),
+        prefixIcon: const Icon(
+          Icons.search_rounded,
+          color: AppTheme.accentCyan,
+        ),
+        suffixIcon: IconButton(
+          tooltip: 'Escanear con cámara',
+          icon: const Icon(
+            Icons.qr_code_scanner_rounded,
+            color: AppTheme.accentCyan,
+          ),
+          onPressed: _escanearCamara,
+        ),
+      ),
+      onChanged: (v) => setState(() => _busquedaQuery = v.trim()),
+      onSubmitted: _buscarExactoOCatalogo,
+    );
+  }
+
+  Widget _carritoVacio() {
+    return const Center(
+      child: Padding(
+        padding: EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.shopping_basket_outlined,
+              color: AppTheme.accentCyan,
+              size: 48,
+            ),
+            SizedBox(height: 12),
+            Text(
+              'Carrito vacío',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Busca un producto o escanea su código',
+              style: TextStyle(color: AppTheme.darkTextSecondary, fontSize: 13),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _lineaCarrito(CartLine line, PosCartNotifier notifier) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: line.excedeStock
+                ? AppTheme.borderDanger
+                : const Color(0x1FFFFFFF),
+            width: line.excedeStock ? 1.5 : 1,
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: line.excedeStock
+                  ? AppTheme.borderDanger
+                  : AppTheme.accentGreen.withValues(alpha: 0.18),
+              child: Text(
+                line.nombre.isEmpty ? '?' : line.nombre[0].toUpperCase(),
+                style: TextStyle(
+                  color: line.excedeStock
+                      ? AppTheme.accentDanger
+                      : AppTheme.accentGreen,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    line.nombre,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    '${CurrencyUtils.format(line.precioUnitario)} × ${line.cantidad}'
+                    '${line.stockDisponible != null ? ' · Stock: ${line.stockDisponible}' : ''}',
+                    style: TextStyle(
+                      color: line.excedeStock
+                          ? AppTheme.accentDanger
+                          : Colors.white70,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Menos',
+              onPressed: () =>
+                  notifier.setCantidad(line.productoId, line.cantidad - 1),
+              icon: const Icon(
+                Icons.remove_circle_outline,
+                color: AppTheme.accentCyan,
+              ),
+            ),
+            Text(
+              '${line.cantidad}',
+              style: const TextStyle(color: Colors.white)
+                  .merge(AppTheme.money),
+            ),
+            IconButton(
+              tooltip: 'Más',
+              onPressed: () =>
+                  notifier.setCantidad(line.productoId, line.cantidad + 1),
+              icon: const Icon(
+                Icons.add_circle_outline,
+                color: AppTheme.accentGreen,
+              ),
+            ),
+            Text(
+              CurrencyUtils.format(line.subtotal),
+              style: TextStyle(
+                color: line.excedeStock ? AppTheme.accentDanger : Colors.white,
+              ).merge(AppTheme.money),
+            ),
+            IconButton(
+              tooltip: 'Quitar',
+              onPressed: () => notifier.removeLine(line.productoId),
+              icon: const Icon(
+                Icons.delete_outline,
+                color: AppTheme.accentDanger,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _resumenCompacto(
+    PosState state,
+    PosCartNotifier notifier,
+    double vueltoEfectivo,
+    double saldoFiado,
+  ) {
+    return Column(
+      children: [
+        _filaTotal('Subtotal', CurrencyUtils.format(state.subtotal)),
+        _filaTotal('Impuesto (18%)', CurrencyUtils.format(state.impuesto)),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Descuento',
+                  style: TextStyle(color: Colors.white70, fontSize: 14),
+                ),
+              ),
+              SizedBox(
+                width: 118,
+                child: TextField(
+                  controller: _descuentoCtrl,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  textAlign: TextAlign.right,
+                  decoration: InputDecoration(
+                    hintText: 'S/ 0.00',
+                    hintStyle:
+                        const TextStyle(color: AppTheme.darkTextSecondary),
+                    filled: true,
+                    fillColor: AppTheme.surfaceContainerHigh,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide:
+                          const BorderSide(color: Color(0x33FFFFFF)),
+                    ),
+                  ),
+                  onChanged: (v) =>
+                      notifier.setDescuento(_parseDouble(v) ?? 0),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (vueltoEfectivo > 0)
+          _filaTotal('Vuelto', CurrencyUtils.format(vueltoEfectivo)),
+        if (saldoFiado > 0.01)
+          _filaTotal(
+            'Saldo pendiente (fiado)',
+            CurrencyUtils.format(saldoFiado),
+          ),
+      ],
+    );
+  }
+
+  Widget _bloquePago(
+    PosState state,
+    PosCartNotifier notifier,
+    bool isDigital,
+    double vueltoEfectivo,
+    double saldoFiado,
+  ) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0x1FFFFFFF)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _titulo('Método de pago'),
+          SegmentedPago(
+            metodo: state.metodoPago,
+            onChanged: (v) => notifier.setMetodoPago(v),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _verificarCaja,
+              icon: const Icon(
+                Icons.account_balance_wallet_outlined,
+                color: AppTheme.accentCyan,
+              ),
+              label: const Text(
+                'Verificar caja abierta',
+                style: TextStyle(color: AppTheme.accentCyan),
+              ),
+            ),
+          ),
+          if (_estadoCajaTexto != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                _estadoCajaTexto!,
+                style: const TextStyle(
+                  color: AppTheme.accentCyan,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ).merge(AppTheme.money),
+              ),
+            ),
+          if (state.metodoPago == 'efectivo') ...[
+            TextField(
+              controller: _recibidoCtrl,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Monto recibido (vacío = exacto)',
+              ),
+              onChanged: (v) => notifier.setMontoRecibidoEfectivo(
+                _parseDouble(v) ?? 0,
+              ),
+            ),
+            const SizedBox(height: 10),
+            QuickAmountChips(
+              onExacto: _exactoTap,
+              onAmount: _montoRapido,
+            ),
+          ],
+          if (isDigital)
+            TextField(
+              controller: _referenciaCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Referencia / código de operación',
+              ),
+              onChanged: notifier.setReferencia,
+            ),
+          if (state.metodoPago == 'fiado') ...[
+            _selectorCliente(),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _pagoInicialCtrl,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Pago inicial en efectivo (0 = fiado 100%)',
+              ),
+              onChanged: (v) => notifier.setPagoInicialFiado(
+                _parseDouble(v) ?? 0,
+              ),
+            ),
+          ],
+          if (state.metodoPago == 'mixto') ...[
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _mixtoEfectivoCtrl,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Efectivo S/',
+                    ),
+                    onChanged: (v) =>
+                        notifier.setMixtoEfectivo(_parseDouble(v) ?? 0),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _mixtoDigitalCtrl,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Yape S/',
+                    ),
+                    onChanged: (v) =>
+                        notifier.setMixtoDigital(_parseDouble(v) ?? 0),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _referenciaCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Referencia Yape (mixto)',
+              ),
+              onChanged: notifier.setReferencia,
+            ),
+            const SizedBox(height: 10),
+            _selectorCliente(),
+          ],
+          const SizedBox(height: 10),
+          _estadoCobroChip(state),
+          _resumenCompacto(state, notifier, vueltoEfectivo, saldoFiado),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(posCartProvider);
@@ -1012,11 +1496,13 @@ class _PosPageState extends ConsumerState<PosPage> {
             ? state.total - state.mixtoEfectivo - state.mixtoDigital
             : 0.0;
 
+    // POS de una sola pantalla (Paso 18): sin scroll de página. El
+    // carrito es la única zona que scrollea por dentro (Expanded).
     return Scaffold(
       floatingActionButton: FloatingActionButton(
         onPressed: () => showQuickAddSheet(
           context,
-          onManual: _enfocarManual,
+          onManual: _mostrarAltaManual,
           onScan: _escanearCamara,
           onCatalog: () => context.push('/productos'),
         ),
@@ -1030,255 +1516,35 @@ class _PosPageState extends ConsumerState<PosPage> {
           SafeArea(
             child: Column(
               children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                    child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Hola, Mi Tiendita',
-                        style: Theme.of(context).textTheme.headlineSmall,
+                _headerM3(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: _buscadorPill(),
+                ),
+                if (_busquedaQuery.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: Container(
+                      constraints: const BoxConstraints(maxHeight: 248),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceContainer,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0x33FFFFFF)),
                       ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        '¿Qué vendemos hoy?',
-                        style: TextStyle(
-                          color: AppTheme.darkTextSecondary,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.accentCyan.withValues(alpha: 0.1),
-                          border: Border.all(
-                            color: AppTheme.borderCyan,
-                          ),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: const Text(
-                          'OFFLINE-FIRST',
-                          style: TextStyle(
-                            color: AppTheme.accentCyan,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.2,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // --- Agregar producto ---
-                  GlassCard(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _titulo('Agregar producto'),
-                          TextField(
-                            controller: _busquedaCtrl,
-                            decoration: InputDecoration(
-                              filled: true,
-                              fillColor: AppTheme.surfaceContainerHigh,
-                              hintText: 'Buscar o escanear código',
-                              hintStyle: const TextStyle(
-                                color: AppTheme.darkTextSecondary,
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 16,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(999),
-                                borderSide: BorderSide.none,
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(999),
-                                borderSide: const BorderSide(
-                                  color: Color(0x33FFFFFF),
-                                ),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(999),
-                                borderSide: const BorderSide(
-                                  color: AppTheme.accentGreen,
-                                  width: 1.5,
-                                ),
-                              ),
-                              prefixIcon: const Icon(
-                                Icons.search_rounded,
-                                color: AppTheme.accentCyan,
-                              ),
-                              suffixIcon: IconButton(
-                                tooltip: 'Escanear con cámara',
-                                icon: const Icon(
-                                  Icons.qr_code_scanner_rounded,
-                                  color: AppTheme.accentCyan,
-                                ),
-                                onPressed: _escanearCamara,
-                              ),
-                            ),
-                            onChanged: (v) =>
-                                setState(() => _busquedaQuery = v.trim()),
-                            onSubmitted: _buscarExactoOCatalogo,
-                          ),
-                          const SizedBox(height: 10),
-                          _chipsTerminos(),
-                          const SizedBox(height: 10),
-                          if (_busquedaQuery.isEmpty)
-                            const Text(
-                              'Escribe para buscar en el catálogo local y '
-                              'toca un resultado para agregarlo al carrito.',
-                              style: TextStyle(
-                                color: Colors.white54,
-                                fontSize: 12,
-                              ),
-                            )
-                          else
-                            _resultadosCatalogo(),
-                          const SizedBox(height: 14),
-                          const Text(
-                            'o agrégalo manualmente:',
-                            style: TextStyle(color: Colors.white70),
-                          ),
-                          const SizedBox(height: 10),
-                          TextField(
-                            controller: _productoIdCtrl,
-                            focusNode: _manualFocus,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'ID producto (según catálogo)',
-                              prefixIcon: Icon(
-                                Icons.badge_outlined,
-                                color: AppTheme.accentCyan,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          TextField(
-                            controller: _codigoCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Código de barras (opcional)',
-                              prefixIcon: Icon(
-                                Icons.qr_code_scanner_rounded,
-                                color: AppTheme.accentCyan,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          TextField(
-                            controller: _nombreCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Nombre del producto',
-                              prefixIcon: Icon(
-                                Icons.inventory_2_outlined,
-                                color: AppTheme.accentCyan,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _precioCtrl,
-                                  keyboardType: const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                                  decoration: const InputDecoration(
-                                    labelText: 'Precio S/',
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: TextField(
-                                  controller: _cantidadCtrl,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Cantidad',
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: TextField(
-                                  controller: _stockCtrl,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Stock disp. (opc.)',
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          SizedBox(
-                            height: 50,
-                            child: GlassButton(
-                              onPressed: _agregarProducto,
-                              child: const Text(
-                                'Agregar al carrito',
-                                style: TextStyle(
-                                  color: Colors.black,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                      padding: const EdgeInsets.all(12),
+                      child: SingleChildScrollView(
+                        child: _resultadosCatalogo(),
                       ),
                     ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: _chipsTerminos(),
                   ),
-                  const SizedBox(height: 16),
-
-                  // --- Alerta stock negativo (no bloqueante) ---
-                  if (state.tieneStockNegativo) ...[
-                    const GlassCard(
-                      color: Color(0x33FFB340),
-                      child: const Padding(
-                        padding: EdgeInsets.all(14),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.warning_amber_rounded,
-                              color: Color(0xFFFFB340),
-                              size: 26,
-                            ),
-                            SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                'Stock negativo permitido: una línea supera '
-                                'el stock disponible. El cobro NO se bloquea; '
-                                'regulariza el inventario después.',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  height: 1.35,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-
-                  // --- Carrito ---
-Row(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                  child: Row(
                     children: [
                       Expanded(child: _titulo('Carrito')),
                       Text(
@@ -1291,443 +1557,19 @@ Row(
                       ),
                     ],
                   ),
-                  if (state.lines.isEmpty)
-                    const GlassCard(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text(
-                          'Carrito vacío. Agrega el primer producto.',
-                          style: TextStyle(color: Colors.white70),
-                        ),
-                      ),
-                    )
-                  else
-                    ...state.lines.map((line) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: GlassCard(
-                          color: line.excedeStock
-                              ? const Color(0x33FF3B30)
-                              : null,
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Row(
-                              children: [
-                                CircleAvatar(
-                                  backgroundColor: line.excedeStock
-                                      ? AppTheme.borderDanger
-                                      : AppTheme.accentGreen
-                                          .withValues(alpha: 0.18),
-                                  child: Text(
-                                    line.nombre.isEmpty
-                                        ? '?'
-                                        : line.nombre[0].toUpperCase(),
-                                    style: TextStyle(
-                                      color: line.excedeStock
-                                          ? AppTheme.accentDanger
-                                          : AppTheme.accentGreen,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        line.nombre,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 15,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        '${CurrencyUtils.format(line.precioUnitario)} × ${line.cantidad}'
-                                        '${line.stockDisponible != null ? ' · Stock: ${line.stockDisponible}' : ''}',
-                                        style: TextStyle(
-                                          color: line.excedeStock
-                                              ? AppTheme.accentDanger
-                                              : Colors.white70,
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                // Stepper stock con targets de 48dp;
-                                // la fila no desborda (Expanded+ellipsis).
-                                IconButton(
-                                  tooltip: 'Menos',
-                                  onPressed: () => notifier.setCantidad(
-                                    line.productoId,
-                                    line.cantidad - 1,
-                                  ),
-                                  icon: const Icon(
-                                    Icons.remove_circle_outline,
-                                    color: AppTheme.accentCyan,
-                                  ),
-                                ),
-                                Text(
-                                  '${line.cantidad}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                  ).merge(AppTheme.money),
-                                ),
-                                IconButton(
-                                  tooltip: 'Más',
-                                  onPressed: () => notifier.setCantidad(
-                                    line.productoId,
-                                    line.cantidad + 1,
-                                  ),
-                                  icon: const Icon(
-                                    Icons.add_circle_outline,
-                                    color: AppTheme.accentGreen,
-                                  ),
-                                ),
-                                Text(
-                                  CurrencyUtils.format(line.subtotal),
-                                  style: TextStyle(
-                                    color: line.excedeStock
-                                        ? AppTheme.accentDanger
-                                        : Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                IconButton(
-                                  onPressed: () =>
-                                      notifier.removeLine(line.productoId),
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    color: AppTheme.accentDanger,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                  const SizedBox(height: 16),
-
-                  // --- Pago ---
-                  GlassCard(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _titulo('Método de pago'),
-                          SegmentedPago(
-                            metodo: state.metodoPago,
-                            onChanged: (v) =>
-                                notifier.setMetodoPago(v),
-                          ),
-                          const SizedBox(height: 8),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              onPressed: _verificarCaja,
-                              icon: const Icon(
-                                Icons.account_balance_wallet_outlined,
-                                color: AppTheme.accentCyan,
-                              ),
-                              label: const Text(
-                                'Verificar caja abierta',
-                                style: TextStyle(color: AppTheme.accentCyan),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          if (state.metodoPago == 'efectivo')
-                            TextField(
-                              controller: _recibidoCtrl,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              decoration: const InputDecoration(
-                                labelText: 'Monto recibido (vacío = exacto)',
-                              ),
-                              onChanged: (v) =>
-                                  notifier.setMontoRecibidoEfectivo(
-                                _parseDouble(v) ?? 0,
-                              ),
-                            ),
-                          const SizedBox(height: 10),
-                          QuickAmountChips(
-                            onExacto: _exactoTap,
-                            onAmount: _montoRapido,
-                          ),
-                          if (isDigital)
-                            TextField(
-                              controller: _referenciaCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Referencia / código de operación',
-                              ),
-                              onChanged: notifier.setReferencia,
-                            ),
-                          if (state.metodoPago == 'fiado') ...[
-                            _selectorCliente(),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: _pagoInicialCtrl,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              decoration: const InputDecoration(
-                                labelText:
-                                    'Pago inicial en efectivo (0 = fiado 100%)',
-                              ),
-                              onChanged: (v) => notifier.setPagoInicialFiado(
-                                _parseDouble(v) ?? 0,
-                              ),
-                            ),
-                          ],
-                          if (state.metodoPago == 'mixto') ...[
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: _mixtoEfectivoCtrl,
-                                    keyboardType:
-                                        const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                    decoration: const InputDecoration(
-                                      labelText: 'Efectivo S/',
-                                    ),
-                                    onChanged: (v) =>
-                                        notifier.setMixtoEfectivo(
-                                      _parseDouble(v) ?? 0,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: TextField(
-                                    controller: _mixtoDigitalCtrl,
-                                    keyboardType:
-                                        const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                    decoration: const InputDecoration(
-                                      labelText: 'Yape S/',
-                                    ),
-                                    onChanged: (v) =>
-                                        notifier.setMixtoDigital(
-                                      _parseDouble(v) ?? 0,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: _referenciaCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Referencia Yape (mixto)',
-                              ),
-                              onChanged: notifier.setReferencia,
-                            ),
-                            const SizedBox(height: 12),
-                            _selectorCliente(),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // --- Totales ---
-                  // Borde de acento (Paso 14): esmeralda en estado
-                  // normal, rojo cuando hay stock negativo en el
-                  // carrito (informativo, no bloquea).
-                  GlassCard(
-                    borderColor: state.tieneStockNegativo
-                        ? AppTheme.borderDanger
-                        : AppTheme.borderEmerald,
-                    borderWidth: 1.5,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _titulo('Totales'),
-                          const DotMatrixDivider(),
-                          const SizedBox(height: 8),
-                          _filaTotal(
-                            'Subtotal',
-                            CurrencyUtils.format(state.subtotal),
-                          ),
-                          TextField(
-                            controller: _descuentoCtrl,
-                            keyboardType:
-                                const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: const InputDecoration(
-                              labelText: 'Descuento S/',
-                            ),
-                            onChanged: (v) => notifier.setDescuento(
-                              _parseDouble(v) ?? 0,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          _filaTotal(
-                            'Impuesto (18%)',
-                            CurrencyUtils.format(state.impuesto),
-                          ),
-                          if (vueltoEfectivo > 0)
-                            _filaTotal(
-                              'Vuelto',
-                              CurrencyUtils.format(vueltoEfectivo),
-                            ),
-                          if (saldoFiado > 0.01)
-                            _filaTotal(
-                              'Saldo pendiente (fiado)',
-                              CurrencyUtils.format(saldoFiado),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // --- Estado visual del cobro (Paso 14) ---
-                  _estadoCobroChip(state),
-
-                  const SizedBox(height: 8),
-
-                  // --- Recientes / búsqueda por folio ---
-                  GlassCard(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _titulo('Ventas recientes'),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _folioCtrl,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Buscar por folio',
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              IconButton(
-                                onPressed: _buscarPorFolio,
-                                icon: const Icon(
-                                  Icons.search_rounded,
-                                  color: AppTheme.accentCyan,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            height: 44,
-                            child: GlassButton(
-                              onPressed:
-                                  _cargandoRecientes ? null : _cargarRecientes,
-                              color: AppTheme.accentCyan,
-                              child: Text(
-                                _cargandoRecientes
-                                    ? 'Cargando...'
-                                    : 'Cargar ventas recientes',
-                                style: const TextStyle(
-                                  color: Colors.black,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ),
-                          TextButton.icon(
-                            onPressed: () => context.push('/historial'),
-                            icon: const Icon(
-                              Icons.history_rounded,
-                              color: AppTheme.accentCyan,
-                              size: 18,
-                            ),
-                            label: const Text(
-                              'Ver historial completo con filtros',
-                              style: TextStyle(color: AppTheme.accentCyan),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          if (_recientes.isEmpty)
-                            const Text(
-                              'Sin ventas cargadas todavía. Toca «Cargar» '
-                              'para listar resumenes desde la base local.',
-                              style: TextStyle(color: Colors.white70),
-                            )
-                          else
-                            ..._recientes.map(
-                              (r) => Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 5,
-                                ),
-                                child: GestureDetector(
-                                  onTap: () => _verTicketHistorial(r.folio),
-                                  behavior: HitTestBehavior.opaque,
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${r.folio} · ${r.tipo} · ${r.metodoPago}',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                                      Text(
-                                        CurrencyUtils.format(r.total),
-                                        style: const TextStyle(
-                                          color: AppTheme.accentGreen,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        '${r.fecha.day}/${r.fecha.month} ${r.fecha.hour}:${r.fecha.minute.toString().padLeft(2, '0')}',
-                                        style: const TextStyle(
-                                          color: Colors.white54,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      const Icon(
-                                        Icons.receipt_long_rounded,
-                                        color: AppTheme.accentCyan,
-                                        size: 16,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                    ],
-                  ),
                 ),
+                Expanded(
+                  child: state.lines.isEmpty
+                      ? _carritoVacio()
+                      : ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          itemCount: state.lines.length,
+                          itemBuilder: (context, index) =>
+                              _lineaCarrito(state.lines[index], notifier),
+                        ),
                 ),
+                _bloquePago(state, notifier, isDigital, vueltoEfectivo, saldoFiado),
+                const SizedBox(height: 8),
                 _checkoutBar(state),
               ],
             ),
