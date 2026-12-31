@@ -33,7 +33,7 @@ dependencies:
 
   # UI y hardware
   audioplayers: ^6.0.0
-  barcode_scan2: ^4.2.0        # Cámara (fallback); lectores HID son nativos
+  barcode_scan2: ^4.9.0        # Cámara (fallback); 4.9 = built-in Kotlin/AGP9/Flutter 3.50
   connectivity_plus: ^6.0.5
   share_plus: ^10.1.4
   archive: ^3.6.0              # ZIP para backups
