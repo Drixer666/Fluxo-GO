@@ -68,52 +68,41 @@ class SegmentedPago extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // SegmentedButton oficial M3 (kit expresivo descartado en CI:
-        // su 0.3.2 usa APIs >3.27 pese a declarar >=3.27 — ver informe).
-        SegmentedButton<String>(
-          segments: [
-            for (final entry in _segmentos.entries)
-              ButtonSegment<String>(
-                value: entry.key,
-                icon: Icon(entry.value.$1, size: 18),
-                label: Text(
-                  entry.value.$2,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-          ],
-          selected: esPrimario ? {metodo} : const <String>{},
-          emptySelectionAllowed: true,
-          showSelectedIcon: false,
-          onSelectionChanged: (set) {
-            if (set.isNotEmpty) onChanged(set.first);
-          },
-          style: ButtonStyle(
-            minimumSize: const WidgetStatePropertyAll(Size(0, 52)),
-            // Padding mínimo por segmento: sin esto, el texto se
-            // recorta cuando el segmento es angosto (issue oficial
-            // flutter/flutter #126905).
-            padding: const WidgetStatePropertyAll(
-              EdgeInsets.symmetric(horizontal: 4),
-            ),
-            textStyle: const WidgetStatePropertyAll(
-              TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-            ),
-            backgroundColor: WidgetStateProperty.resolveWith((states) {
-              if (states.contains(WidgetState.selected)) {
-                return AppTheme.accentGreen;
-              }
-              return AppTheme.surfaceContainerHigh;
-            }),
-            foregroundColor: WidgetStateProperty.resolveWith((states) {
-              if (states.contains(WidgetState.selected)) {
-                return AppTheme.onPrimaryDark;
-              }
-              return AppTheme.darkText;
-            }),
-            side: const WidgetStatePropertyAll(
-              BorderSide(color: Color(0x33FFFFFF)),
+        // Control segmentado propio (Paso 20): segmentos de ancho
+        // EXACTO e igual (Expanded), alto fijo 52 y etiquetas con
+        // ellipsis. El SegmentedButton stock recorta textos en
+        // segmentos angostos según el método elegido (issue oficial
+        // flutter/flutter #126905): este diseño es determinista.
+        Container(
+          height: 52,
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: const Color(0x33FFFFFF)),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: Row(
+              children: [
+                for (var i = 0; i < _segmentos.length; i++) ...[
+                  if (i > 0)
+                    Container(
+                      width: 1,
+                      height: 32,
+                      color: const Color(0x1FFFFFFF),
+                    ),
+                  Expanded(
+                    child: _SegmentoPagoItem(
+                      label: _segmentos.values.elementAt(i).$2,
+                      icon: _segmentos.values.elementAt(i).$1,
+                      seleccionado: esPrimario &&
+                          metodo == _segmentos.keys.elementAt(i),
+                      onTap: () =>
+                          onChanged(_segmentos.keys.elementAt(i)),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),
@@ -282,4 +271,64 @@ Future<void> showQuickAddSheet(
       ),
     ),
   );
+}
+
+/// Un segmento del control de pago: píldora esmeralda cuando está
+/// seleccionado, área de toque completa del segmento (52 dp).
+class _SegmentoPagoItem extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool seleccionado;
+  final VoidCallback onTap;
+
+  const _SegmentoPagoItem({
+    required this.label,
+    required this.icon,
+    required this.seleccionado,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg =
+        seleccionado ? AppTheme.onPrimaryDark : AppTheme.darkText;
+    return Semantics(
+      selected: seleccionado,
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          height: 46,
+          margin: const EdgeInsets.all(3),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: seleccionado
+                ? AppTheme.accentGreen
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18, color: fg),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

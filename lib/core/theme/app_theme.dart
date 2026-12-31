@@ -13,8 +13,8 @@ class AppTheme {
   // === Superficies tonales M3 (Paso 16, Material You Expressivo) ===
   // Jerarquía por tonos de superficie, sin blur ni sombras.
   static const Color surfaceDim = Color(0xFF0B1712); // fondo de pantalla
-  static const Color surfaceContainer = Color(0xFF12241B); // tarjetas
-  static const Color surfaceContainerHigh = Color(0xFF1B3327); // buscador, filas
+  static const Color surfaceContainer = Color(0xFF1A3226); // tarjetas
+  static const Color surfaceContainerHigh = Color(0xFF24402F); // buscador, filas
   static const Color onPrimaryDark = Color(0xFF00301F); // texto sobre esmeralda
   static const Color darkText = Color(0xFFE8F5EE); // texto principal
   static const Color darkTextSecondary = Color(0xFF9DB8AA); // texto secundario
@@ -65,8 +65,8 @@ class AppTheme {
       secondaryContainer: accentGreen,
       onSecondaryContainer: Color(0xFF00301F),
       surfaceContainerLow: Color(0xFF0E1D15),
-      surfaceContainer: Color(0xFF12241B),
-      surfaceContainerHigh: Color(0xFF1B3327),
+      surfaceContainer: Color(0xFF1A3226),
+      surfaceContainerHigh: Color(0xFF24402F),
       outlineVariant: Color(0x33FFFFFF),
       onSurfaceVariant: Color(0xFF9DB8AA),
     ),

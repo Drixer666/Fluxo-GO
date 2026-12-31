@@ -54,7 +54,8 @@ class _PosPageState extends ConsumerState<PosPage> {
   final _mixtoEfectivoCtrl = TextEditingController();
   final _mixtoDigitalCtrl = TextEditingController();
   final _busquedaCtrl = TextEditingController();
-  String _busquedaQuery = '';
+  final ValueNotifier<String> _busquedaQueryN = ValueNotifier('');
+  String get _busquedaQuery => _busquedaQueryN.value;
   final _manualFocus = FocusNode();
   String? _estadoCajaTexto;
 
@@ -77,6 +78,7 @@ class _PosPageState extends ConsumerState<PosPage> {
     _mixtoEfectivoCtrl.dispose();
     _mixtoDigitalCtrl.dispose();
     _busquedaCtrl.dispose();
+    _busquedaQueryN.dispose();
     _manualFocus.dispose();
     super.dispose();
   }
@@ -619,14 +621,12 @@ class _PosPageState extends ConsumerState<PosPage> {
               ),
             );
         _busquedaCtrl.clear();
-        setState(() => _busquedaQuery = '');
+        _busquedaQueryN.value = '';
         await ref.read(soundFeedbackProvider).success();
         _snack('Agregado: ${producto.nombre}');
       } else {
-        setState(() {
-          _busquedaQuery = codigo;
-          _busquedaCtrl.text = codigo;
-        });
+        _busquedaQueryN.value = codigo;
+        _busquedaCtrl.text = codigo;
         await ref.read(soundFeedbackProvider).alert();
         _snack('Sin coincidencia exacta para $codigo; mostrando parecidos');
       }
@@ -959,10 +959,8 @@ class _PosPageState extends ConsumerState<PosPage> {
       ),
       side: const BorderSide(color: Color(0x33FFFFFF)),
       onPressed: () {
-        setState(() {
-          _busquedaCtrl.text = termino;
-          _busquedaQuery = termino;
-        });
+        _busquedaCtrl.text = termino;
+        _busquedaQueryN.value = termino;
         HapticFeedback.selectionClick();
       },
     );
@@ -987,7 +985,7 @@ class _PosPageState extends ConsumerState<PosPage> {
   Widget _checkoutBar(PosState s) {
     final deshabilitado = s.lines.isEmpty || s.isSubmitting;
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.surfaceContainer,
@@ -1048,7 +1046,7 @@ class _PosPageState extends ConsumerState<PosPage> {
 
   Widget _headerM3() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 8, 0),
+      padding: const EdgeInsets.fromLTRB(12, 14, 4, 0),
       child: Row(
         children: [
           Expanded(
@@ -1130,7 +1128,7 @@ class _PosPageState extends ConsumerState<PosPage> {
           onPressed: _escanearCamara,
         ),
       ),
-      onChanged: (v) => setState(() => _busquedaQuery = v.trim()),
+      onChanged: (v) => _busquedaQueryN.value = v.trim(),
       onSubmitted: _buscarExactoOCatalogo,
     );
   }
@@ -1515,33 +1513,43 @@ class _PosPageState extends ConsumerState<PosPage> {
               children: [
                 _headerM3(),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
                   child: _buscadorPill(),
                 ),
-                if (_busquedaQuery.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: Container(
-                      constraints: const BoxConstraints(maxHeight: 248),
-                      decoration: BoxDecoration(
-                        color: AppTheme.surfaceContainer,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0x33FFFFFF)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                  child: _chipsTerminos(),
+                ),
+                // Panel de resultados de ALTO FIJO (248) que solo
+                // escucha al buscador: teclear ya no reconstruye la
+                // pantalla ni cambia tamaños entre caracteres.
+                ValueListenableBuilder<String>(
+                  valueListenable: _busquedaQueryN,
+                  builder: (context, consulta, _) {
+                    if (consulta.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                      child: Container(
+                        height: 248,
+                        decoration: BoxDecoration(
+                          color: AppTheme.surfaceContainer,
+                          borderRadius: BorderRadius.circular(20),
+                          border:
+                              Border.all(color: const Color(0x33FFFFFF)),
+                        ),
+                        padding: const EdgeInsets.all(12),
+                        child: SingleChildScrollView(
+                          child: _resultadosCatalogo(),
+                        ),
                       ),
-                      padding: const EdgeInsets.all(12),
-                      child: SingleChildScrollView(
-                        child: _resultadosCatalogo(),
-                      ),
-                    ),
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: _chipsTerminos(),
-                  ),
+                    );
+                  },
+                ),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
