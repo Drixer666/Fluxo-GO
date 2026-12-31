@@ -72,9 +72,9 @@ void main() {
   });
 
   testWidgets('la app monta y muestra la ruta inicial /pos', (tester) async {
-    // Tamaño objetivo Moto G53 (720x1600 @2.0 = 360x800 lógicos):
+    // Tamaño objetivo Moto G53 (720x1600 @269dpi ≈ 428x952 lógicos):
     // el POS de una pantalla debe montar sin overflow a ese alto.
-    tester.view.devicePixelRatio = 2.0;
+    tester.view.devicePixelRatio = 1.68;
     tester.view.physicalSize = const Size(720, 1600);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);

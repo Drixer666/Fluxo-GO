@@ -1142,8 +1142,11 @@ class _PosPageState extends ConsumerState<PosPage> {
   }
 
   Widget _carritoVacio() {
+    // Scrolleable por dentro: jamás desborda aunque el alto
+    // asignado sea mínimo (pantallas bajas).
     return const Center(
-      child: Padding(
+      child: SingleChildScrollView(
+        child: Padding(
         padding: EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1168,6 +1171,7 @@ class _PosPageState extends ConsumerState<PosPage> {
               style: TextStyle(color: AppTheme.darkTextSecondary, fontSize: 13),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -1574,19 +1578,28 @@ class _PosPageState extends ConsumerState<PosPage> {
                               _lineaCarrito(state.lines[index], notifier),
                         ),
                 ),
-                // Pago flexible: si el alto es justo (G53 ~640dp
-                // lógicos), el bloque scrollea por dentro en vez de
-                // desbordar (overflow = toques rotos al fondo).
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: _bloquePago(
-                      state,
-                      notifier,
-                      isDigital,
-                      vueltoEfectivo,
-                      saldoFiado,
-                    ),
-                  ),
+                // Pago con alto acotado determinista: un Flexible
+                // suelto con scrollview le roba el espacio al
+                // carrito (overflow). Aquí el pago nunca supera el
+                // 36% del alto útil (tope 360) y scrollea por dentro
+                // solo si su contenido (fiado/mixto) es más alto.
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final pagoH =
+                        (constraints.maxHeight * 0.36).clamp(170.0, 360.0);
+                    return SizedBox(
+                      height: pagoH,
+                      child: SingleChildScrollView(
+                        child: _bloquePago(
+                          state,
+                          notifier,
+                          isDigital,
+                          vueltoEfectivo,
+                          saldoFiado,
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 8),
                 _checkoutBar(state),
