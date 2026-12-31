@@ -31,15 +31,17 @@ final iniciarSesionGoogleProvider = Provider<IniciarSesionGoogle>((ref) {
 class AuthNotifier extends StateNotifier<EstadoSesion> {
   AuthNotifier(this._repo) : super(_repo.estadoActual) {
     _sub = _repo.cambios.listen((estado) {
-      if (!closed) state = estado;
+      if (_activo) state = estado;
     });
   }
 
   final AuthRepository _repo;
   StreamSubscription<EstadoSesion>? _sub;
+  bool _activo = true;
 
   @override
   void dispose() {
+    _activo = false;
     _sub?.cancel();
     super.dispose();
   }

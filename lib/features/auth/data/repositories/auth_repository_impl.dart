@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+// hide AuthException: colisiona con el del proyecto (core/errors);
+// este archivo lanza SIEMPRE el AuthException local.
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException;
 
 import 'package:fluxo_go/core/config/supabase_config.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
@@ -173,7 +175,7 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @visibleForTesting
-  void.disposeParaTest() {
+  void disposeParaTest() {
     _subSesion?.cancel();
     _cambios.close();
   }

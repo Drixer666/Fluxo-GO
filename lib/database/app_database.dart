@@ -402,7 +402,9 @@ class AppDatabase extends _$AppDatabase {
   /// (nombre de clase tal cual: 'ItemsVenta'; getter tal cual: 'remoteId').
   Future<void> _instalarEsquemaSync(Migrator m) async {
     for (final sql in _syncSchemaSql()) {
-      await m.customStatement(sql);
+      // Migrator no expone customStatement: se ejecuta vía la
+      // GeneratedDatabase subyacente (una sentencia por llamada).
+      await m.database.customStatement(sql);
     }
   }
 
