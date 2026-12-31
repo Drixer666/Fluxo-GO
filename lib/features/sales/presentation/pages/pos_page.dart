@@ -3,7 +3,6 @@ import 'package:flutter/services.dart'; // HapticFeedback (no lo re-exporta mate
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/animation/dot_matrix.dart';
 import 'package:fluxo_go/core/animation/motion_prefs.dart';
-import 'package:expressive_ui_kit/expressive_ui_kit.dart';
 import 'package:fluxo_go/features/sales/presentation/widgets/m3_pos_widgets.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
@@ -1363,15 +1362,34 @@ Row(
                                     ],
                                   ),
                                 ),
-                                // Stepper expresivo (kit verificado):
-                                // targets 48dp, sin desborde de fila.
-                                MEQuantityStepper(
-                                  value: line.cantidad,
-                                  min: 0,
-                                  onChanged: (v) =>
-                                      notifier.setCantidad(
+                                // Stepper stock con targets de 48dp;
+                                // la fila no desborda (Expanded+ellipsis).
+                                IconButton(
+                                  tooltip: 'Menos',
+                                  onPressed: () => notifier.setCantidad(
                                     line.productoId,
-                                    v,
+                                    line.cantidad - 1,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.remove_circle_outline,
+                                    color: AppTheme.accentCyan,
+                                  ),
+                                ),
+                                Text(
+                                  '${line.cantidad}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                  ).merge(AppTheme.money),
+                                ),
+                                IconButton(
+                                  tooltip: 'Más',
+                                  onPressed: () => notifier.setCantidad(
+                                    line.productoId,
+                                    line.cantidad + 1,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.add_circle_outline,
+                                    color: AppTheme.accentGreen,
                                   ),
                                 ),
                                 Text(

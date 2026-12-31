@@ -31,7 +31,6 @@ dependencies:
   equatable: ^2.0.5
 
   # UI y hardware
-  expressive_ui_kit: ^0.3.2       # M3 Expressive verificado en fuente (Flutter >=3.27): MESegmentedButton + MEQuantityStepper
   audioplayers: ^6.0.0
   barcode_scan2: ^4.2.0        # Cámara (fallback); lectores HID son nativos
   connectivity_plus: ^6.0.5

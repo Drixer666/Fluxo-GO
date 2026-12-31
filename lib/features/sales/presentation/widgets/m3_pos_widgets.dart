@@ -1,4 +1,3 @@
-import 'package:expressive_ui_kit/expressive_ui_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 
@@ -69,26 +68,44 @@ class SegmentedPago extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // MESegmentedButton (expressive_ui_kit, verificado en fuente):
-        // thumb StadiumBorder que se desliza (AnimatedAlign) entre
-        // segmentos; colores desde ColorScheme (secondaryContainer =
-        // esmeralda en nuestro tema). 52 de alto >= target 48dp.
-        MESegmentedButton<String>(
+        // SegmentedButton oficial M3 (kit expresivo descartado en CI:
+        // su 0.3.2 usa APIs >3.27 pese a declarar >=3.27 — ver informe).
+        SegmentedButton<String>(
           segments: [
             for (final entry in _segmentos.entries)
-              MESegment<String>(
+              ButtonSegment<String>(
                 value: entry.key,
-                icon: Icon(entry.value.$1),
+                icon: Icon(entry.value.$1, size: 20),
                 label: Text(entry.value.$2),
               ),
           ],
           selected: esPrimario ? {metodo} : const <String>{},
           emptySelectionAllowed: true,
-          showCheckmark: false,
-          height: 52,
+          showSelectedIcon: false,
           onSelectionChanged: (set) {
             if (set.isNotEmpty) onChanged(set.first);
           },
+          style: ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(Size(0, 52)),
+            textStyle: const WidgetStatePropertyAll(
+              TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            ),
+            backgroundColor: WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.selected)) {
+                return AppTheme.accentGreen;
+              }
+              return AppTheme.surfaceContainerHigh;
+            }),
+            foregroundColor: WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.selected)) {
+                return AppTheme.onPrimaryDark;
+              }
+              return AppTheme.darkText;
+            }),
+            side: const WidgetStatePropertyAll(
+              BorderSide(color: Color(0x33FFFFFF)),
+            ),
+          ),
         ),
         const SizedBox(height: 8),
         Align(
