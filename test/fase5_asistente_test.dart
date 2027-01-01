@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -305,6 +308,67 @@ void main() {
       expect(detalle.length, lessThan(200));
       expect(NimClient.extractoCuerpo(''), '');
       expect(NimClient.extractoCuerpo('a' * 300).length, lessThan(180));
+    });
+  });
+
+  group('DNS independiente (fallback Failed host lookup)', () {
+    test('parsearRespuestaA extrae el registro A', () {
+      // Pregunta 'ejemplo.com' + respuesta con puntero de compresión.
+      final nombreQ = <int>[];
+      for (final parte in 'ejemplo.com'.split('.')) {
+        nombreQ.add(parte.length);
+        nombreQ.addAll(parte.codeUnits);
+      }
+      nombreQ.add(0);
+      final cabecera = <int>[
+        0x12, 0x34, 0x81, 0x80, // ID + flags
+        0x00, 0x01, // QDCOUNT = 1
+        0x00, 0x01, // ANCOUNT = 1
+        0x00, 0x00, 0x00, 0x00,
+      ];
+      final pregunta = <int>[...nombreQ, 0x00, 0x01, 0x00, 0x01];
+      final respuesta = <int>[
+        ...cabecera,
+        ...pregunta,
+        0xC0, 0x0C, // nombre = puntero a la pregunta
+        0x00, 0x01, // tipo A
+        0x00, 0x01, // clase IN
+        0x00, 0x00, 0x01, 0x2C, // TTL 300
+        0x00, 0x04, // RDLENGTH 4
+        93, 184, 216, 34, // 93.184.216.34
+      ];
+      expect(
+        NimClient.parsearRespuestaA(Uint8List.fromList(respuesta)),
+        '93.184.216.34',
+      );
+      // Sin respuestas (ANCOUNT = 0): null.
+      final sinRespuesta = <int>[...cabecera, ...pregunta];
+      expect(
+        NimClient.parsearRespuestaA(Uint8List.fromList(sinRespuesta)),
+        isNull,
+      );
+      // Basura: null sin lanzar.
+      expect(
+        NimClient.parsearRespuestaA(Uint8List.fromList(<int>[1, 2, 3])),
+        isNull,
+      );
+    });
+
+    test('esFalloDns reconoce los errores de lookup', () {
+      expect(
+        NimClient.esFalloDns(
+          SocketException(
+            'Failed host lookup: integrate.api.nvidia.com '
+            '(OS Error: No address associated with hostname)',
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        NimClient.esFalloDns(SocketException('Connection reset by peer')),
+        isFalse,
+      );
+      expect(NimClient.esFalloDns(StateError('otro')), isFalse);
     });
   });
 

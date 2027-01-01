@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 
 import 'package:fluxo_go/features/ai_assistant/domain/entities/nim_modelo.dart';
 
@@ -17,6 +21,7 @@ class NimException implements Exception {
     this.esModeloInexistente = false,
     this.esHerramientasNoSoportadas = false,
     this.esSinConexion = false,
+    this.esFalloDns = false,
   });
 
   final String mensaje;
@@ -30,6 +35,11 @@ class NimException implements Exception {
 
   /// Sin red, DNS caído o timeout.
   final bool esSinConexion;
+
+  /// El fallo fue de resolución DNS del dispositivo (`Failed host
+  /// lookup` / EAI_NODATA): el cliente reintenta automáticamente con
+  /// DNS independiente (DoH 8.8.8.8 → UDP 1.1.1.1/8.8.8.8).
+  final bool esFalloDns;
 
   @override
   String toString() => mensaje;
@@ -107,6 +117,224 @@ class NimClient {
     return unaLinea.length <= 160 ? unaLinea : '${unaLinea.substring(0, 160)}…';
   }
 
+  // =========================================================================
+  // Fallback de DNS independiente (fix `Failed host lookup` en el
+  // dispositivo): algunos DNS del teléfono (DNS privado/DoT, filtrado
+  // del router o del ISP) responden EAI_NODATA para dominios válidos
+  // —verificado en campo: el mismo router resolvía el host para otro
+  // dispositivo—. Cuando el DNS del sistema falla, se resuelve el host
+  // por rutas independientes y se conecta a la IP conservando TLS
+  // contra el hostname ORIGINAL (SNI + verificación de certificado
+  // intactos; solo se evita el DNS roto).
+  // =========================================================================
+
+  /// ¿El error es de resolución DNS del dispositivo? (SocketException
+  /// con 'Failed host lookup' / EAI_NODATA / variantes de plataforma).
+  static bool esFalloDns(Object e) {
+    if (e is! SocketException) return false;
+    final texto = '${e.message} ${e.osError?.message ?? ''}'.toLowerCase();
+    return texto.contains('failed host lookup') ||
+        texto.contains('no address associated') ||
+        texto.contains('nodename nor servname') ||
+        texto.contains('name or service not known') ||
+        texto.contains('temporary failure in name resolution');
+  }
+
+  /// Resuelve [host] sin depender del DNS del dispositivo:
+  /// 1. DNS-over-HTTPS (Google) en la IP literal 8.8.8.8 — sin
+  ///    bootstrap de DNS y con certificado válido (verificado).
+  /// 2. DNS UDP plano (RFC 1035, consulta A) a 1.1.1.1 y 8.8.8.8.
+  /// Devuelve la primera IPv4 hallada o `null` si todas fallan.
+  static Future<String?> resolverIndependiente(String host) async {
+    final doh = await _dohResolver(host);
+    if (doh != null) return doh;
+    for (final servidor in const ['1.1.1.1', '8.8.8.8']) {
+      final ip = await _dnsUdpPregunta(servidor, host);
+      if (ip != null) return ip;
+    }
+    return null;
+  }
+
+  static Future<String?> _dohResolver(String host) async {
+    try {
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 8);
+      try {
+        final uri = Uri.https('8.8.8.8', '/resolve', {
+          'name': host,
+          'type': '1',
+        });
+        final req = await client.openUrl('GET', uri);
+        final resp = await req.close().timeout(const Duration(seconds: 8));
+        if (resp.statusCode != 200) return null;
+        final cuerpo = await resp
+            .transform(utf8.decoder)
+            .join()
+            .timeout(const Duration(seconds: 8));
+        final decod = jsonDecode(cuerpo);
+        if (decod is! Map<String, dynamic>) return null;
+        final answer = decod['Answer'];
+        if (answer is! List) return null;
+        for (final item in answer) {
+          if (item is Map<String, dynamic> && item['type'] == 1) {
+            final data = item['data'];
+            if (data is String && data.trim().isNotEmpty) {
+              return data.trim();
+            }
+          }
+        }
+        return null;
+      } finally {
+        client.close(force: true);
+      }
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<String?> _dnsUdpPregunta(String servidor, String host) async {
+    final RawDatagramSocket socket;
+    try {
+      socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+    } catch (_) {
+      return null;
+    }
+    try {
+      final tid = Random.secure().nextInt(0xFFFF);
+      socket.send(_dnsConsultaA(tid, host), InternetAddress(servidor), 53);
+      final resultado = Completer<String?>();
+      final sub = socket.listen((evento) {
+        if (resultado.isCompleted) return;
+        if (evento == RawSocketEvent.read) {
+          final dg = socket.receive();
+          if (dg != null) resultado.complete(parsearRespuestaA(dg.data));
+        } else if (evento == RawSocketEvent.readClosed ||
+            evento == RawSocketEvent.closed ||
+            evento == RawSocketEvent.error) {
+          resultado.complete(null);
+        }
+      });
+      try {
+        return await resultado.future.timeout(const Duration(seconds: 5));
+      } finally {
+        await sub.cancel();
+      }
+    } catch (_) {
+      return null;
+    } finally {
+      try {
+        socket.close();
+      } catch (_) {
+        // El socket ya estaba cerrado: sin consecuencias.
+      }
+    }
+  }
+
+  /// Consulta DNS A mínima (RFC 1035): cabecera + pregunta.
+  static List<int> _dnsConsultaA(int tid, String host) {
+    final nombre = <int>[];
+    for (final parte in host.split('.')) {
+      nombre.add(parte.length);
+      nombre.addAll(parte.codeUnits);
+    }
+    nombre.add(0);
+    return [
+      (tid >> 8) & 0xFF,
+      tid & 0xFF,
+      0x01,
+      0x00, // flags: consulta estándar con recursión deseada
+      0x00,
+      0x01, // QDCOUNT = 1
+      0x00,
+      0x00,
+      0x00,
+      0x00,
+      0x00,
+      0x00,
+      ...nombre,
+      0x00,
+      0x01, // QTYPE = A
+      0x00,
+      0x01, // QCLASS = IN
+    ];
+  }
+
+  /// Extrae la primera dirección A de una respuesta DNS; `null` si no
+  /// hay. Pura y testeable (maneja nombres con puntero de compresión).
+  static String? parsearRespuestaA(Uint8List datos) {
+    if (datos.length < 12) return null;
+    var offset = 12;
+    // Saltar el nombre de la pregunta (etiquetas o puntero).
+    while (offset < datos.length) {
+      final l = datos[offset];
+      if (l == 0) {
+        offset += 1;
+        break;
+      }
+      if (l & 0xC0 == 0xC0) {
+        offset += 2;
+        break;
+      }
+      offset += 1 + l;
+    }
+    if (offset + 4 > datos.length) return null;
+    offset += 4; // qtype + qclass
+    final ancount = (datos[6] << 8) | datos[7];
+    for (var i = 0; i < ancount && offset < datos.length; i++) {
+      final l = datos[offset];
+      if (l & 0xC0 == 0xC0) {
+        offset += 2; // puntero de compresión
+      } else {
+        while (offset < datos.length && datos[offset] != 0) {
+          offset += 1 + datos[offset];
+        }
+        offset += 1;
+      }
+      if (offset + 10 > datos.length) break;
+      final tipo = (datos[offset] << 8) | datos[offset + 1];
+      final rdLength = (datos[offset + 8] << 8) | datos[offset + 9];
+      offset += 10;
+      if (tipo == 1 && rdLength == 4 && offset + 4 <= datos.length) {
+        return '${datos[offset]}.${datos[offset + 1]}.${datos[offset + 2]}'
+            '.${datos[offset + 3]}';
+      }
+      offset += rdLength;
+    }
+    return null;
+  }
+
+  /// Cliente HTTP que resuelve vía DNS independiente cuando el DNS del
+  /// dispositivo falla. La [HttpClient.connectionFactory] entrega el
+  /// socket TCP a la IP resuelta, pero el TLS se establece aquí contra
+  /// el hostname ORIGINAL (dart:io usa el socket de la factory tal cual
+  /// —verificado en http_impl.dart—): SNI y verificación de certificado
+  /// intactos, seguridad idéntica a la ruta normal.
+  http.Client _clienteConDnsIndependiente() {
+    final inner = HttpClient();
+    inner.connectionFactory = (url, _, __) async {
+      final host = url.host;
+      final puerto = url.port;
+      final ip = await resolverIndependiente(host);
+      if (ip == null) {
+        throw SocketException(
+          'Failed host lookup: $host '
+          '(el DNS independiente también falló)',
+        );
+      }
+      final plano = await Socket.connect(
+        ip,
+        puerto,
+        timeout: const Duration(seconds: 15),
+      );
+      final seguro = await SecureSocket.secure(
+        plano,
+        host: host,
+      ).timeout(const Duration(seconds: 15));
+      return ConnectionTask.fromSocket(Future.value(seguro), () {});
+    };
+    return IOClient(inner);
+  }
+
   final String apiKey;
   final String _baseUrl;
   final http.Client _http = http.Client();
@@ -121,10 +349,27 @@ class NimClient {
   };
 
   /// Catálogo de modelos (`GET /v1/models`), ordenado por id.
+  ///
+  /// Si el DNS del dispositivo falla (EAI_NODATA por DNS privado o
+  /// filtrado), reintenta automáticamente con DNS independiente.
   Future<List<NimModelo>> listarModelos() async {
+    try {
+      return await _listarModelos(_http);
+    } on NimException catch (e) {
+      if (!e.esFalloDns) rethrow;
+      final cliente = _clienteConDnsIndependiente();
+      try {
+        return await _listarModelos(cliente);
+      } finally {
+        cliente.close(force: true);
+      }
+    }
+  }
+
+  Future<List<NimModelo>> _listarModelos(http.Client cliente) async {
     http.Response resp;
     try {
-      resp = await _http
+      resp = await cliente
           .get(Uri.parse('$_baseUrl/models'), headers: _headers)
           .timeout(const Duration(seconds: 30));
     } on TimeoutException {
@@ -138,6 +383,7 @@ class NimClient {
         'No se pudo contactar a NVIDIA NIM '
         '(${detalleTecnico(e)}). Revisa tu red e inténtalo de nuevo.',
         esSinConexion: true,
+        esFalloDns: esFalloDns(e),
       );
     }
     if (resp.statusCode != 200) {
@@ -168,12 +414,48 @@ class NimClient {
   }
 
   /// Chat completo (no streaming). [herramientas] activan el tool calling.
+  /// Reintenta con DNS independiente si el DNS del dispositivo falla.
   Future<NimRespuesta> chat({
     required String modelo,
     required List<Map<String, dynamic>> mensajes,
     List<Map<String, dynamic>>? herramientas,
     double temperatura = 0.2,
     int maxTokens = 1024,
+  }) async {
+    try {
+      return await _chat(
+        cliente: _http,
+        modelo: modelo,
+        mensajes: mensajes,
+        herramientas: herramientas,
+        temperatura: temperatura,
+        maxTokens: maxTokens,
+      );
+    } on NimException catch (e) {
+      if (!e.esFalloDns) rethrow;
+      final cliente = _clienteConDnsIndependiente();
+      try {
+        return await _chat(
+          cliente: cliente,
+          modelo: modelo,
+          mensajes: mensajes,
+          herramientas: herramientas,
+          temperatura: temperatura,
+          maxTokens: maxTokens,
+        );
+      } finally {
+        cliente.close(force: true);
+      }
+    }
+  }
+
+  Future<NimRespuesta> _chat({
+    required http.Client cliente,
+    required String modelo,
+    required List<Map<String, dynamic>> mensajes,
+    List<Map<String, dynamic>>? herramientas,
+    required double temperatura,
+    required int maxTokens,
   }) async {
     final cuerpo = <String, dynamic>{
       'model': modelo,
@@ -188,7 +470,7 @@ class NimClient {
     }
     http.Response resp;
     try {
-      resp = await _http
+      resp = await cliente
           .post(
             Uri.parse('$_baseUrl/chat/completions'),
             headers: _headers,
@@ -206,6 +488,7 @@ class NimClient {
         'No se pudo contactar a NVIDIA NIM '
         '(${detalleTecnico(e)}). Revisa tu red e inténtalo de nuevo.',
         esSinConexion: true,
+        esFalloDns: esFalloDns(e),
       );
     }
     if (resp.statusCode != 200) {
@@ -226,13 +509,14 @@ class NimClient {
   /// Chat con streaming (SSE): emite deltas de contenido. Si la conexión
   /// falla, el stream lanza [NimException] y el llamador decide la caída
   /// transparente a respuesta completa.
+  /// Reintenta con DNS independiente si el DNS del dispositivo falla.
   Stream<String> chatStream({
     required String modelo,
     required List<Map<String, dynamic>> mensajes,
     double temperatura = 0.2,
     int maxTokens = 1024,
   }) {
-    final request =
+    http.Request construir() =>
         http.Request('POST', Uri.parse('$_baseUrl/chat/completions'))
           ..headers.addAll(_headers)
           ..body = jsonEncode({
@@ -242,13 +526,36 @@ class NimClient {
             'max_tokens': maxTokens,
             'stream': true,
           });
-    return _streamDeltas(request);
+    return _streamConFallbackDns(construir);
   }
 
-  Stream<String> _streamDeltas(http.Request request) async* {
+  /// Primer intento con DNS del sistema; si falla por DNS, segundo
+  /// intento con [resolverIndependiente] (mismo TLS contra el host
+  /// original).
+  Stream<String> _streamConFallbackDns(
+    http.Request Function() construir,
+  ) async* {
+    try {
+      yield* _streamDeltas(construir(), _http);
+      return;
+    } on NimException catch (e) {
+      if (!e.esFalloDns) rethrow;
+    }
+    final cliente = _clienteConDnsIndependiente();
+    try {
+      yield* _streamDeltas(construir(), cliente);
+    } finally {
+      cliente.close(force: true);
+    }
+  }
+
+  Stream<String> _streamDeltas(
+    http.Request request,
+    http.Client cliente,
+  ) async* {
     http.StreamedResponse respuesta;
     try {
-      respuesta = await _http
+      respuesta = await cliente
           .send(request)
           .timeout(const Duration(seconds: 30));
     } on TimeoutException {
@@ -262,6 +569,7 @@ class NimClient {
         'No se pudo contactar a NVIDIA NIM '
         '(${detalleTecnico(e)}). Revisa tu red e inténtalo de nuevo.',
         esSinConexion: true,
+        esFalloDns: esFalloDns(e),
       );
     }
     if (respuesta.statusCode != 200) {

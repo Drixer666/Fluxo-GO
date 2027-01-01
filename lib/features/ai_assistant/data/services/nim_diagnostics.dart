@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fluxo_go/features/ai_assistant/data/datasources/nim_client.dart';
+
 /// Diagnóstico de red para el Asistente IA (fix 01-ene-2027).
 ///
 /// Pasos cortos y legibles que distinguen entre:
@@ -28,6 +30,15 @@ class NimDiagnostics {
     lineas.addAll(await _dns(hostNim));
     lineas.add('3) TCP $puerto a $hostNim:');
     lineas.addAll(await _tcp(hostNim, puerto));
+    // 4) Ruta de respaldo de la app: DNS independiente (DoH 8.8.8.8 →
+    //    UDP 1.1.1.1/8.8.8.8). Si esta línea sale OK, el Asistente
+    //    funciona aunque el DNS del teléfono falle (reintento
+    //    automático del cliente NIM).
+    lineas.add('4) DNS independiente (respaldo de la app):');
+    final ip = await NimClient.resolverIndependiente(hostNim);
+    lineas.add(
+      ip == null ? '   FALLO no se resolvió por DoH ni por UDP' : '   OK $ip',
+    );
     return lineas;
   }
 
