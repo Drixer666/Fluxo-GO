@@ -117,7 +117,7 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
   }
 
   Widget _encabezado() {
-    return Row(
+    return const Row(
       children: [
         const Icon(
           Icons.mark_email_read_rounded,
