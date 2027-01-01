@@ -45,3 +45,18 @@ final systemPromptIaProvider = FutureProvider<String>((ref) async {
     ahora: DateTime.now(),
   );
 });
+
+/// Resumen para la fila «Asistente IA» de Ajustes (rediseño 2027 §6.3):
+/// «NVIDIA NIM · modelo», «Clave lista · sin modelo» o «Sin configurar».
+final resumenIaProvider = FutureProvider<String>((ref) async {
+  final config = ref.watch(aiAssistantConfigServiceProvider);
+  final clave = await config.hayClave();
+  if (!clave) return 'Sin configurar';
+  final modelo = await config.modeloSeleccionado();
+  if (modelo == null) return 'Clave lista · sin modelo';
+  final idx = modelo.lastIndexOf('/');
+  final corto = idx >= 0 && idx < modelo.length - 1
+      ? modelo.substring(idx + 1)
+      : modelo;
+  return 'NVIDIA NIM · $corto';
+});

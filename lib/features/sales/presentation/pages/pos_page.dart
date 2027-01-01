@@ -2296,6 +2296,9 @@ class _PosPageState extends ConsumerState<PosPage> {
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                   child: _chipsCategorias(),
                 ),
+                // Espacio respirado antes del contenido (fix de prueba en
+                // dispositivo: «Carrito actual» se veía recortado arriba).
+                const SizedBox(height: 12),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
                   child: _chipsTerminos(),

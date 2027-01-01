@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/animation/app_background.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/features/auth/domain/entities/estado_sesion.dart';
+import 'package:fluxo_go/features/auth/domain/usecases/cerrar_sesion.dart';
 import 'package:fluxo_go/features/auth/presentation/providers/auth_providers.dart';
+import 'package:fluxo_go/features/sync/domain/entities/estado_sync.dart';
 import 'package:fluxo_go/features/sync/presentation/providers/sync_providers.dart';
 
 /// Pantalla dedicada de acceso/vinculación por correo OTP (Fase 6.1).
@@ -81,9 +83,81 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
     _codigoCtrl.clear();
   }
 
-  Future<void> _desvincular() async {
-    await ref.read(authStateProvider.notifier).logout();
-    _snack('Sesión cerrada en este dispositivo.');
+  /// Cierre de sesión con el flujo completo portado de Ajustes
+  /// (rediseño 2027 §6.2): confirma cambios pendientes y ejecuta el
+  /// caso de uso [CerrarSesion] (borra los datos de negocio locales).
+  Future<void> _cerrarSesionFlow() async {
+    final repo = ref.read(syncRepositoryProvider);
+    final pendientes = await repo.pendientesCount();
+    if (!mounted) return;
+    if (pendientes > 0) {
+      final accion = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Cambios pendientes'),
+          content: Text(
+            'Hay $pendientes cambio(s) sin subir a la nube. '
+            '¿Sincronizar antes de cerrar sesión?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'cancelar'),
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'salir'),
+              child: const Text('Salir igual'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, 'sincronizar'),
+              child: const Text('Sincronizar y salir'),
+            ),
+          ],
+        ),
+      );
+      if (accion == null || accion == 'cancelar') return;
+      if (accion == 'sincronizar') {
+        await ref.read(syncServiceProvider).sincronizarAhora();
+      }
+    }
+    if (!mounted) return;
+    await CerrarSesion(ref.read(authRepositoryProvider), repo)();
+    if (!mounted) return;
+    _snack('Sesión cerrada. Datos de negocio locales borrados.');
+  }
+
+  /// Vinculación inicial de datos locales (portada de Ajustes):
+  /// ¿subir lo local, solo bajar, o después?
+  Future<void> _vincularFlow() async {
+    final accion = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Vincular datos locales'),
+        content: const Text(
+          'Este dispositivo tiene datos de negocio que la nube aún no '
+          'conoce. ¿Subirlos (y luego descargar lo remoto) o solo '
+          'descargar?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'luego'),
+            child: const Text('Ahora no'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'bajar'),
+            child: const Text('Solo descargar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, 'subir'),
+            child: const Text('Subir y sincronizar'),
+          ),
+        ],
+      ),
+    );
+    if (accion == null || accion == 'luego') return;
+    await ref
+        .read(syncServiceProvider)
+        .vincularManual(subirLocales: accion == 'subir');
   }
 
   Future<void> _sincronizar() async {
@@ -165,14 +239,24 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
         ];
 
       case EstadoSesionEnum.autenticado:
+        final estadoSync =
+            ref.watch(syncStateProvider).valueOrNull ?? const EstadoSync();
         return [
           _tarjetaInfo(
             Icons.verified_user_rounded,
             'Vinculado como ${sesion.email ?? 'tu correo'}',
             'Tus datos se sincronizan con la nube del negocio. El código '
                 'OTP no se pide de nuevo en este dispositivo.',
-            color: AppTheme.accentGreen,
+            color: AppTheme.mint,
           ),
+          if (estadoSync.vinculacionPendiente) ...[
+            const SizedBox(height: 10),
+            FilledButton.tonalIcon(
+              onPressed: _vincularFlow,
+              icon: const Icon(Icons.cloud_upload_rounded, size: 18),
+              label: const Text('Vincular datos locales'),
+            ),
+          ],
           const SizedBox(height: 12),
           FilledButton.tonalIcon(
             onPressed: _ocupado ? null : _sincronizar,
@@ -181,7 +265,7 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            onPressed: _ocupado ? null : _desvincular,
+            onPressed: _ocupado ? null : _cerrarSesionFlow,
             icon: const Icon(Icons.logout_rounded, size: 18),
             label: const Text('Desvincular sesión'),
           ),

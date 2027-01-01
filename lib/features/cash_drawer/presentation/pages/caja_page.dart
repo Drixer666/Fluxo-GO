@@ -16,6 +16,7 @@ import 'package:fluxo_go/features/settings/presentation/providers/negocio_provid
 import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
 import 'package:fluxo_go/features/users/presentation/widgets/pin_dialog.dart';
 import 'package:fluxo_go/core/animation/app_background.dart';
+import 'package:fluxo_go/core/widgets/nube_pill.dart';
 
 /// Pantalla de caja: estado del turno, apertura, cierre con arqueo
 /// y cortes recientes.
@@ -46,6 +47,16 @@ class _CajaPageState extends ConsumerState<CajaPage> {
     _saldoRealCtrl.dispose();
     super.dispose();
   }
+
+  @override
+  void initState() {
+    super.initState();
+    // Estado vivo al mostrar la pantalla: header y hero dependen del
+    // turno (antes solo se cargaba con «Actualizar estado»).
+    WidgetsBinding.instance.addPostFrameCallback((_) => _cargar());
+  }
+
+  String? _errorCorte; // error inline del bottom sheet de arqueo.
 
   double? _parseDouble(String text) =>
       double.tryParse(text.trim().replaceAll(',', '.'));
@@ -419,489 +430,826 @@ class _CajaPageState extends ConsumerState<CajaPage> {
       child: Text(
         texto,
         style: const TextStyle(
-          color: AppTheme.accentCyan,
+          color: AppTheme.textPrimary,
           fontSize: 15,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.4,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
   }
 
-  Widget _fila(String label, String valor) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: const TextStyle(color: Colors.white70)),
-          Text(valor, style: const TextStyle(color: Colors.white)),
-        ],
-      ),
-    );
+  // ===========================================================================
+  // Rediseño 2027 §3 — Caja
+  // ===========================================================================
+
+  String _fmtHora(DateTime? fecha) {
+    if (fecha == null) return '—';
+    final h = fecha.hour;
+    final m = fecha.minute.toString().padLeft(2, '0');
+    final periodo = h < 12 ? 'a.m.' : 'p.m.';
+    final h12 = h % 12 == 0 ? 12 : h % 12;
+    return '$h12:$m $periodo';
   }
+
+  IconData _iconoMetodo(String codigo) {
+    switch (codigo) {
+      case 'efectivo':
+        return Icons.payments_rounded;
+      case 'yape':
+        return Icons.qr_code_2_rounded;
+      case 'plin':
+        return Icons.bolt_rounded;
+      case 'tarjeta':
+        return Icons.credit_card_rounded;
+      case 'transferencia':
+        return Icons.swap_horiz_rounded;
+      case 'fiado':
+        return Icons.receipt_long_rounded;
+      case 'mixto':
+        return Icons.call_split_rounded;
+      default:
+        return Icons.payments_rounded;
+    }
+  }
+
+  BoxDecoration _decoTarjeta({double radio = 16}) => BoxDecoration(
+    color: AppTheme.surfaceCard,
+    borderRadius: BorderRadius.circular(radio),
+    border: Border.all(color: AppTheme.borderSubtle),
+  );
 
   @override
   Widget build(BuildContext context) {
     final turno = _turno;
+    final abierta = turno != null && turno.estado == 'abierta';
     return Scaffold(
       body: Stack(
         children: [
           const AppBackground(),
           SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const GlassCard(
-                    child: Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.account_balance_wallet_rounded,
-                            color: AppTheme.accentGreen,
-                            size: 36,
-                          ),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Caja — Apertura y corte',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                Text(
-                                  'Fluxo GO · Turno activo para el POS',
-                                  style: TextStyle(
-                                    color: AppTheme.accentCyan,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // --- Estado actual ---
-                  GlassCard(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _titulo('Estado actual'),
-                          if (turno == null)
-                            const Text(
-                              'Sin turno activo cargado. Toca «Actualizar '
-                              'estado» para consultar la base local.',
-                              style: TextStyle(color: Colors.white70),
-                            )
-                          else ...[
-                            _fila('Caja', '${turno.nombre} (id ${turno.id})'),
-                            _fila('Estado', turno.estado),
-                            _fila('Usuario', '${turno.usuarioId}'),
-                            _fila(
-                              'Saldo inicial',
-                              CurrencyUtils.format(turno.saldoInicial),
-                            ),
-                            _fila(
-                              'Saldo actual',
-                              CurrencyUtils.format(turno.saldoActual),
-                            ),
-                            _fila('Apertura', _fmtFecha(turno.fechaApertura)),
-                            if (turno.id != null) ...[
-                              const SizedBox(height: 8),
-                              const Text(
-                                'Cobrado por medio de pago',
-                                style: TextStyle(
-                                  color: AppTheme.accentCyan,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              ...ref
-                                  .watch(
-                                    desgloseMetodosTurnoProvider(turno.id!),
-                                  )
-                                  .when(
-                                    loading: () => [
-                                      _fila('Cargando desglose…', ''),
-                                    ],
-                                    error: (_, __) => [
-                                      _fila('Sin desglose disponible', ''),
-                                    ],
-                                    data: (totales) {
-                                      final etiquetas =
-                                          ref
-                                              .watch(etiquetasMetodoProvider)
-                                              .valueOrNull ??
-                                          const <String, String>{};
-                                      final entradas = totales.entries.toList()
-                                        ..sort(
-                                          (a, b) => b.value.compareTo(a.value),
-                                        );
-                                      return [
-                                        for (final e in entradas)
-                                          _fila(
-                                            '· ${etiquetas[e.key] ?? e.key}',
-                                            CurrencyUtils.format(e.value),
-                                          ),
-                                      ];
-                                    },
-                                  ),
-                            ],
-                          ],
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            height: 46,
-                            child: GlassButton(
-                              onPressed: _cargando ? null : _cargar,
-                              color: AppTheme.accentCyan,
-                              child: Text(
-                                _cargando
-                                    ? 'Actualizando...'
-                                    : 'Actualizar estado',
-                                style: const TextStyle(
-                                  color: Colors.black,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // --- Egresos del turno (Fase 2) ---
-                  GlassCard(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _titulo('Egresos del turno'),
-                          if (turno == null || turno.estado != 'abierta')
-                            const Text(
-                              'Abre un turno para registrar egresos '
-                              '(proveedor, pasaje, servicios, retiros…).',
-                              style: TextStyle(color: Colors.white70),
-                            )
-                          else ...[
-                            ...ref
-                                .watch(gastosTurnoProvider(turno.id!))
-                                .when(
-                                  loading: () => [
-                                    const Text(
-                                      'Cargando egresos…',
-                                      style: TextStyle(color: Colors.white70),
-                                    ),
-                                  ],
-                                  error: (_, __) => [
-                                    const Text(
-                                      'No se pudieron cargar los egresos.',
-                                      style: TextStyle(color: Colors.white70),
-                                    ),
-                                  ],
-                                  data: (gastos) {
-                                    if (gastos.isEmpty) {
-                                      return [
-                                        const Text(
-                                          'Sin egresos en este turno.',
-                                          style: TextStyle(
-                                            color: Colors.white70,
-                                          ),
-                                        ),
-                                      ];
-                                    }
-                                    final metodos =
-                                        ref
-                                            .watch(metodosPagoProvider)
-                                            .valueOrNull ??
-                                        const [];
-                                    String nombreMetodo(int? id) {
-                                      for (final m in metodos) {
-                                        if (m.id == id) return m.nombre;
-                                      }
-                                      return 'Sin clasificar';
-                                    }
-
-                                    return [
-                                      for (final g in gastos)
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 4,
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(
-                                                      g.concepto,
-                                                      style: const TextStyle(
-                                                        color: Colors.white,
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                      ),
-                                                    ),
-                                                    Text(
-                                                      '${GastoLocalDatasource.etiquetaCategoria(g.categoria)} · '
-                                                      '${nombreMetodo(g.metodoPagoId)} · '
-                                                      '${_fmtFecha(g.fecha)}',
-                                                      style: const TextStyle(
-                                                        color: Colors.white54,
-                                                        fontSize: 11,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              Text(
-                                                '-${CurrencyUtils.format(g.monto)}',
-                                                style: const TextStyle(
-                                                  color: AppTheme.accentDanger,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                              IconButton(
-                                                tooltip: 'Editar egreso',
-                                                icon: const Icon(
-                                                  Icons.edit_rounded,
-                                                  size: 18,
-                                                ),
-                                                onPressed: () =>
-                                                    _registrarOEditarGasto(
-                                                      turno,
-                                                      gasto: g,
-                                                    ),
-                                              ),
-                                              IconButton(
-                                                tooltip: 'Anular egreso',
-                                                icon: const Icon(
-                                                  Icons.delete_outline_rounded,
-                                                  size: 18,
-                                                  color: AppTheme.accentDanger,
-                                                ),
-                                                onPressed: () =>
-                                                    _eliminarGasto(g),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      const Divider(height: 16),
-                                      _fila(
-                                        'Total egresos',
-                                        CurrencyUtils.format(
-                                          gastos.fold<double>(
-                                            0,
-                                            (acc, g) => acc + g.monto,
-                                          ),
-                                        ),
-                                      ),
-                                    ];
-                                  },
-                                ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              height: 46,
-                              child: GlassButton(
-                                onPressed: () => _registrarOEditarGasto(turno),
-                                color: AppTheme.accentGreen,
-                                child: const Text(
-                                  'Registrar egreso',
-                                  style: TextStyle(
-                                    color: Colors.black,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // --- Abrir turno ---
-                  GlassCard(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _titulo('Abrir turno'),
-                          TextField(
-                            controller: _nombreCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Nombre de la caja',
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          TextField(
-                            controller: _saldoInicialCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: InputDecoration(
-                              labelText:
-                                  'Saldo inicial ${CurrencyUtils.simbolo}',
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          SizedBox(
-                            height: 50,
-                            child: GlassButton(
-                              onPressed: _procesando ? null : _abrir,
-                              child: const Text(
-                                'Abrir caja',
-                                style: TextStyle(
-                                  color: Colors.black,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // --- Cerrar turno ---
-                  GlassCard(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _titulo('Cerrar turno (arqueo)'),
-                          TextField(
-                            controller: _saldoRealCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: InputDecoration(
-                              labelText:
-                                  'Saldo real contado ${CurrencyUtils.simbolo}',
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          SizedBox(
-                            height: 50,
-                            child: GlassButton(
-                              onPressed: _procesando ? null : _cerrar,
-                              color: AppTheme.accentDanger,
-                              child: const Text(
-                                'Cerrar caja y hacer corte',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // --- Cortes recientes ---
+                  _headerCaja(turno, abierta),
+                  const SizedBox(height: 14),
+                  // Regla de estado clave: NUNCA Abrir y Cerrar a la vez.
+                  if (!abierta) ...[
+                    _avisoCerrada(),
+                    const SizedBox(height: 12),
+                    _tarjetaAbrirTurno(),
+                  ] else ...[
+                    _heroEfectivoEsperado(turno),
+                    const SizedBox(height: 12),
+                    _tarjetaPorMetodo(turno),
+                    const SizedBox(height: 12),
+                    _tarjetaEgresos(turno),
+                    const SizedBox(height: 14),
+                    _ctaCerrarCaja(),
+                  ],
+                  const SizedBox(height: 18),
                   _titulo('Cortes recientes'),
                   if (_cortes.isEmpty)
-                    const GlassCard(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text(
-                          'Sin cortes registrados todavía.',
-                          style: TextStyle(color: Colors.white70),
-                        ),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: _decoTarjeta(),
+                      child: const Text(
+                        'Sin cortes registrados todavía.',
+                        style: TextStyle(color: AppTheme.textSecondary),
                       ),
                     )
                   else
-                    ..._cortes.map(
-                      (c) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: GlassCard(
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Caja ${c.cajaId} · ${_fmtFecha(c.fecha)}',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      Text(
-                                        'Esperado ${CurrencyUtils.format(c.saldoEsperado)} · '
-                                        'Real ${CurrencyUtils.format(c.saldoReal)}',
-                                        style: const TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Text(
-                                  CurrencyUtils.format(c.diferencia),
-                                  style: TextStyle(
-                                    color: c.estaCuadrado
-                                        ? AppTheme.accentGreen
-                                        : AppTheme.accentDanger,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  c.estado,
-                                  style: TextStyle(
-                                    color: c.estaCuadrado
-                                        ? AppTheme.accentGreen
-                                        : AppTheme.accentDanger,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                    ..._cortes.map(_tarjetaCorte),
                   const SizedBox(height: 24),
                 ],
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Header limpio (sin tarjeta): título + estado del turno + pill Nube
+  /// + botón de historial de cortes.
+  Widget _headerCaja(TurnoCaja? turno, bool abierta) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Caja', style: AppTheme.tituloPantalla),
+              const SizedBox(height: 3),
+              Row(
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: abierta ? AppTheme.mint : AppTheme.coral,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      abierta
+                          ? 'Turno abierto · ${turno!.nombre} · '
+                                '${_fmtHora(turno.fechaApertura)}'
+                          : 'Caja · Turno cerrado',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.subtituloPantalla,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const NubePill(),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 38,
+          height: 38,
+          child: OutlinedButton(
+            onPressed: _mostrarHistorialCortes,
+            style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: AppTheme.borderSubtle),
+              ),
+              foregroundColor: AppTheme.textSecondary,
+            ),
+            child: const Icon(Icons.history_rounded, size: 18),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _mostrarHistorialCortes() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppTheme.surfaceDim,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Historial de cortes', style: AppTheme.tituloTarjeta),
+              const SizedBox(height: 12),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      if (_cortes.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Text(
+                            'Sin cortes registrados todavía.',
+                            style: TextStyle(color: AppTheme.textSecondary),
+                          ),
+                        )
+                      else
+                        ..._cortes.map(_tarjetaCorte),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tarjetaCorte(CorteCaja c) {
+    final ok = c.estaCuadrado;
+    final color = ok ? AppTheme.mint : AppTheme.dangerText;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: _decoTarjeta(),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Caja ${c.cajaId} · ${_fmtFecha(c.fecha)}',
+                  style: const TextStyle(
+                    color: AppTheme.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Esperado ${CurrencyUtils.format(c.saldoEsperado)} · '
+                  'Real ${CurrencyUtils.format(c.saldoReal)}',
+                  style: const TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            CurrencyUtils.format(c.diferencia),
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w800,
+            ).merge(AppTheme.money),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            c.estado,
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _avisoCerrada() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.coralBgSoft,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.coralBorderSoft),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.lock_rounded, color: AppTheme.coral, size: 20),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'La caja está cerrada: el POS no puede cobrar hasta abrir un '
+              'turno. Ábrelo abajo con el saldo inicial del turno.',
+              style: TextStyle(
+                color: AppTheme.textPrimary,
+                fontSize: 13,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Única tarjeta de apertura (estado cerrado): nombre, saldo inicial
+  /// y botón menta «Abrir caja».
+  Widget _tarjetaAbrirTurno() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _decoTarjeta(radio: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Abrir turno', style: AppTheme.tituloTarjeta),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _nombreCtrl,
+            decoration: const InputDecoration(labelText: 'Nombre de la caja'),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _saldoInicialCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Saldo inicial ${CurrencyUtils.simbolo}',
+            ),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: (_procesando || _cargando) ? null : _abrir,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.mint,
+              foregroundColor: AppTheme.textOnAccent,
+              minimumSize: const Size.fromHeight(50),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            child: Text(_procesando ? 'Abriendo…' : 'Abrir caja'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Hero EFECTIVO ESPERADO: inicial + ventas en efectivo − egresos en
+  /// efectivo (misma convención que el corte).
+  Widget _heroEfectivoEsperado(TurnoCaja turno) {
+    final turnoId = turno.id;
+    final asyncDesglose = turnoId == null
+        ? null
+        : ref.watch(desgloseMetodosTurnoProvider(turnoId));
+    final desglose = asyncDesglose?.valueOrNull;
+    final gastos = turnoId == null
+        ? const <GastoCaja>[]
+        : ref.watch(gastosTurnoProvider(turnoId)).valueOrNull ??
+              const <GastoCaja>[];
+    final metodos = ref.watch(metodosPagoProvider).valueOrNull ?? const [];
+    int? idEfectivo;
+    for (final m in metodos) {
+      if (m.codigo == 'efectivo' || m.grupo == 'efectivo') {
+        idEfectivo = m.id;
+        break;
+      }
+    }
+    final listo = desglose != null;
+    final ventasEfec = desglose?['efectivo'] ?? 0;
+    final egresosEfec = gastos
+        .where((g) => idEfectivo != null && g.metodoPagoId == idEfectivo)
+        .fold<double>(0, (acc, g) => acc + g.monto);
+    final esperado = turno.saldoInicial + ventasEfec - egresosEfec;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: _decoTarjeta(radio: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('EFECTIVO ESPERADO', style: AppTheme.labelSeccion),
+          const SizedBox(height: 6),
+          Text(
+            listo ? CurrencyUtils.format(esperado) : '—',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.montoHero.copyWith(
+              color: AppTheme.mint,
+              fontSize: 32,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Container(height: 1, color: AppTheme.borderSubtle),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _columnaHero(
+                'Inicial',
+                listo ? CurrencyUtils.format(turno.saldoInicial) : '—',
+                AppTheme.textPrimary,
+              ),
+              _columnaHero(
+                'Ventas efec.',
+                listo ? '+${CurrencyUtils.format(ventasEfec)}' : '—',
+                AppTheme.mint,
+              ),
+              _columnaHero(
+                'Egresos',
+                listo ? '-${CurrencyUtils.format(egresosEfec)}' : '—',
+                AppTheme.coral,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _columnaHero(String label, String valor, Color color) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            valor,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ).merge(AppTheme.money),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Tarjeta «Por método de pago»: filas con ícono sutil + nombre +
+  /// monto w600 y separadores finos.
+  Widget _tarjetaPorMetodo(TurnoCaja turno) {
+    final turnoId = turno.id;
+    final asyncDesglose = turnoId == null
+        ? null
+        : ref.watch(desgloseMetodosTurnoProvider(turnoId));
+    final etiquetas =
+        ref.watch(etiquetasMetodoProvider).valueOrNull ??
+        const <String, String>{};
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _decoTarjeta(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Por método de pago', style: AppTheme.tituloTarjeta),
+          const SizedBox(height: 6),
+          if (asyncDesglose == null)
+            const Text(
+              'Sin turno activo.',
+              style: TextStyle(color: AppTheme.textSecondary),
+            )
+          else
+            asyncDesglose.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Center(
+                  child: CircularProgressIndicator(strokeWidth: 2.2),
+                ),
+              ),
+              error: (_, __) => const Text(
+                'Sin desglose disponible.',
+                style: TextStyle(color: AppTheme.textSecondary),
+              ),
+              data: (totales) {
+                if (totales.isEmpty) {
+                  return const Text(
+                    'Sin ventas en este turno.',
+                    style: TextStyle(color: AppTheme.textSecondary),
+                  );
+                }
+                final entradas = totales.entries.toList()
+                  ..sort((a, b) => b.value.compareTo(a.value));
+                return Column(
+                  children: [
+                    for (final (i, e) in entradas.indexed) ...[
+                      if (i > 0)
+                        Container(height: 1, color: AppTheme.borderSubtle),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _iconoMetodo(e.key),
+                              size: 18,
+                              color: AppTheme.textMuted,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                etiquetas[e.key] ?? e.key,
+                                style: const TextStyle(
+                                  color: AppTheme.textPrimary,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              CurrencyUtils.format(e.value),
+                              style: const TextStyle(
+                                color: AppTheme.textPrimary,
+                                fontWeight: FontWeight.w600,
+                              ).merge(AppTheme.money),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Tarjeta «Egresos del turno»: chip coral «+ Registrar gasto» y
+  /// filas tocables (editar) con anular al final.
+  Widget _tarjetaEgresos(TurnoCaja turno) {
+    final abierta = turno.estado == 'abierta';
+    final turnoId = turno.id;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _decoTarjeta(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Egresos del turno', style: AppTheme.tituloTarjeta),
+              ),
+              if (abierta)
+                InkWell(
+                  onTap: () => _registrarOEditarGasto(turno),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.coralBgSoft,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: AppTheme.coralBorderSoft),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.add_rounded,
+                          size: 15,
+                          color: AppTheme.coral,
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          'Registrar gasto',
+                          style: TextStyle(
+                            color: AppTheme.coral,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (!abierta)
+            const Text(
+              'Abre un turno para registrar egresos '
+              '(proveedor, pasaje, servicios, retiros…).',
+              style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+            )
+          else if (turnoId == null)
+            const Text('—', style: TextStyle(color: AppTheme.textSecondary))
+          else
+            ref
+                .watch(gastosTurnoProvider(turnoId))
+                .when(
+                  loading: () => const Text(
+                    'Cargando egresos…',
+                    style: TextStyle(color: AppTheme.textSecondary),
+                  ),
+                  error: (_, __) => const Text(
+                    'No se pudieron cargar los egresos.',
+                    style: TextStyle(color: AppTheme.textSecondary),
+                  ),
+                  data: (gastos) {
+                    if (gastos.isEmpty) {
+                      return const Text(
+                        'Sin egresos en este turno.',
+                        style: TextStyle(color: AppTheme.textSecondary),
+                      );
+                    }
+                    final metodos =
+                        ref.watch(metodosPagoProvider).valueOrNull ?? const [];
+                    String nombreMetodo(int? id) {
+                      for (final m in metodos) {
+                        if (m.id == id) return m.nombre;
+                      }
+                      return 'Sin clasificar';
+                    }
+
+                    final total = gastos.fold<double>(
+                      0,
+                      (acc, g) => acc + g.monto,
+                    );
+                    return Column(
+                      children: [
+                        for (final g in gastos)
+                          InkWell(
+                            onTap: () =>
+                                _registrarOEditarGasto(turno, gasto: g),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 7),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          g.concepto,
+                                          style: const TextStyle(
+                                            color: AppTheme.textPrimary,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                        Text(
+                                          '${GastoLocalDatasource.etiquetaCategoria(g.categoria)} · '
+                                          '${nombreMetodo(g.metodoPagoId)}',
+                                          style: const TextStyle(
+                                            color: AppTheme.textSecondary,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    '-${CurrencyUtils.format(g.monto)}',
+                                    style: const TextStyle(
+                                      color: AppTheme.coral,
+                                      fontWeight: FontWeight.w700,
+                                    ).merge(AppTheme.money),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Anular egreso',
+                                    visualDensity: VisualDensity.compact,
+                                    iconSize: 18,
+                                    onPressed: () => _eliminarGasto(g),
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      color: AppTheme.dangerText,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 6),
+                        Container(height: 1, color: AppTheme.borderSubtle),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Total egresos',
+                                style: TextStyle(
+                                  color: AppTheme.textSecondary,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              CurrencyUtils.format(total),
+                              style: const TextStyle(
+                                color: AppTheme.textPrimary,
+                                fontWeight: FontWeight.w700,
+                              ).merge(AppTheme.money),
+                            ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
+        ],
+      ),
+    );
+  }
+
+  /// CTA inferior de cierre: pill coral suave que abre el bottom sheet
+  /// de arqueo (saldo real contado + confirmación).
+  Widget _ctaCerrarCaja() {
+    return FilledButton.icon(
+      onPressed: _procesando ? null : _mostrarCorteSheet,
+      style: FilledButton.styleFrom(
+        backgroundColor: AppTheme.coralBgSoft,
+        foregroundColor: AppTheme.coral,
+        minimumSize: const Size.fromHeight(50),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+          side: const BorderSide(color: AppTheme.coralBorderSoft),
+        ),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      ),
+      icon: const Icon(Icons.lock_rounded, size: 18),
+      label: const Text('Cerrar caja y hacer corte'),
+    );
+  }
+
+  Future<void> _mostrarCorteSheet() async {
+    _errorCorte = null;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.surfaceCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: StatefulBuilder(
+          builder: (ctx, setLocal) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Cerrar caja y hacer corte',
+                    style: AppTheme.tituloTarjeta,
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Cuenta el efectivo de la caja y confirma el arqueo. '
+                    'El corte queda registrado e imprimible.',
+                    style: TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 13,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _saldoRealCtrl,
+                    autofocus: true,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Saldo real contado ${CurrencyUtils.simbolo}',
+                      errorText: _errorCorte,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48),
+                            foregroundColor: AppTheme.textSecondary,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                              side: const BorderSide(
+                                color: AppTheme.borderSubtle,
+                              ),
+                            ),
+                          ),
+                          child: const Text('Cancelar'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: FilledButton(
+                          onPressed: _procesando
+                              ? null
+                              : () {
+                                  final saldo = _parseDouble(
+                                    _saldoRealCtrl.text,
+                                  );
+                                  if (saldo == null || saldo < 0) {
+                                    setLocal(
+                                      () => _errorCorte =
+                                          'Ingresa un saldo válido',
+                                    );
+                                    return;
+                                  }
+                                  Navigator.pop(ctx);
+                                  _cerrar();
+                                },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.mint,
+                            foregroundColor: AppTheme.textOnAccent,
+                            minimumSize: const Size.fromHeight(48),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          child: const Text('Confirmar corte'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
