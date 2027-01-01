@@ -815,7 +815,7 @@ class _ProductoFormDialogState extends State<_ProductoFormDialog> {
                   child: TextButton.icon(
                     onPressed: () async {
                       final f = await showDatePicker(
-                        context: ctx,
+                        context: context,
                         initialDate:
                             _fechaVencimiento ??
                             DateTime.now().add(const Duration(days: 30)),

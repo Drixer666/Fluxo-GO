@@ -18,10 +18,10 @@ void main() {
     final usuarioId = await db
         .into(db.usuarios)
         .insert(
-          app_db.UsuariosCompanion(
-            username: const Value('admin'),
-            rol: const Value('admin'),
-            pinHash: const Value('x'),
+          const app_db.UsuariosCompanion(
+            username: Value('admin'),
+            rol: Value('admin'),
+            pinHash: Value('x'),
           ),
         );
     final cajaId = await db
@@ -35,10 +35,10 @@ void main() {
     final productoId = await db
         .into(db.productos)
         .insert(
-          app_db.ProductosCompanion(
-            codigoBarras: const Value('p1'),
-            nombre: const Value('Arroz'),
-            precioVenta: const Value(5),
+          const app_db.ProductosCompanion(
+            codigoBarras: Value('p1'),
+            nombre: Value('Arroz'),
+            precioVenta: Value(5),
           ),
         );
     final ventaId = await db
