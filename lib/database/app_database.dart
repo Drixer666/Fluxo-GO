@@ -598,6 +598,24 @@ class AppDatabase extends _$AppDatabase {
             'ALTER TABLE productos RENAME COLUMN unidad TO unidad_medida',
           );
         }
+        // FIX 01-ene-2027 (`no such column: "permite_decimales"`): el
+        // INSERT..SELECT de drift asume que la tabla origen tiene TODAS
+        // las columnas de la clase ACTUAL (salvo las declaradas en
+        // newColumns, que no usamos). Una tabla de una versión anterior
+        // o de un build de desarrollo no las tiene y la reconstrucción
+        // entera fallaba. Se completan antes con PRAGMA + defaults.
+        await _asegurarColumnasParaAlterTable(
+          'productos',
+          _columnasPostV1Productos,
+        );
+        await _asegurarColumnasParaAlterTable(
+          'items_venta',
+          _columnasPostV1ItemsVenta,
+        );
+        await _asegurarColumnasParaAlterTable(
+          'movimientos_stock',
+          _columnasPostV1MovimientosStock,
+        );
         await m.alterTable(TableMigration(productos));
         await m.alterTable(TableMigration(itemsVenta));
         await m.alterTable(TableMigration(movimientosStock));
@@ -731,6 +749,51 @@ class AppDatabase extends _$AppDatabase {
     } catch (e) {
       if (e.toString().contains('already exists')) return;
       rethrow;
+    }
+  }
+
+  /// Columnas agregadas a cada tabla DESPUÉS del esquema v1 (verificado
+  /// contra el historial de git: sync v3, decimales/unidad v5,
+  /// proveedor/vencimiento/costo Fase 4). El DDL es el valor por
+  /// defecto definitivo: las NOT NULL nacen con su default y las
+  /// nullable con NULL — drift las copia tal cual a la tabla nueva.
+  static const List<(String, String)> _columnasPostV1Productos = [
+    ('remote_id', 'TEXT'),
+    ('deleted_at', 'DATETIME'),
+    ("unidad_medida", "TEXT NOT NULL DEFAULT 'und'"),
+    ('permite_decimales', 'INTEGER NOT NULL DEFAULT 0'),
+    ('es_favorito', 'INTEGER NOT NULL DEFAULT 0'),
+    ('proveedor_id', 'INTEGER'),
+    ('controla_vencimiento', 'INTEGER NOT NULL DEFAULT 0'),
+    ('fecha_vencimiento', 'DATETIME'),
+  ];
+
+  static const List<(String, String)> _columnasPostV1ItemsVenta = [
+    ('remote_id', 'TEXT'),
+    ('updated_at', 'DATETIME'),
+    ('deleted_at', 'DATETIME'),
+    ('costo_unitario', 'REAL NOT NULL DEFAULT 0'),
+  ];
+
+  static const List<(String, String)> _columnasPostV1MovimientosStock = [
+    ('remote_id', 'TEXT'),
+    ('updated_at', 'DATETIME'),
+    ('deleted_at', 'DATETIME'),
+  ];
+
+  /// Asegura que la tabla tenga todas las columnas de [columnas] antes
+  /// de un `alterTable` (reconstrucción). Lee con `PRAGMA table_info`
+  /// las que faltan y las agrega con su DDL; las ya existentes se
+  /// ignoran. Así el INSERT..SELECT de drift —que referencia TODAS las
+  /// columnas de la clase actual— nunca encuentra una columna ausente,
+  /// venga la tabla vieja de la versión que venga.
+  Future<void> _asegurarColumnasParaAlterTable(
+    String tabla,
+    List<(String, String)> columnas,
+  ) async {
+    for (final (col, ddl) in columnas) {
+      if (await _columnaExiste(tabla, col)) continue;
+      await customStatement('ALTER TABLE $tabla ADD COLUMN $col $ddl');
     }
   }
 

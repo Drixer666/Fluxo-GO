@@ -74,6 +74,85 @@ void main() {
   });
 
   test(
+    'productos v1 (sin columnas v5/v6) migra con alterTable intacto',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('fluxo_mig_v1');
+      final archivo = File('${dir.path}/fluxo_go.db');
+      addTearDown(() {
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      });
+
+      // 1) BD v7 completa; se sustituye `productos` por una tabla con la
+      //    forma EXACTA del esquema v1 (git 6574066: 'unidad', sin
+      //    permite_decimales/es_favorito/proveedor_id/...) con una fila,
+      //    y se baja user_version a 4 para forzar el bloque v5.
+      var db = app_db.AppDatabase.forTesting(NativeDatabase(archivo));
+      await db.customStatement('DROP TABLE productos');
+      await db.customStatement('''
+      CREATE TABLE productos (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        codigo_barras TEXT NOT NULL UNIQUE,
+        nombre TEXT NOT NULL,
+        descripcion TEXT,
+        precio_costo REAL NOT NULL DEFAULT 0,
+        precio_venta REAL NOT NULL DEFAULT 0,
+        stock_actual INTEGER NOT NULL DEFAULT 0,
+        stock_minimo INTEGER NOT NULL DEFAULT 0,
+        categoria_id INTEGER REFERENCES categorias,
+        unidad TEXT NOT NULL DEFAULT 'und',
+        activo INTEGER NOT NULL DEFAULT 1,
+        version INTEGER NOT NULL DEFAULT 1,
+        created_at DATETIME NOT NULL,
+        updated_at DATETIME NOT NULL
+      )
+    ''');
+      await db.customStatement(
+        "INSERT INTO productos (id, codigo_barras, nombre, precio_costo, "
+        'precio_venta, stock_actual, stock_minimo, unidad, activo, version, '
+        'created_at, updated_at) VALUES '
+        "(1, 'p1', 'Arroz', 3, 5, 10, 2, 'und', 1, 1, 1767225600000, "
+        '1767225600000)',
+      );
+      await db.customStatement('PRAGMA user_version = 4');
+      await db.close();
+
+      // 2) Reapertura: el bloque v5 renombra unidad→unidad_medida,
+      //    completa las columnas post-v1 y reconstruye la tabla. Antes
+      //    del fix: 'no such column: "permite_decimales"' en el
+      //    INSERT..SELECT de drift.
+      db = app_db.AppDatabase.forTesting(NativeDatabase(archivo));
+      addTearDown(db.close);
+
+      final filas = await db.select(db.productos).get();
+      expect(filas, hasLength(1));
+      expect(filas.single.nombre, 'Arroz');
+      expect(filas.single.unidadMedida, 'und'); // rename conservó el dato
+      expect(filas.single.stockActual, 10);
+      expect(filas.single.precioVenta, 5);
+      expect(filas.single.permiteDecimales, isFalse); // default de la nueva
+      expect(filas.single.esFavorito, isFalse);
+      expect(filas.single.proveedorId, isNull); // nullable → NULL
+      expect(filas.single.controlaVencimiento, isFalse);
+      expect(filas.single.fechaVencimiento, isNull);
+
+      // La fila sigue siendo consultable/escribible por drift (esquema
+      // final completo) y los triggers de sync de la tabla siguen vivos.
+      await db
+          .into(db.productos)
+          .insert(
+            const app_db.ProductosCompanion(
+              codigoBarras: Value('p2'),
+              nombre: Value('Frijol'),
+              precioVenta: Value(3),
+            ),
+          );
+      expect(await db.select(db.productos).get(), hasLength(2));
+      final cola = await db.select(db.syncQueue).get();
+      expect(cola.any((q) => q.tabla == 'productos'), isTrue);
+    },
+  );
+
+  test(
     'BD parcial sin proveedores/ai_messages (user_version 3) se completa',
     () async {
       final dir = await Directory.systemTemp.createTemp('fluxo_mig_parcial');

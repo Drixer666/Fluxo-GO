@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/features/ai_assistant/data/datasources/nim_client.dart';
+import 'package:fluxo_go/features/ai_assistant/data/services/nim_diagnostics.dart';
 import 'package:fluxo_go/features/ai_assistant/presentation/providers/ai_assistant_providers.dart';
 import 'package:fluxo_go/features/ai_assistant/presentation/widgets/modelo_catalogo_sheet.dart';
 
@@ -41,6 +42,8 @@ class _AsistenteIaConfigCardState extends ConsumerState<AsistenteIaConfigCard> {
   int? _cantidadCatalogo;
   DateTime? _fechaCatalogo;
   String? _error;
+  bool _diagnosticando = false;
+  List<String>? _diagnostico;
 
   /// 'guardada' (secure storage) | 'build' (dart-define) | 'ninguna'.
   String _origenClave = 'ninguna';
@@ -160,9 +163,35 @@ class _AsistenteIaConfigCardState extends ConsumerState<AsistenteIaConfigCard> {
       if (mounted) {
         setState(() => _error = 'No se pudo cargar el catálogo: $e');
       }
+      // Caída de conexión: diagnóstico automático (DNS/TCP) para
+      // distinguir permiso, DNS del teléfono o bloqueo del dominio.
+      if (e is NimException && e.esSinConexion) {
+        await _probarConexion(automatico: true);
+      }
     } finally {
       cliente?.cerrar();
       if (mounted) setState(() => _cargandoCatalogo = false);
+    }
+  }
+
+  /// Diagnóstico de red en 3 pasos (DNS control, DNS destino, TCP 443)
+  /// con detalle técnico por línea. Se ofrece como botón y corre solo
+  /// cuando la descarga del catálogo cae por conexión.
+  Future<void> _probarConexion({bool automatico = false}) async {
+    if (_diagnosticando) return;
+    setState(() {
+      _diagnosticando = true;
+      if (!automatico) _diagnostico = null;
+    });
+    try {
+      final lineas = await NimDiagnostics.ejecutar();
+      if (mounted) setState(() => _diagnostico = lineas);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _diagnostico = ['Diagnóstico falló: $e']);
+      }
+    } finally {
+      if (mounted) setState(() => _diagnosticando = false);
     }
   }
 
@@ -376,6 +405,47 @@ class _AsistenteIaConfigCardState extends ConsumerState<AsistenteIaConfigCard> {
                       color: AppTheme.accentDanger,
                       fontSize: 12,
                     ),
+                  ),
+                ),
+              // --- Diagnóstico de conexión (DNS/TCP) ---
+              Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: _diagnosticando ? null : _probarConexion,
+                    icon: _diagnosticando
+                        ? const SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.wifi_rounded, size: 16),
+                    label: Text(
+                      _diagnosticando ? 'Probando…' : 'Probar conexión',
+                    ),
+                  ),
+                ],
+              ),
+              if (_diagnostico != null)
+                Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final linea in _diagnostico!)
+                        Text(
+                          linea,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.darkText,
+                            height: 1.45,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               const SizedBox(height: 8),
