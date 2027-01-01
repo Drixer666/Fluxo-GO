@@ -84,7 +84,7 @@ void main() {
       metodos = MetodosPagoDatasource(db);
       cajas = CajaLocalDatasource(db);
       final uid = await db.into(db.usuarios).insert(
-            const app_db.UsuariosCompanion.insert(
+            app_db.UsuariosCompanion.insert(
               username: 'admin',
               pinHash: 'x',
             ),

@@ -33,7 +33,7 @@ class MetodosPagoDatasource {
               nombre: Value(nombre),
               grupo: Value(grupo),
               requiereReferencia: Value(reqRef),
-              afectaCajaFisica: Value(affecta),
+              afectaCajaFisica: Value(afecta),
               orden: Value(orden),
               esPredeterminado: Value(pred),
             ),
@@ -169,7 +169,7 @@ class MetodosPagoDatasource {
     return out.isEmpty ? 'metodo' : out;
   }
 
-  MetodoPago _toEntity(db.MetodoPago row) {
+  MetodoPago _toEntity(db.MetodoPagoData row) {
     return MetodoPago(
       id: row.id,
       codigo: row.codigo,

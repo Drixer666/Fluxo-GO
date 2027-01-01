@@ -43,17 +43,17 @@ class EscPosTicketBuilder {
     out.addAll(await _logo(logoRuta));
     out.addAll(_centro);
     out.addAll(_negritaOn);
-    out.addAll(_texto(_centro((nombreNegocio?.trim().isNotEmpty ?? false)
+    out.addAll(_texto(_centrar((nombreNegocio?.trim().isNotEmpty ?? false)
         ? nombreNegocio!.trim()
         : 'FLUXO GO')));
     out.addAll(_negritaOff);
     if (telefonoNegocio != null && telefonoNegocio.trim().isNotEmpty) {
-      out.addAll(_texto(_centro('Tel.: ${telefonoNegocio.trim()}')));
+      out.addAll(_texto(_centrar('Tel.: ${telefonoNegocio.trim()}')));
     }
-    out.addAll(_texto(_centro(
+    out.addAll(_texto(_centrar(
         venta.tipo == 'fiado' ? 'Comprobante de fiado' : 'Comprobante de venta')));
     if (venta.estaAnulada) {
-      out.addAll(_texto(_centro('** VENTA ANULADA **')));
+      out.addAll(_texto(_centrar('** VENTA ANULADA **')));
     }
     out.addAll(_izquierda);
     out.addAll(_texto('${'=' * columnas}\n'));
@@ -105,11 +105,11 @@ class EscPosTicketBuilder {
     out.addAll(await _logo(logoRuta));
     out.addAll(_centro);
     out.addAll(_negritaOn);
-    out.addAll(_texto(_centro((nombreNegocio?.trim().isNotEmpty ?? false)
+    out.addAll(_texto(_centrar((nombreNegocio?.trim().isNotEmpty ?? false)
         ? nombreNegocio!.trim()
         : 'FLUXO GO')));
     out.addAll(_negritaOff);
-    out.addAll(_texto(_centro('Corte de caja')));
+    out.addAll(_texto(_centrar('Corte de caja')));
     out.addAll(_izquierda);
     out.addAll(_texto('${'=' * columnas}\n'));
     out.addAll(_texto('Caja: $cajaNombre\n'));
@@ -133,7 +133,7 @@ class EscPosTicketBuilder {
     out.addAll(_texto(_dosColumnas('Diferencia', _monto(corte.diferencia))));
     out.addAll(_negritaOff);
     out.addAll(_centro);
-    out.addAll(_texto(_centro('Estado: ${corte.estado}')));
+    out.addAll(_texto(_centrar('Estado: ${corte.estado}')));
     out.addAll(_cierre());
     return out;
   }
@@ -144,11 +144,11 @@ class EscPosTicketBuilder {
     out.addAll(await _logo(logoRuta));
     out.addAll(_centro);
     out.addAll(_negritaOn);
-    out.addAll(_texto(_centro((nombreNegocio?.trim().isNotEmpty ?? false)
+    out.addAll(_texto(_centrar((nombreNegocio?.trim().isNotEmpty ?? false)
         ? nombreNegocio!.trim()
         : 'FLUXO GO')));
     out.addAll(_negritaOff);
-    out.addAll(_texto(_centro('Impresora térmica OK')));
+    out.addAll(_texto(_centrar('Impresora térmica OK')));
     out.addAll(_izquierda);
     out.addAll(_texto('${'=' * columnas}\n'));
     out.addAll(_texto(_dosColumnas('Ancho de papel', '$anchoMm mm')));
@@ -160,7 +160,7 @@ class EscPosTicketBuilder {
 
   List<int> _cierre() => [...List.filled(3, 0x0A), ..._corte];
 
-  String _centro(String texto) {
+  String _centrar(String texto) {
     final limpio = texto.length > columnas ? texto.substring(0, columnas) : texto;
     final total = columnas - limpio.length;
     final izq = total ~/ 2;
