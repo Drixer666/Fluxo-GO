@@ -736,6 +736,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                 stockDisponible: producto.stockActual,
                 unidadMedida: producto.unidadMedida,
                 permiteDecimales: producto.permiteDecimales,
+                costoUnitario: producto.precioCosto,
               ),
             );
         _busquedaCtrl.clear();
@@ -830,6 +831,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                         stockDisponible: p.stockActual,
                         unidadMedida: p.unidadMedida,
                         permiteDecimales: p.permiteDecimales,
+                        costoUnitario: p.precioCosto,
                       ),
                     );
               },
@@ -1538,6 +1540,7 @@ class _PosPageState extends ConsumerState<PosPage> {
           stockDisponible: producto.stockActual,
           unidadMedida: producto.unidadMedida,
           permiteDecimales: producto.permiteDecimales,
+          costoUnitario: producto.precioCosto,
         ),
       );
       restaurados++;

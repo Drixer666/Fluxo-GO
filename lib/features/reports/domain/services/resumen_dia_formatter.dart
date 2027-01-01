@@ -42,6 +42,16 @@ class ResumenDiaFormatter {
     linea(_dosColumnas('Mixto (informativo)', _monto(r.totalMixtoInformativo)));
     fino();
 
+    linea('RENTABILIDAD');
+    linea(_dosColumnas('Ventas brutas', _monto(r.totalVentas)));
+    linea(
+      _dosColumnas('Costo de mercadería (COGS)', _monto(r.costoMercaderia)),
+    );
+    linea(_dosColumnas('Utilidad bruta', _monto(r.utilidadBruta)));
+    linea(_dosColumnas('Gastos / egresos', _monto(r.totalGastos)));
+    linea(_dosColumnas('Ganancia neta', _monto(r.gananciaNeta)));
+    fino();
+
     linea('CAJAS DEL DÍA');
     if (r.cajas.isEmpty) {
       linea('  (sin turnos de caja este día)');
@@ -62,6 +72,7 @@ class ResumenDiaFormatter {
             '${i.toString().padLeft(2)}. '
             '${_truncar(p.nombre, 18)} x${CurrencyUtils.cantidad(p.cantidad)}';
         linea(_dosColumnas(izq, _monto(p.total)));
+        linea(_dosColumnas('   margen', _monto(p.margen)));
         i++;
       }
     }

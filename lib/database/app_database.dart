@@ -28,6 +28,20 @@ class Categorias extends Table {
   DateTimeColumn? get deletedAt => dateTime().nullable()();
 }
 
+/// Proveedores (Fase 4.2): origen de reposición por producto.
+class Proveedores extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get nombre => text().withLength(min: 1, max: 200)();
+  TextColumn? get telefono => text().nullable()();
+  TextColumn? get nota => text().nullable()();
+
+  // === Sync (esquema v6) ===
+  TextColumn? get remoteId => text().nullable()();
+  DateTimeColumn? get updatedAt =>
+      dateTime().nullable().clientDefault(() => DateTime.now())();
+  DateTimeColumn? get deletedAt => dateTime().nullable()();
+}
+
 class Productos extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get codigoBarras => text().unique()();
@@ -396,6 +410,7 @@ class SyncMeta extends Table {
 @DriftDatabase(
   tables: [
     Categorias,
+    Proveedores,
     Productos,
     Configuracion,
     Usuarios,
@@ -423,7 +438,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -509,6 +524,23 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(carritosPausados);
         await _instalarEsquemaSync(m);
       }
+      // v5 -> v6 (Fase 4): costo histórico en ítems, proveedores y
+      // vencimientos. No destructivo: columnas con default; el costo de
+      // ítems viejos se rellena con el precio_costo ACTUAL del producto
+      // (valor seguro: reportes históricos conservan sentido).
+      if (oldVersion < 6) {
+        await m.addColumn(itemsVenta, itemsVenta.costoUnitario);
+        await m.addColumn(productos, productos.proveedorId);
+        await m.addColumn(productos, productos.controlaVencimiento);
+        await m.addColumn(productos, productos.fechaVencimiento);
+        await m.createTable(proveedores);
+        await m.database.customStatement(
+          'UPDATE items_venta SET costo_unitario = COALESCE('
+          '(SELECT precio_costo FROM productos '
+          'WHERE productos.id = items_venta.producto_id), 0)',
+        );
+        await _instalarEsquemaSync(m);
+      }
     },
   );
 
@@ -532,6 +564,7 @@ class AppDatabase extends _$AppDatabase {
   static const List<(String, String)> _syncTables = [
     ('configuracion', 'clave'),
     ('categorias', 'id'),
+    ('proveedores', 'id'),
     ('productos', 'id'),
     ('clientes', 'id'),
     ('metodos_pago', 'id'),

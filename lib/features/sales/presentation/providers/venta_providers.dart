@@ -83,6 +83,10 @@ class CartLine extends Equatable {
   final String unidadMedida;
   final bool permiteDecimales;
 
+  /// Costo del producto al agregar (Fase 4.1): se congela en el ítem
+  /// vendido como `costo_unitario` histórico.
+  final double costoUnitario;
+
   const CartLine({
     required this.productoId,
     this.codigoBarras,
@@ -92,6 +96,7 @@ class CartLine extends Equatable {
     this.stockDisponible,
     this.unidadMedida = 'und',
     this.permiteDecimales = false,
+    this.costoUnitario = 0,
   });
 
   double get subtotal => precioUnitario * cantidad;
@@ -110,6 +115,7 @@ class CartLine extends Equatable {
       stockDisponible: stockDisponible ?? this.stockDisponible,
       unidadMedida: unidadMedida,
       permiteDecimales: permiteDecimales,
+      costoUnitario: costoUnitario,
     );
   }
 
@@ -123,6 +129,7 @@ class CartLine extends Equatable {
       subtotal: CurrencyUtils.round2(subtotal),
       descuentoLinea: 0,
       stockNegativo: excedeStock,
+      costoUnitario: costoUnitario,
     );
   }
 
@@ -136,6 +143,7 @@ class CartLine extends Equatable {
     stockDisponible,
     unidadMedida,
     permiteDecimales,
+    costoUnitario,
   ];
 }
 

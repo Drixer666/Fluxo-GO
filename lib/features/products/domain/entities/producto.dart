@@ -21,6 +21,9 @@ class Producto extends Equatable {
   final String unidadMedida;
   final bool permiteDecimales;
   final bool esFavorito;
+  final int? proveedorId;
+  final bool controlaVencimiento;
+  final DateTime? fechaVencimiento;
   final bool activo;
   final int version;
   final DateTime? createdAt;
@@ -39,6 +42,9 @@ class Producto extends Equatable {
     this.unidadMedida = 'und',
     this.permiteDecimales = false,
     this.esFavorito = false,
+    this.proveedorId,
+    this.controlaVencimiento = false,
+    this.fechaVencimiento,
     this.activo = true,
     this.version = 1,
     this.createdAt,
@@ -64,6 +70,9 @@ class Producto extends Equatable {
     String? unidadMedida,
     bool? permiteDecimales,
     bool? esFavorito,
+    int? proveedorId,
+    bool? controlaVencimiento,
+    DateTime? fechaVencimiento,
     bool? activo,
     int? version,
     DateTime? createdAt,
@@ -82,6 +91,9 @@ class Producto extends Equatable {
       unidadMedida: unidadMedida ?? this.unidadMedida,
       permiteDecimales: permiteDecimales ?? this.permiteDecimales,
       esFavorito: esFavorito ?? this.esFavorito,
+      proveedorId: proveedorId ?? this.proveedorId,
+      controlaVencimiento: controlaVencimiento ?? this.controlaVencimiento,
+      fechaVencimiento: fechaVencimiento ?? this.fechaVencimiento,
       activo: activo ?? this.activo,
       version: version ?? this.version,
       createdAt: createdAt ?? this.createdAt,

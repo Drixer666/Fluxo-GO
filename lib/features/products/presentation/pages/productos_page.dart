@@ -6,6 +6,8 @@ import 'package:fluxo_go/core/utils/currency.dart';
 import 'package:file_picker/file_picker.dart';
 
 import 'package:fluxo_go/features/backup/data/services/datos_exchange_service.dart';
+import 'package:fluxo_go/features/inventory/domain/entities/proveedor.dart';
+import 'package:fluxo_go/features/inventory/presentation/providers/movimiento_providers.dart';
 import 'package:fluxo_go/features/products/domain/entities/categoria.dart';
 import 'package:fluxo_go/features/products/domain/entities/producto.dart';
 import 'package:fluxo_go/features/products/presentation/providers/producto_providers.dart';
@@ -575,6 +577,9 @@ class _ProductoFormDialogState extends State<_ProductoFormDialog> {
   String _unidad = 'und';
   bool _permiteDecimales = false;
   bool _esFavorito = false;
+  int? _proveedorId;
+  bool _controlaVencimiento = false;
+  DateTime? _fechaVencimiento;
   String? _error;
 
   @override
@@ -591,6 +596,9 @@ class _ProductoFormDialogState extends State<_ProductoFormDialog> {
     _unidad = p?.unidad ?? 'und';
     _permiteDecimales = p?.permiteDecimales ?? false;
     _esFavorito = p?.esFavorito ?? false;
+    _proveedorId = p?.proveedorId;
+    _controlaVencimiento = p?.controlaVencimiento ?? false;
+    _fechaVencimiento = p?.fechaVencimiento;
   }
 
   @override
@@ -640,6 +648,9 @@ class _ProductoFormDialogState extends State<_ProductoFormDialog> {
       unidadMedida: _unidad,
       permiteDecimales: _permiteDecimales,
       esFavorito: _esFavorito,
+      proveedorId: _proveedorId,
+      controlaVencimiento: _controlaVencimiento,
+      fechaVencimiento: _fechaVencimiento,
       activo: existente?.activo ?? true,
       version: existente?.version ?? 1,
       createdAt: existente?.createdAt,
@@ -766,6 +777,64 @@ class _ProductoFormDialogState extends State<_ProductoFormDialog> {
                 value: _esFavorito,
                 onChanged: (v) => setState(() => _esFavorito = v),
               ),
+              Consumer(
+                builder: (ctx, ref, _) => DropdownButtonFormField<int?>(
+                  initialValue: _proveedorId,
+                  decoration: const InputDecoration(
+                    labelText: 'Proveedor (reposición)',
+                  ),
+                  items: [
+                    const DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text('Sin proveedor'),
+                    ),
+                    for (final pr
+                        in ref.watch(proveedoresProvider).valueOrNull ??
+                            const <Proveedor>[])
+                      DropdownMenuItem<int?>(
+                        value: pr.id,
+                        child: Text(pr.nombre),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => _proveedorId = v),
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Controlar vencimiento'),
+                subtitle: const Text('Alerta en Inventario (7/15/30 días).'),
+                value: _controlaVencimiento,
+                onChanged: (v) => setState(() {
+                  _controlaVencimiento = v;
+                  if (!v) _fechaVencimiento = null;
+                }),
+              ),
+              if (_controlaVencimiento)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      final f = await showDatePicker(
+                        context: ctx,
+                        initialDate:
+                            _fechaVencimiento ??
+                            DateTime.now().add(const Duration(days: 30)),
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2100),
+                      );
+                      if (f != null) setState(() => _fechaVencimiento = f);
+                    },
+                    icon: const Icon(Icons.event_rounded, size: 18),
+                    label: Text(
+                      _fechaVencimiento == null
+                          ? 'Elegir fecha de vencimiento'
+                          : 'Vence: '
+                                '${_fechaVencimiento!.day.toString().padLeft(2, '0')}/'
+                                '${_fechaVencimiento!.month.toString().padLeft(2, '0')}/'
+                                '${_fechaVencimiento!.year}',
+                    ),
+                  ),
+                ),
               if (_error != null) ...[
                 const SizedBox(height: 10),
                 Text(

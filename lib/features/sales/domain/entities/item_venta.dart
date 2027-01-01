@@ -23,6 +23,9 @@ class ItemVenta extends Equatable {
   final double descuentoLinea;
   final bool stockNegativo;
 
+  /// Costo capturado al vender (Fase 4.1); 0 en ítems históricos sin costo.
+  final double costoUnitario;
+
   const ItemVenta({
     required this.productoId,
     this.codigoBarrasSnapshot,
@@ -32,6 +35,7 @@ class ItemVenta extends Equatable {
     required this.subtotal,
     required this.descuentoLinea,
     this.stockNegativo = false,
+    this.costoUnitario = 0,
   }) : assert(precioUnitario >= 0, 'precioUnitario no puede ser negativo'),
        assert(subtotal >= 0, 'subtotal no puede ser negativo'),
        assert(descuentoLinea >= 0, 'descuentoLinea no puede ser negativo'),
@@ -48,6 +52,7 @@ class ItemVenta extends Equatable {
     double? subtotal,
     double? descuentoLinea,
     bool? stockNegativo,
+    double? costoUnitario,
   }) {
     return ItemVenta(
       productoId: productoId ?? this.productoId,
@@ -58,6 +63,7 @@ class ItemVenta extends Equatable {
       subtotal: subtotal ?? this.subtotal,
       descuentoLinea: descuentoLinea ?? this.descuentoLinea,
       stockNegativo: stockNegativo ?? this.stockNegativo,
+      costoUnitario: costoUnitario ?? this.costoUnitario,
     );
   }
 
@@ -71,5 +77,6 @@ class ItemVenta extends Equatable {
     subtotal,
     descuentoLinea,
     stockNegativo,
+    costoUnitario,
   ];
 }

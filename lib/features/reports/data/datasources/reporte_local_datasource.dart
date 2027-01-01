@@ -3,6 +3,7 @@
 // extensiones de drift y solo son visibles con el import (mismo motivo
 // por el que venta_local_datasource.dart lo incluye).
 import 'package:drift/drift.dart';
+import 'package:fluxo_go/core/utils/currency.dart';
 import 'package:fluxo_go/database/app_database.dart' as db;
 
 import '../../domain/entities/producto_mas_vendido.dart';
@@ -86,6 +87,8 @@ class ReporteLocalDatasource {
 
     final cantidadPorProducto = <int, double>{};
     final totalPorProducto = <int, double>{};
+    final costoPorProducto = <int, double>{};
+    var costoMercaderia = 0.0;
     final nombrePorProducto = <int, String>{};
     final nombresStockNegativo = <String>{};
     var avisosStockNegativo = 0;
@@ -104,6 +107,13 @@ class ReporteLocalDatasource {
         (a) => a + item.subtotal,
         ifAbsent: () => item.subtotal,
       );
+      final costoItem = cant * ((item.costoUnitario as num?)?.toDouble() ?? 0);
+      costoPorProducto.update(
+        item.productoId,
+        (a) => a + costoItem,
+        ifAbsent: () => costoItem,
+      );
+      costoMercaderia += costoItem;
       nombrePorProducto.putIfAbsent(item.productoId, () => item.nombreSnapshot);
       if (item.stockNegativo) {
         avisosStockNegativo++;
@@ -125,6 +135,7 @@ class ReporteLocalDatasource {
             nombre: nombrePorProducto[id]!,
             cantidad: cantidadPorProducto[id]!,
             total: totalPorProducto[id]!,
+            costoTotal: costoPorProducto[id] ?? 0,
           ),
         )
         .toList();
@@ -167,6 +178,30 @@ class ReporteLocalDatasource {
       }
     }
 
+    // Egresos del período (Fase 4.1): total general + efectivo por caja.
+    final queryGastos = _database.select(_database.gastosCaja);
+    queryGastos.where((t) => t.fecha.isBiggerOrEqualValue(desde));
+    queryGastos.where((t) => t.fecha.isSmallerOrEqualValue(hasta));
+    final gastosPeriodo = await queryGastos.get();
+    final totalGastos = CurrencyUtils.round2(
+      gastosPeriodo.fold<double>(0, (acc, g) => acc + g.monto),
+    );
+    final metodosTodos = await _database.select(_database.metodosPago).get();
+    final idsEfectivo = <int>{
+      for (final m in metodosTodos)
+        if (m.codigo == 'efectivo' || m.grupo == 'efectivo') m.id,
+    };
+    final egresosEfectivoPorCaja = <int, double>{};
+    for (final g in gastosPeriodo) {
+      if (idsEfectivo.contains(g.metodoPagoId)) {
+        egresosEfectivoPorCaja.update(
+          g.turnoCajaId,
+          (a) => a + g.monto,
+          ifAbsent: () => g.monto,
+        );
+      }
+    }
+
     final cajasResumen = <ResumenCajaDia>[];
     for (final caja in cajas) {
       final corte = await (_database.select(
@@ -174,7 +209,11 @@ class ReporteLocalDatasource {
       )..where((t) => t.cajaId.equals(caja.id))).getSingleOrNull();
 
       final ventasEfectivo = efectivoPorCaja[caja.id] ?? 0;
-      final saldoEsperado = caja.saldoInicial + ventasEfectivo;
+      final egresosEfectivo = CurrencyUtils.round2(
+        egresosEfectivoPorCaja[caja.id] ?? 0,
+      );
+      final saldoEsperado =
+          caja.saldoInicial + ventasEfectivo - egresosEfectivo;
 
       cajasResumen.add(
         ResumenCajaDia(
@@ -184,6 +223,7 @@ class ReporteLocalDatasource {
           saldoInicial: caja.saldoInicial,
           ventasEfectivo: ventasEfectivo,
           saldoEsperado: saldoEsperado,
+          totalGastosEfectivo: egresosEfectivo,
           saldoReal: corte?.saldoReal,
           // Diferencia recalculada sobre el esperado ajustado por
           // anulaciones (vista honesta del día; el corte histórico
@@ -209,7 +249,49 @@ class ReporteLocalDatasource {
       numFiados: numFiados,
       totalFiado: totalFiado,
       saldoPendienteFiados: saldoPendienteFiados,
+      costoMercaderia: CurrencyUtils.round2(costoMercaderia),
+      utilidadBruta: CurrencyUtils.round2(totalVentas - costoMercaderia),
+      totalGastos: totalGastos,
+      gananciaNeta: CurrencyUtils.round2(
+        totalVentas - costoMercaderia - totalGastos,
+      ),
       cajas: cajasResumen,
     );
+  }
+
+  /// Totales diarios de ventas vigentes en el rango [desde, hasta]
+  /// (clave 'yyyy-MM-dd'). Base de los gráficos comparativos (Fase 4.4).
+  Future<Map<String, double>> totalesPorDia(
+    DateTime desde,
+    DateTime hasta,
+  ) async {
+    final query = _database.select(_database.ventas);
+    query.where((t) => t.fecha.isBiggerOrEqualValue(desde));
+    query.where((t) => t.fecha.isSmallerOrEqualValue(hasta));
+    final ventas = await query.get();
+    final totales = <String, double>{};
+    for (final v in ventas) {
+      if (v.estado == 'anulada') continue;
+      final clave =
+          '${v.fecha.year}-${v.fecha.month.toString().padLeft(2, '0')}-${v.fecha.day.toString().padLeft(2, '0')}';
+      totales.update(clave, (a) => a + v.total, ifAbsent: () => v.total);
+    }
+    return {
+      for (final e in totales.entries) e.key: CurrencyUtils.round2(e.value),
+    };
+  }
+
+  /// Ventas vigentes por hora del día en el rango (24 cubetas, Fase 4.4).
+  Future<List<double>> ventasPorHora(DateTime desde, DateTime hasta) async {
+    final query = _database.select(_database.ventas);
+    query.where((t) => t.fecha.isBiggerOrEqualValue(desde));
+    query.where((t) => t.fecha.isSmallerOrEqualValue(hasta));
+    final ventas = await query.get();
+    final porHora = List<double>.filled(24, 0);
+    for (final v in ventas) {
+      if (v.estado == 'anulada') continue;
+      porHora[v.fecha.hour] += v.total;
+    }
+    return [for (final x in porHora) CurrencyUtils.round2(x)];
   }
 }

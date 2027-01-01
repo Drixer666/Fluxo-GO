@@ -47,6 +47,7 @@ dependencies:
   print_bluetooth_thermal: ^1.2.5 # Impresora térmica BT 58/80mm (Fase 2.3)
   image: ^4.3.0                # Logo monocromo para ticket térmico (4.15 exige archive ^4; el proyecto usa archive ^3.6)
   excel: ^4.0.6                # Importar/exportar XLSX (compatible con archive ^3.6)
+  fl_chart: ^1.3.2             # Gráficos en Reportes (Fase 4.4)
   # Login del dueño: email OTP nativo de Supabase (código de 6 dígitos) —
   # sin Google Cloud ni clientes OAuth (decisión del usuario, Paso 29).
 

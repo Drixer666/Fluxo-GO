@@ -22,6 +22,7 @@ class ItemVentaModel {
   final double subtotal;
   final double descuentoLinea;
   final bool stockNegativo;
+  final double costoUnitario;
 
   const ItemVentaModel({
     this.id,
@@ -34,6 +35,7 @@ class ItemVentaModel {
     required this.subtotal,
     required this.descuentoLinea,
     required this.stockNegativo,
+    this.costoUnitario = 0,
   });
 
   // =============================================================================
@@ -53,6 +55,7 @@ class ItemVentaModel {
       subtotal: entity.subtotal,
       descuentoLinea: entity.descuentoLinea,
       stockNegativo: entity.stockNegativo,
+      costoUnitario: entity.costoUnitario,
     );
   }
 
@@ -70,6 +73,7 @@ class ItemVentaModel {
       subtotal: subtotal,
       descuentoLinea: descuentoLinea,
       stockNegativo: stockNegativo,
+      costoUnitario: costoUnitario,
     );
   }
 
@@ -91,6 +95,7 @@ class ItemVentaModel {
       subtotal: (row['subtotal'] as num).toDouble(),
       descuentoLinea: (row['descuento_linea'] as num).toDouble(),
       stockNegativo: (row['stock_negativo'] as int) == 1,
+      costoUnitario: (row['costo_unitario'] as num?)?.toDouble() ?? 0,
     );
   }
 
@@ -108,6 +113,7 @@ class ItemVentaModel {
       'subtotal': subtotal,
       'descuento_linea': descuentoLinea,
       'stock_negativo': stockNegativo ? 1 : 0,
+      'costo_unitario': costoUnitario,
     };
   }
 
@@ -128,6 +134,7 @@ class ItemVentaModel {
       'subtotal': subtotal,
       'descuento_linea': descuentoLinea,
       'stock_negativo': stockNegativo,
+      'costo_unitario': costoUnitario,
     };
   }
 
@@ -144,6 +151,7 @@ class ItemVentaModel {
       subtotal: (json['subtotal'] as num).toDouble(),
       descuentoLinea: (json['descuento_linea'] as num).toDouble(),
       stockNegativo: (json['stock_negativo'] as num?)?.toInt() == 1,
+      costoUnitario: (json['costo_unitario'] as num?)?.toDouble() ?? 0,
     );
   }
 

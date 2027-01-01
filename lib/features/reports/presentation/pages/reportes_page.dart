@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/services.dart'; // HapticFeedback (no lo re-exporta material)
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/animation/dot_matrix.dart';
@@ -128,6 +129,363 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
     );
   }
 
+  // ===========================================================================
+  // Gráficos de reportes (Fase 4.4) — fl_chart
+  // ===========================================================================
+
+  static const List<Color> _paleta = [
+    AppTheme.accentGreen,
+    AppTheme.accentCyan,
+    AppTheme.accentWarning,
+    AppTheme.accentDanger,
+    Color(0xFF8AB4F8),
+    Color(0xFFCE93D8),
+    Colors.white38,
+  ];
+
+  static String _etiquetaCorta(String codigo) {
+    switch (codigo) {
+      case 'efectivo':
+        return 'Efectivo';
+      case 'yape':
+        return 'Yape';
+      case 'plin':
+        return 'Plin';
+      case 'tarjeta':
+        return 'Tarjeta';
+      case 'transferencia':
+        return 'Transf.';
+      case 'fiado':
+        return 'Fiado';
+      case 'mixto':
+        return 'Mixto';
+      default:
+        return codigo;
+    }
+  }
+
+  List<Widget> _seccionesGraficos(ResumenDia r) {
+    final graficos = ref.watch(graficosReportesProvider(_fecha));
+    return [
+      if (graficos.hasValue) ...[
+        GlassCard(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _titulo('Semana actual vs anterior'),
+                SizedBox(
+                  height: 170,
+                  child: _barComparativa(
+                    [
+                      graficos.value!.semanaActual.fold<double>(
+                        0,
+                        (a, b) => a + b,
+                      ),
+                      graficos.value!.semanaAnterior.fold<double>(
+                        0,
+                        (a, b) => a + b,
+                      ),
+                    ],
+                    const ['Esta sem.', 'Anterior'],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _titulo('Mes actual vs anterior'),
+                SizedBox(
+                  height: 150,
+                  child: _barComparativa(
+                    [graficos.value!.mesActual, graficos.value!.mesAnterior],
+                    const ['Este mes', 'Anterior'],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _titulo('Horas pico'),
+                SizedBox(
+                  height: 150,
+                  child: BarChart(
+                    BarChartData(
+                      alignment: BarChartAlignment.spaceAround,
+                      gridData: const FlGridData(show: false),
+                      borderData: FlBorderData(show: false),
+                      titlesData: FlTitlesData(
+                        topTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        rightTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        leftTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        bottomTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            interval: 6,
+                            getTitlesWidget: (valor, meta) {
+                              if (valor != valor.roundToDouble()) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  '${valor.toInt()}h',
+                                  style: const TextStyle(
+                                    color: Colors.white54,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      barTouchData: BarTouchData(
+                        touchTooltipData: BarTouchTooltipData(
+                          getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                            return BarTooltipItem(
+                              '${group.x}h\n${CurrencyUtils.format(rod.toY)}',
+                              const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      barGroups: [
+                        for (var h = 0; h < graficos.value!.horas.length; h++)
+                          BarChartGroupData(
+                            x: h,
+                            barRods: [
+                              BarChartRodData(
+                                toY: graficos.value!.horas[h],
+                                color: h >= 6 && h <= 21
+                                    ? AppTheme.accentCyan
+                                    : Colors.white24,
+                                width: 6,
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _mejoresPeoresDias(graficos.value!),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+      ],
+      if (graficos.hasError)
+        GlassCard(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Text(
+              'No se pudieron cargar los gráficos: ${graficos.error}',
+              style: const TextStyle(color: AppTheme.accentDanger),
+            ),
+          ),
+        ),
+      // --- Métodos de pago (circular) ---
+      if (r.totalVentas > 0)
+        GlassCard(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _titulo('Métodos de pago'),
+                SizedBox(
+                  height: 190,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: PieChart(
+                          PieChartData(
+                            sectionsSpace: 2,
+                            centerSpaceRadius: 28,
+                            sections: [
+                              for (
+                                var i = 0;
+                                i < r.totalesPorMetodo.length;
+                                i++
+                              )
+                                if (r.totalesPorMetodo[i].monto > 0)
+                                  PieChartSectionData(
+                                    value: r.totalesPorMetodo[i].monto,
+                                    color: _paleta[i % _paleta.length],
+                                    radius: 52,
+                                    title:
+                                        '${(r.totalesPorMetodo[i].monto / r.totalVentas * 100).toStringAsFixed(0)}%',
+                                    titleStyle: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (var i = 0; i < r.totalesPorMetodo.length; i++)
+                            if (r.totalesPorMetodo[i].monto > 0)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 2,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 10,
+                                      height: 10,
+                                      decoration: BoxDecoration(
+                                        color: _paleta[i % _paleta.length],
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      _etiquetaCorta(
+                                        r.totalesPorMetodo[i].codigo,
+                                      ),
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    Text(
+                                      '  ${CurrencyUtils.format(r.totalesPorMetodo[i].monto)}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      const SizedBox(height: 14),
+    ];
+  }
+
+  Widget _barComparativa(List<double> valores, List<String> etiquetas) {
+    final maximo = valores.fold<double>(0, (m, v) => v > m ? v : m);
+    return BarChart(
+      BarChartData(
+        alignment: BarChartAlignment.spaceAround,
+        maxY: maximo > 0 ? maximo * 1.25 : 1,
+        gridData: const FlGridData(show: false),
+        borderData: FlBorderData(show: false),
+        barTouchData: BarTouchData(
+          touchTooltipData: BarTouchTooltipData(
+            getTooltipItem: (group, groupIndex, rod, rodIndex) {
+              return BarTooltipItem(
+                '${etiquetas[group.x]}\n${CurrencyUtils.format(rod.toY)}',
+                const TextStyle(color: Colors.white, fontSize: 11),
+              );
+            },
+          ),
+        ),
+        titlesData: FlTitlesData(
+          topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          leftTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              getTitlesWidget: (valor, meta) {
+                final i = valor.toInt();
+                if (i < 0 || i >= etiquetas.length) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    etiquetas[i],
+                    style: const TextStyle(color: Colors.white54, fontSize: 10),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        barGroups: [
+          for (var i = 0; i < valores.length; i++)
+            BarChartGroupData(
+              x: i,
+              barRods: [
+                BarChartRodData(
+                  toY: valores[i],
+                  color: i == 0 ? AppTheme.accentGreen : Colors.white24,
+                  width: 34,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _mejoresPeoresDias(GraficosReportes g) {
+    // Etiquetas: los 7 días terminando en _fecha.
+    final dia = DateTime(_fecha.year, _fecha.month, _fecha.day);
+    String etiquetaDe(int i) {
+      final f = dia.subtract(Duration(days: 6 - i));
+      return '${f.day}/${f.month}';
+    }
+
+    var mejor = 0;
+    var peor = 0;
+    var conVentas = false;
+    for (var i = 0; i < g.semanaActual.length; i++) {
+      if (g.semanaActual[i] > 0) conVentas = true;
+      if (g.semanaActual[i] > g.semanaActual[mejor]) mejor = i;
+      if (g.semanaActual[i] < g.semanaActual[peor]) peor = i;
+    }
+    if (!conVentas) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _fila(
+          'Mejor día de la semana',
+          '${etiquetaDe(mejor)} · ${CurrencyUtils.format(g.semanaActual[mejor])}',
+          colorDer: AppTheme.accentGreen,
+        ),
+        _fila(
+          'Día flojo',
+          '${etiquetaDe(peor)} · ${CurrencyUtils.format(g.semanaActual[peor])}',
+          colorDer: Colors.white54,
+        ),
+      ],
+    );
+  }
+
   Widget _fila(String izq, String der, {Color? colorDer}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
@@ -205,6 +563,52 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
         ),
       ),
       const SizedBox(height: 14),
+
+      // --- Rentabilidad (Fase 4.1) ---
+      GlassCard(
+        borderColor: AppTheme.borderEmerald,
+        borderWidth: 1.5,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _titulo('Rentabilidad'),
+              _fila(
+                'Ventas brutas',
+                CurrencyUtils.format(r.totalVentas),
+                colorDer: AppTheme.accentGreen,
+              ),
+              _fila(
+                'Costo de mercadería (COGS)',
+                CurrencyUtils.format(r.costoMercaderia),
+                colorDer: AppTheme.accentDanger,
+              ),
+              _fila(
+                'Utilidad bruta',
+                CurrencyUtils.format(r.utilidadBruta),
+                colorDer: AppTheme.accentCyan,
+              ),
+              _fila(
+                'Gastos / egresos',
+                CurrencyUtils.format(r.totalGastos),
+                colorDer: AppTheme.accentWarning,
+              ),
+              _fila(
+                'Ganancia neta',
+                CurrencyUtils.format(r.gananciaNeta),
+                colorDer: r.gananciaNeta >= 0
+                    ? AppTheme.accentGreen
+                    : AppTheme.accentDanger,
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 14),
+
+      // --- Gráficos (Fase 4.4) ---
+      ..._seccionesGraficos(r),
 
       // --- Comparativa de cajas ---
       ...r.cajas.map(_cardCaja),

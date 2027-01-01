@@ -19,8 +19,11 @@ class ResumenCajaDia extends Equatable {
   /// Ventas al efectivo de este turno, descontando anuladas.
   final double ventasEfectivo;
 
-  /// saldoInicial + ventasEfectivo (esperado ajustado).
+  /// saldoInicial + ventasEfectivo − egresosEfectivo (esperado ajustado).
   final double saldoEsperado;
+
+  /// Egresos pagados en efectivo del turno dentro del período.
+  final double totalGastosEfectivo;
 
   /// Saldo real contado (del corte; null si el turno sigue abierto).
   final double? saldoReal;
@@ -40,6 +43,7 @@ class ResumenCajaDia extends Equatable {
     required this.saldoInicial,
     required this.ventasEfectivo,
     required this.saldoEsperado,
+    this.totalGastosEfectivo = 0,
     this.saldoReal,
     this.diferencia,
     this.corteEstado,
@@ -50,15 +54,16 @@ class ResumenCajaDia extends Equatable {
 
   @override
   List<Object?> get props => [
-        cajaId,
-        nombre,
-        estado,
-        saldoInicial,
-        ventasEfectivo,
-        saldoEsperado,
-        saldoReal,
-        diferencia,
-        corteEstado,
-        fechaCierre,
-      ];
+    cajaId,
+    nombre,
+    estado,
+    saldoInicial,
+    ventasEfectivo,
+    saldoEsperado,
+    totalGastosEfectivo,
+    saldoReal,
+    diferencia,
+    corteEstado,
+    fechaCierre,
+  ];
 }

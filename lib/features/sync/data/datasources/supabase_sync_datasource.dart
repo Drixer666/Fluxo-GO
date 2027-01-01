@@ -35,6 +35,7 @@ class SupabaseSyncDatasource {
     'cajas': 'cajas',
     'gastos_caja': 'gastos_caja',
     'carritos_pausados': 'carritos_pausados',
+    'proveedores': 'proveedores',
     'ventas': 'ventas',
     'items_venta': 'items_venta',
     'pagos_venta': 'pagos_venta',
@@ -49,6 +50,7 @@ class SupabaseSyncDatasource {
   static const List<String> ordenPush = [
     'configuracion',
     'categorias',
+    'proveedores',
     'productos',
     'clientes',
     'metodos_pago',
@@ -66,6 +68,7 @@ class SupabaseSyncDatasource {
   /// Tablas padre cuyos mapas id↔uuid necesita el ciclo (en orden).
   static const List<String> padres = [
     'categorias',
+    'proveedores',
     'clientes',
     'metodos_pago',
     'cajas',
@@ -103,6 +106,9 @@ class SupabaseSyncDatasource {
     ('unidad_medida', 'unidad_medida', 's', null),
     ('permite_decimales', 'permite_decimales', 'b', null),
     ('es_favorito', 'es_favorito', 'b', null),
+    ('proveedor_id', 'proveedor_id', 'k', 'proveedores'),
+    ('controla_vencimiento', 'controla_vencimiento', 'b', null),
+    ('fecha_vencimiento', 'fecha_vencimiento', 't', null),
     ('activo', 'activo', 'b', null),
     ('version', 'version', 'i', null),
     ('created_at', 'created_at', 't', null),
@@ -159,6 +165,7 @@ class SupabaseSyncDatasource {
     ('subtotal', 'subtotal', 'd', null),
     ('descuento_linea', 'descuento_linea', 'd', null),
     ('stock_negativo', 'stock_negativo', 'b', null),
+    ('costo_unitario', 'costo_unitario', 'd', null),
   ];
 
   static const List<(String, String, String, String?)> _specMetodosPago = [
@@ -179,6 +186,12 @@ class SupabaseSyncDatasource {
     ('categoria', 'categoria', 's', null),
     ('metodo_pago_id', 'metodo_pago_id', 'k', 'metodos_pago'),
     ('fecha', 'fecha', 't', null),
+  ];
+
+  static const List<(String, String, String, String?)> _specProveedores = [
+    ('nombre', 'nombre', 's', null),
+    ('telefono', 'telefono', 's', null),
+    ('nota', 'nota', 's', null),
   ];
 
   static const List<(String, String, String, String?)> _specCarritos = [
@@ -255,6 +268,7 @@ class SupabaseSyncDatasource {
     'movimientos_stock': _specMovimientos,
     'corte_caja': _specCorteCaja,
     'carritos_pausados': _specCarritos,
+    'proveedores': _specProveedores,
   };
 
   // =========================================================================

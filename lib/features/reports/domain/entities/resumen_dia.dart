@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+
 import 'producto_mas_vendido.dart';
 import 'resumen_caja_dia.dart';
 
@@ -66,7 +67,24 @@ class ResumenDia extends Equatable {
     required this.totalFiado,
     required this.saldoPendienteFiados,
     required this.cajas,
+    this.costoMercaderia = 0,
+    this.utilidadBruta = 0,
+    this.totalGastos = 0,
+    this.gananciaNeta = 0,
   });
+
+  /// Costo de mercadería vendida (COGS): Σ cantidad × costo_unitario
+  /// de los ítems vigentes (Fase 4.1; histórico con costo 0 si no hubo).
+  final double costoMercaderia;
+
+  /// Utilidad bruta = ventas brutas − COGS.
+  final double utilidadBruta;
+
+  /// Egresos de caja del período (todos los medios).
+  final double totalGastos;
+
+  /// Ganancia neta = utilidad bruta − gastos.
+  final double gananciaNeta;
 
   /// Código de los 7 métodos en orden canónico de presentación.
   static const List<String> metodosCanonicos = [
@@ -80,25 +98,31 @@ class ResumenDia extends Equatable {
   ];
 
   double totalDeMetodo(String codigo) => totalesPorMetodo
-      .firstWhere((m) => m.codigo == codigo,
-          orElse: () => MetodoTotal(codigo: codigo, monto: 0))
+      .firstWhere(
+        (m) => m.codigo == codigo,
+        orElse: () => MetodoTotal(codigo: codigo, monto: 0),
+      )
       .monto;
 
   @override
   List<Object?> get props => [
-        fecha,
-        numVentas,
-        totalVentas,
-        numAnuladas,
-        totalAnulado,
-        totalesPorMetodo,
-        totalMixtoInformativo,
-        topProductos,
-        avisosStockNegativo,
-        productosStockNegativo,
-        numFiados,
-        totalFiado,
-        saldoPendienteFiados,
-        cajas,
-      ];
+    fecha,
+    numVentas,
+    totalVentas,
+    numAnuladas,
+    totalAnulado,
+    totalesPorMetodo,
+    totalMixtoInformativo,
+    topProductos,
+    avisosStockNegativo,
+    productosStockNegativo,
+    numFiados,
+    totalFiado,
+    saldoPendienteFiados,
+    cajas,
+    costoMercaderia,
+    utilidadBruta,
+    totalGastos,
+    gananciaNeta,
+  ];
 }

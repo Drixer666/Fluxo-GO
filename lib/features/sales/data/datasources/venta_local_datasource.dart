@@ -36,9 +36,9 @@ class VentaLocalDatasource {
   Future<void> registrarVenta(Venta venta) async {
     await _database.transaction(() async {
       // --- 1. Validar caja abierta ---
-      final caja = await (_database.select(_database.cajas)
-            ..where((t) => t.id.equals(venta.cajaId)))
-          .getSingleOrNull();
+      final caja = await (_database.select(
+        _database.cajas,
+      )..where((t) => t.id.equals(venta.cajaId))).getSingleOrNull();
       if (caja == null) {
         throw DatabaseException('Caja no encontrada: id=${venta.cajaId}');
       }
@@ -52,9 +52,9 @@ class VentaLocalDatasource {
       final Map<int, bool> stockNegativoPorProducto = {};
 
       for (final item in venta.items) {
-        final producto = await (_database.select(_database.productos)
-              ..where((t) => t.id.equals(item.productoId)))
-            .getSingleOrNull();
+        final producto = await (_database.select(
+          _database.productos,
+        )..where((t) => t.id.equals(item.productoId))).getSingleOrNull();
         if (producto == null) {
           throw DatabaseException(
             'Producto no encontrado: id=${item.productoId}',
@@ -66,17 +66,19 @@ class VentaLocalDatasource {
         final stockNegativo = stockNuevo < 0;
         stockNegativoPorProducto[item.productoId] = stockNegativo;
 
-        await (_database.update(_database.productos)
-              ..where((t) => t.id.equals(producto.id)))
-            .write(
-              db.ProductosCompanion(
-                stockActual: Value(stockNuevo),
-                updatedAt: Value(DateTime.now()),
-                version: Value(producto.version + 1),
-              ),
-            );
+        await (_database.update(
+          _database.productos,
+        )..where((t) => t.id.equals(producto.id))).write(
+          db.ProductosCompanion(
+            stockActual: Value(stockNuevo),
+            updatedAt: Value(DateTime.now()),
+            version: Value(producto.version + 1),
+          ),
+        );
 
-        await _database.into(_database.movimientosStock).insert(
+        await _database
+            .into(_database.movimientosStock)
+            .insert(
               db.MovimientosStockCompanion(
                 productoId: Value(item.productoId),
                 tipo: const Value('venta'),
@@ -93,7 +95,9 @@ class VentaLocalDatasource {
 
       // --- 3. Insertar venta ---
       // En Drift, .insert() devuelve Future<int> con el id generado.
-      final ventaId = await _database.into(_database.ventas).insert(
+      final ventaId = await _database
+          .into(_database.ventas)
+          .insert(
             db.VentasCompanion(
               folio: Value(venta.folio),
               tipo: Value(venta.tipo),
@@ -119,18 +123,20 @@ class VentaLocalDatasource {
         final stockNegativo =
             stockNegativoPorProducto[item.productoId] ?? false;
 
-        await _database.into(_database.itemsVenta).insert(
+        await _database
+            .into(_database.itemsVenta)
+            .insert(
               db.ItemsVentaCompanion(
                 ventaId: Value(ventaId),
                 productoId: Value(item.productoId),
-                codigoBarrasSnapshot:
-                    Value(item.codigoBarrasSnapshot ?? ''),
+                codigoBarrasSnapshot: Value(item.codigoBarrasSnapshot ?? ''),
                 nombreSnapshot: Value(item.nombreSnapshot),
                 precioUnitario: Value(item.precioUnitario),
                 cantidad: Value(item.cantidad),
                 subtotal: Value(item.subtotal),
                 descuentoLinea: Value(item.descuentoLinea),
                 stockNegativo: Value(stockNegativo),
+                costoUnitario: Value(item.costoUnitario),
               ),
             );
       }
@@ -143,7 +149,9 @@ class VentaLocalDatasource {
           m.codigo: m.id,
       };
       for (final pago in venta.pagos) {
-        await _database.into(_database.pagosVenta).insert(
+        await _database
+            .into(_database.pagosVenta)
+            .insert(
               db.PagosVentaCompanion(
                 ventaId: Value(ventaId),
                 metodoCodigo: Value(pago.metodoCodigo),
@@ -162,28 +170,30 @@ class VentaLocalDatasource {
       // --- 6. Actualizar saldo de caja (solo métodos que afectan caja física) ---
       double montoCajaFisica = 0;
       for (final pago in venta.pagos) {
-        final metodo = await (_database.select(_database.metodosPago)
-              ..where((t) => t.codigo.equals(pago.metodoCodigo)))
-            .getSingleOrNull();
+        final metodo = await (_database.select(
+          _database.metodosPago,
+        )..where((t) => t.codigo.equals(pago.metodoCodigo))).getSingleOrNull();
         if (metodo != null && metodo.afectaCajaFisica) {
           montoCajaFisica += pago.monto;
         }
       }
 
       if (montoCajaFisica > 0) {
-        await (_database.update(_database.cajas)
-              ..where((t) => t.id.equals(caja.id)))
-            .write(
-              db.CajasCompanion(
-                saldoActual: Value(caja.saldoActual + montoCajaFisica),
-              ),
-            );
+        await (_database.update(
+          _database.cajas,
+        )..where((t) => t.id.equals(caja.id))).write(
+          db.CajasCompanion(
+            saldoActual: Value(caja.saldoActual + montoCajaFisica),
+          ),
+        );
       }
 
       // --- 7. Fiados / créditos ---
       final clienteId = venta.clienteId;
       if (venta.tipo == 'fiado' && clienteId != null) {
-        await _database.into(_database.fiadosCreditos).insert(
+        await _database
+            .into(_database.fiadosCreditos)
+            .insert(
               db.FiadosCreditosCompanion(
                 clienteId: Value(clienteId),
                 ventaId: Value(ventaId),
@@ -198,19 +208,17 @@ class VentaLocalDatasource {
               ),
             );
 
-        final cliente = await (_database.select(_database.clientes)
-              ..where((t) => t.id.equals(clienteId)))
-            .getSingleOrNull();
+        final cliente = await (_database.select(
+          _database.clientes,
+        )..where((t) => t.id.equals(clienteId))).getSingleOrNull();
         if (cliente != null) {
-          await (_database.update(_database.clientes)
-                ..where((t) => t.id.equals(clienteId)))
-              .write(
-                db.ClientesCompanion(
-                  deudaTotal: Value(
-                    cliente.deudaTotal + venta.saldoPendiente,
-                  ),
-                ),
-              );
+          await (_database.update(
+            _database.clientes,
+          )..where((t) => t.id.equals(clienteId))).write(
+            db.ClientesCompanion(
+              deudaTotal: Value(cliente.deudaTotal + venta.saldoPendiente),
+            ),
+          );
         }
       }
     });
@@ -222,18 +230,18 @@ class VentaLocalDatasource {
 
   /// Obtiene una venta completa por folio, con ítems y pagos.
   Future<Venta?> obtenerVentaPorFolio(String folio) async {
-    final ventaRow = await (_database.select(_database.ventas)
-          ..where((t) => t.folio.equals(folio)))
-        .getSingleOrNull();
+    final ventaRow = await (_database.select(
+      _database.ventas,
+    )..where((t) => t.folio.equals(folio))).getSingleOrNull();
     if (ventaRow == null) return null;
 
-    final items = await (_database.select(_database.itemsVenta)
-          ..where((t) => t.ventaId.equals(ventaRow.id)))
-        .get();
+    final items = await (_database.select(
+      _database.itemsVenta,
+    )..where((t) => t.ventaId.equals(ventaRow.id))).get();
 
-    final pagos = await (_database.select(_database.pagosVenta)
-          ..where((t) => t.ventaId.equals(ventaRow.id)))
-        .get();
+    final pagos = await (_database.select(
+      _database.pagosVenta,
+    )..where((t) => t.ventaId.equals(ventaRow.id))).get();
 
     return Venta(
       id: ventaRow.id,
@@ -257,41 +265,8 @@ class VentaLocalDatasource {
       fechaAnulacion: ventaRow.fechaAnulacion,
       anuladaPorId: ventaRow.anuladaPorId,
       items: items
-          .map((i) => ItemVenta(
-                productoId: i.productoId,
-                codigoBarrasSnapshot: i.codigoBarrasSnapshot,
-                nombreSnapshot: i.nombreSnapshot,
-                precioUnitario: i.precioUnitario,
-                cantidad: i.cantidad,
-                subtotal: i.subtotal,
-                descuentoLinea: i.descuentoLinea,
-                stockNegativo: i.stockNegativo,
-              ))
-          .toList(),
-      pagos: pagos
-          .map((p) => PagoVenta(
-                id: p.id,
-                ventaId: p.ventaId,
-                metodoCodigo: p.metodoCodigo,
-                monto: p.monto,
-                montoRecibido: p.montoRecibido,
-                vuelto: p.vuelto,
-                referencia: p.referencia,
-                comprobanteRuta: p.comprobanteRuta,
-                estadoVerificacion: p.estadoVerificacion,
-                fecha: p.fecha,
-              ))
-          .toList(),
-    );
-  }
-
-  /// Obtiene solo los ítems de una venta (consulta ligera).
-  Future<List<ItemVenta>> obtenerItemsDeVenta(int ventaId) async {
-    final rows = await (_database.select(_database.itemsVenta)
-          ..where((t) => t.ventaId.equals(ventaId)))
-        .get();
-    return rows
-        .map((i) => ItemVenta(
+          .map(
+            (i) => ItemVenta(
               productoId: i.productoId,
               codigoBarrasSnapshot: i.codigoBarrasSnapshot,
               nombreSnapshot: i.nombreSnapshot,
@@ -300,17 +275,12 @@ class VentaLocalDatasource {
               subtotal: i.subtotal,
               descuentoLinea: i.descuentoLinea,
               stockNegativo: i.stockNegativo,
-            ))
-        .toList();
-  }
-
-  /// Obtiene solo los pagos de una venta (consulta ligera).
-  Future<List<PagoVenta>> obtenerPagosDeVenta(int ventaId) async {
-    final rows = await (_database.select(_database.pagosVenta)
-          ..where((t) => t.ventaId.equals(ventaId)))
-        .get();
-    return rows
-        .map((p) => PagoVenta(
+            ),
+          )
+          .toList(),
+      pagos: pagos
+          .map(
+            (p) => PagoVenta(
               id: p.id,
               ventaId: p.ventaId,
               metodoCodigo: p.metodoCodigo,
@@ -321,7 +291,53 @@ class VentaLocalDatasource {
               comprobanteRuta: p.comprobanteRuta,
               estadoVerificacion: p.estadoVerificacion,
               fecha: p.fecha,
-            ))
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  /// Obtiene solo los ítems de una venta (consulta ligera).
+  Future<List<ItemVenta>> obtenerItemsDeVenta(int ventaId) async {
+    final rows = await (_database.select(
+      _database.itemsVenta,
+    )..where((t) => t.ventaId.equals(ventaId))).get();
+    return rows
+        .map(
+          (i) => ItemVenta(
+            productoId: i.productoId,
+            codigoBarrasSnapshot: i.codigoBarrasSnapshot,
+            nombreSnapshot: i.nombreSnapshot,
+            precioUnitario: i.precioUnitario,
+            cantidad: i.cantidad,
+            subtotal: i.subtotal,
+            descuentoLinea: i.descuentoLinea,
+            stockNegativo: i.stockNegativo,
+          ),
+        )
+        .toList();
+  }
+
+  /// Obtiene solo los pagos de una venta (consulta ligera).
+  Future<List<PagoVenta>> obtenerPagosDeVenta(int ventaId) async {
+    final rows = await (_database.select(
+      _database.pagosVenta,
+    )..where((t) => t.ventaId.equals(ventaId))).get();
+    return rows
+        .map(
+          (p) => PagoVenta(
+            id: p.id,
+            ventaId: p.ventaId,
+            metodoCodigo: p.metodoCodigo,
+            monto: p.monto,
+            montoRecibido: p.montoRecibido,
+            vuelto: p.vuelto,
+            referencia: p.referencia,
+            comprobanteRuta: p.comprobanteRuta,
+            estadoVerificacion: p.estadoVerificacion,
+            fecha: p.fecha,
+          ),
+        )
         .toList();
   }
 
@@ -358,22 +374,24 @@ class VentaLocalDatasource {
     rows.sort((a, b) => b.fecha.compareTo(a.fecha));
 
     return rows
-        .map((r) => VentaResumen(
-              id: r.id,
-              folio: r.folio,
-              tipo: r.tipo,
-              clienteId: r.clienteId,
-              cajaId: r.cajaId,
-              usuarioId: r.usuarioId,
-              total: r.total,
-              metodoPago: r.metodoPago,
-              montoPagado: r.montoPagado,
-              saldoPendiente: r.saldoPendiente,
-              vuelto: r.vuelto,
-              estado: r.estado,
-              sincronizado: r.sincronizado,
-              fecha: r.fecha,
-            ))
+        .map(
+          (r) => VentaResumen(
+            id: r.id,
+            folio: r.folio,
+            tipo: r.tipo,
+            clienteId: r.clienteId,
+            cajaId: r.cajaId,
+            usuarioId: r.usuarioId,
+            total: r.total,
+            metodoPago: r.metodoPago,
+            montoPagado: r.montoPagado,
+            saldoPendiente: r.saldoPendiente,
+            vuelto: r.vuelto,
+            estado: r.estado,
+            sincronizado: r.sincronizado,
+            fecha: r.fecha,
+          ),
+        )
         .toList();
   }
 
@@ -381,11 +399,7 @@ class VentaLocalDatasource {
   Future<void> marcarSincronizada(int ventaId) async {
     await (_database.update(_database.ventas)
           ..where((t) => t.id.equals(ventaId)))
-        .write(
-          const db.VentasCompanion(
-            sincronizado: Value(true),
-          ),
-        );
+        .write(const db.VentasCompanion(sincronizado: Value(true)));
   }
 
   /// Anula una venta de forma atómica, conservando el registro completo.
@@ -413,28 +427,26 @@ class VentaLocalDatasource {
   }) async {
     await _database.transaction(() async {
       // --- 1. Venta existe y está vigente ---
-      final ventaRow = await (_database.select(_database.ventas)
-            ..where((t) => t.id.equals(ventaId)))
-          .getSingleOrNull();
+      final ventaRow = await (_database.select(
+        _database.ventas,
+      )..where((t) => t.id.equals(ventaId))).getSingleOrNull();
       if (ventaRow == null) {
         throw DatabaseException('Venta no encontrada: id=$ventaId');
       }
       if (ventaRow.estado == 'anulada') {
-        throw ValidationException(
-          'La venta ${ventaRow.folio} ya fue anulada',
-        );
+        throw ValidationException('La venta ${ventaRow.folio} ya fue anulada');
       }
       final motivoTexto = motivo.trim();
 
       // --- 2. Devolver stock y registrar movimiento inverso ---
-      final items = await (_database.select(_database.itemsVenta)
-            ..where((t) => t.ventaId.equals(ventaId)))
-          .get();
+      final items = await (_database.select(
+        _database.itemsVenta,
+      )..where((t) => t.ventaId.equals(ventaId))).get();
 
       for (final item in items) {
-        final producto = await (_database.select(_database.productos)
-              ..where((t) => t.id.equals(item.productoId)))
-            .getSingleOrNull();
+        final producto = await (_database.select(
+          _database.productos,
+        )..where((t) => t.id.equals(item.productoId))).getSingleOrNull();
         if (producto == null) {
           throw DatabaseException(
             'Producto no encontrado: id=${item.productoId}',
@@ -444,17 +456,19 @@ class VentaLocalDatasource {
         final stockAnterior = producto.stockActual;
         final stockNuevo = stockAnterior + item.cantidad;
 
-        await (_database.update(_database.productos)
-              ..where((t) => t.id.equals(producto.id)))
-            .write(
-              db.ProductosCompanion(
-                stockActual: Value(stockNuevo),
-                updatedAt: Value(DateTime.now()),
-                version: Value(producto.version + 1),
-              ),
-            );
+        await (_database.update(
+          _database.productos,
+        )..where((t) => t.id.equals(producto.id))).write(
+          db.ProductosCompanion(
+            stockActual: Value(stockNuevo),
+            updatedAt: Value(DateTime.now()),
+            version: Value(producto.version + 1),
+          ),
+        );
 
-        await _database.into(_database.movimientosStock).insert(
+        await _database
+            .into(_database.movimientosStock)
+            .insert(
               db.MovimientosStockCompanion(
                 productoId: Value(item.productoId),
                 tipo: const Value('anulacion'),
@@ -470,9 +484,9 @@ class VentaLocalDatasource {
       }
 
       // --- 3. Marcar como anulada (nunca borrar) ---
-      await (_database.update(_database.ventas)
-            ..where((t) => t.id.equals(ventaId)))
-          .write(
+      await (_database.update(
+        _database.ventas,
+      )..where((t) => t.id.equals(ventaId))).write(
         db.VentasCompanion(
           estado: const Value('anulada'),
           motivoAnulacion: Value(motivoTexto),
@@ -482,32 +496,32 @@ class VentaLocalDatasource {
       );
 
       // --- 4. Revertir caja física (solo turno abierto) ---
-      final pagos = await (_database.select(_database.pagosVenta)
-            ..where((t) => t.ventaId.equals(ventaId)))
-          .get();
+      final pagos = await (_database.select(
+        _database.pagosVenta,
+      )..where((t) => t.ventaId.equals(ventaId))).get();
 
       double montoCajaFisica = 0;
       for (final pago in pagos) {
-        final metodo = await (_database.select(_database.metodosPago)
-              ..where((t) => t.codigo.equals(pago.metodoCodigo)))
-            .getSingleOrNull();
+        final metodo = await (_database.select(
+          _database.metodosPago,
+        )..where((t) => t.codigo.equals(pago.metodoCodigo))).getSingleOrNull();
         if (metodo != null && metodo.afectaCajaFisica) {
           montoCajaFisica += pago.monto;
         }
       }
 
       if (montoCajaFisica > 0) {
-        final caja = await (_database.select(_database.cajas)
-              ..where((t) => t.id.equals(ventaRow.cajaId)))
-            .getSingleOrNull();
+        final caja = await (_database.select(
+          _database.cajas,
+        )..where((t) => t.id.equals(ventaRow.cajaId))).getSingleOrNull();
         if (caja != null && caja.estado == 'abierta') {
-          await (_database.update(_database.cajas)
-                ..where((t) => t.id.equals(caja.id)))
-              .write(
-                db.CajasCompanion(
-                  saldoActual: Value(caja.saldoActual - montoCajaFisica),
-                ),
-              );
+          await (_database.update(
+            _database.cajas,
+          )..where((t) => t.id.equals(caja.id))).write(
+            db.CajasCompanion(
+              saldoActual: Value(caja.saldoActual - montoCajaFisica),
+            ),
+          );
         }
       }
 
@@ -516,33 +530,33 @@ class VentaLocalDatasource {
       // el campo de la fila (int? -> int en .equals()).
       final clienteIdVenta = ventaRow.clienteId;
       if (ventaRow.tipo == 'fiado' && clienteIdVenta != null) {
-        final fiado = await (_database.select(_database.fiadosCreditos)
-              ..where((t) => t.ventaId.equals(ventaId)))
-            .getSingleOrNull();
+        final fiado = await (_database.select(
+          _database.fiadosCreditos,
+        )..where((t) => t.ventaId.equals(ventaId))).getSingleOrNull();
         if (fiado != null) {
           final saldoPendiente = fiado.saldo;
 
-          await (_database.update(_database.fiadosCreditos)
-                ..where((t) => t.id.equals(fiado.id)))
-              .write(
-                const db.FiadosCreditosCompanion(
-                  estado: Value('anulado'),
-                  saldo: Value(0),
-                ),
-              );
+          await (_database.update(
+            _database.fiadosCreditos,
+          )..where((t) => t.id.equals(fiado.id))).write(
+            const db.FiadosCreditosCompanion(
+              estado: Value('anulado'),
+              saldo: Value(0),
+            ),
+          );
 
-          final cliente = await (_database.select(_database.clientes)
-                ..where((t) => t.id.equals(clienteIdVenta)))
-              .getSingleOrNull();
+          final cliente = await (_database.select(
+            _database.clientes,
+          )..where((t) => t.id.equals(clienteIdVenta))).getSingleOrNull();
           if (cliente != null) {
             final nuevaDeuda = cliente.deudaTotal - saldoPendiente;
-            await (_database.update(_database.clientes)
-                  ..where((t) => t.id.equals(cliente.id)))
-                .write(
-                  db.ClientesCompanion(
-                    deudaTotal: Value(nuevaDeuda < 0 ? 0 : nuevaDeuda),
-                  ),
-                );
+            await (_database.update(
+              _database.clientes,
+            )..where((t) => t.id.equals(cliente.id))).write(
+              db.ClientesCompanion(
+                deudaTotal: Value(nuevaDeuda < 0 ? 0 : nuevaDeuda),
+              ),
+            );
           }
         }
       }

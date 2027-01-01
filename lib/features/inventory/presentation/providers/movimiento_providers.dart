@@ -1,3 +1,7 @@
+import 'package:fluxo_go/features/inventory/data/datasources/proveedor_local_datasource.dart';
+import 'package:fluxo_go/features/inventory/domain/entities/proveedor.dart';
+import 'package:fluxo_go/features/products/domain/entities/producto.dart';
+import 'package:fluxo_go/features/products/presentation/providers/producto_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/features/inventory/data/datasources/movimiento_local_datasource.dart';
 import 'package:fluxo_go/features/inventory/data/repositories/movimiento_repository_impl.dart';
@@ -49,11 +53,40 @@ final obtenerHistorialProductoProvider = Provider<ObtenerHistorialProducto>(
 /// Historial de un producto para la pantalla de inventario.
 final historialProductoProvider =
     FutureProvider.family<List<MovimientoStock>, int>((ref, productoId) {
-  return ref.watch(obtenerHistorialProductoProvider).call(productoId);
-});
+      return ref.watch(obtenerHistorialProductoProvider).call(productoId);
+    });
 
 /// Movimientos recientes de todo el catálogo.
-final movimientosRecientesProvider =
-    FutureProvider<List<MovimientoStock>>((ref) {
+final movimientosRecientesProvider = FutureProvider<List<MovimientoStock>>((
+  ref,
+) {
   return ref.watch(movimientoRepositoryProvider).listarRecientes();
+});
+
+/// Datasource de proveedores (Fase 4.2) sobre la misma conexión.
+final proveedorDatasourceProvider = Provider<ProveedorLocalDatasource>((ref) {
+  return ProveedorLocalDatasource(ref.watch(appDatabaseProvider));
+});
+
+/// Proveedores ordenados por nombre.
+final proveedoresProvider = FutureProvider<List<Proveedor>>((ref) {
+  return ref.watch(proveedorDatasourceProvider).listar();
+});
+
+/// Productos por reponer: stock <= mínimo (activos), agrupables por
+/// proveedor en la vista «Qué falta reponer».
+final reposicionProvider = FutureProvider<List<Producto>>((ref) async {
+  final todos = await ref
+      .watch(productoDatasourceProvider)
+      .listar(soloActivos: false);
+  final faltantes = todos
+      .where((p) => p.activo && p.stockActual <= p.stockMinimo)
+      .toList();
+  faltantes.sort((a, b) {
+    final pa = a.proveedorId ?? 1 << 30;
+    final pb = b.proveedorId ?? 1 << 30;
+    final porProv = pa.compareTo(pb);
+    return porProv != 0 ? porProv : a.nombre.compareTo(b.nombre);
+  });
+  return faltantes;
 });
