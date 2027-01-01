@@ -163,9 +163,9 @@ class _ClientesPageState extends ConsumerState<ClientesPage> {
       );
 
   Widget _headerClientes() {
-    return Row(
+    return const Row(
       children: [
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

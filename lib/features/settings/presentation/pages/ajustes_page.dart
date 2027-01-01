@@ -162,7 +162,7 @@ class _AjustesPageState extends ConsumerState<AjustesPage> {
   // ===========================================================================
 
   Widget _headerAjustes() {
-    return Row(
+    return const Row(
       children: [
         Expanded(
           child: Column(
@@ -495,9 +495,8 @@ class _AjustesPageState extends ConsumerState<AjustesPage> {
   }
 
   Widget _subtituloAsistente() {
-    final resumen = ref.watch(resumenIaProvider);
     return FutureBuilder<String>(
-      future: resumen,
+      future: ref.watch(resumenIaProvider.future),
       builder: (context, snap) => Text(
         snap.data ?? (snap.hasError ? 'Sin configurar' : 'Cargando…'),
         style: _estiloSub,
@@ -623,8 +622,8 @@ class _AjustesPageState extends ConsumerState<AjustesPage> {
                     margin: const EdgeInsets.symmetric(horizontal: 16),
                     color: AppTheme.borderSubtle,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
