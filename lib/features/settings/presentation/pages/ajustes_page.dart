@@ -5,6 +5,7 @@ import 'package:fluxo_go/core/config/supabase_config.dart';
 import 'package:fluxo_go/core/constants/app_constants.dart';
 import 'package:fluxo_go/core/animation/motion_prefs.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
+import 'package:fluxo_go/features/ai_assistant/presentation/widgets/asistente_ia_config_card.dart';
 import 'package:fluxo_go/features/auth/domain/entities/estado_sesion.dart';
 import 'package:fluxo_go/features/auth/domain/usecases/cerrar_sesion.dart';
 import 'package:fluxo_go/features/auth/presentation/providers/auth_providers.dart';
@@ -184,6 +185,8 @@ class AjustesPage extends ConsumerWidget {
                   const _MetodosPagoCard(),
                   const SizedBox(height: 16),
                   const _ImpresoraCard(),
+                  const SizedBox(height: 16),
+                  const AsistenteIaConfigCard(),
                   const SizedBox(height: 16),
                   const _ExportarCard(),
                   const SizedBox(height: 16),

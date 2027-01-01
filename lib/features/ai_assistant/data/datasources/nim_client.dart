@@ -1,0 +1,384 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import 'package:fluxo_go/features/ai_assistant/domain/entities/nim_modelo.dart';
+
+/// Error del cliente NIM con mensaje claro en español para la UI.
+///
+/// Las banderas permiten a [AiChatService] reaccionar sin parsear texto:
+/// [esHerramientasNoSoportadas] dispara el fallback a snapshot y
+/// [esModeloInexistente] pide elegir otro modelo en el catálogo.
+class NimException implements Exception {
+  const NimException(
+    this.mensaje, {
+    this.statusCode,
+    this.esModeloInexistente = false,
+    this.esHerramientasNoSoportadas = false,
+    this.esSinConexion = false,
+  });
+
+  final String mensaje;
+  final int? statusCode;
+
+  /// 404: el modelo guardado ya no existe en el catálogo.
+  final bool esModeloInexistente;
+
+  /// 400 relacionado con `tools`: el modelo no soporta tool calling.
+  final bool esHerramientasNoSoportadas;
+
+  /// Sin red, DNS caído o timeout.
+  final bool esSinConexion;
+
+  @override
+  String toString() => mensaje;
+}
+
+/// Una llamada a herramienta devuelta por el modelo.
+class NimToolCall {
+  const NimToolCall({
+    required this.id,
+    required this.nombre,
+    required this.argumentos,
+  });
+
+  final String id;
+  final String nombre;
+  final Map<String, dynamic> argumentos;
+}
+
+/// Respuesta final (sin tool calls) de `chat/completions`.
+class NimRespuesta {
+  const NimRespuesta({required this.contenido, this.toolCalls = const []});
+
+  final String contenido;
+  final List<NimToolCall> toolCalls;
+
+  bool get quiereHerramientas => toolCalls.isNotEmpty;
+}
+
+/// Cliente del API de NVIDIA NIM (compatible con OpenAI).
+///
+/// Base por defecto `https://integrate.api.nvidia.com/v1`, sobreescribible
+/// con `--dart-define=NVIDIA_NIM_BASE_URL=...`. La clave NUNCA se
+/// hardcodea: llega por constructor (ver
+/// [AiAssistantConfigService.crearCliente], que la toma de
+/// `--dart-define=NVIDIA_NIM_API_KEY` o del almacenamiento seguro).
+class NimClient {
+  NimClient({required this.apiKey, String? baseUrl})
+    : _baseUrl = NimClient.resolverBaseUrl(baseUrl);
+
+  static const String baseUrlPorDefecto = 'https://integrate.api.nvidia.com/v1';
+
+  /// Override opcional de compilación (proxies, endpoints propios).
+  static const String baseUrlDefinido = String.fromEnvironment(
+    'NVIDIA_NIM_BASE_URL',
+  );
+
+  static String resolverBaseUrl(String? baseUrl) {
+    final candidata = (baseUrl != null && baseUrl.isNotEmpty)
+        ? baseUrl
+        : baseUrlDefinido;
+    return candidata.isNotEmpty ? candidata : baseUrlPorDefecto;
+  }
+
+  final String apiKey;
+  final String _baseUrl;
+  final http.Client _http = http.Client();
+
+  /// Cierra el cliente HTTP subyacente.
+  void cerrar() => _http.close();
+
+  Map<String, String> get _headers => {
+    'Authorization': 'Bearer $apiKey',
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+  };
+
+  /// Catálogo de modelos (`GET /v1/models`), ordenado por id.
+  Future<List<NimModelo>> listarModelos() async {
+    http.Response resp;
+    try {
+      resp = await _http
+          .get(Uri.parse('$_baseUrl/models'), headers: _headers)
+          .timeout(const Duration(seconds: 30));
+    } on TimeoutException {
+      throw const NimException(
+        'NVIDIA NIM no respondió a tiempo. Revisa tu conexión.',
+        esSinConexion: true,
+      );
+    } catch (_) {
+      throw const NimException(
+        'No hay conexión con NVIDIA NIM. Revisa tu red e inténtalo de '
+        'nuevo.',
+        esSinConexion: true,
+      );
+    }
+    if (resp.statusCode != 200) {
+      throw _errorHttp(resp.statusCode, resp.body);
+    }
+    final dynamic decodificado;
+    try {
+      decodificado = jsonDecode(utf8.decode(resp.bodyBytes));
+    } catch (_) {
+      throw const NimException('La respuesta del catálogo llegó corrupta.');
+    }
+    final data = decodificado is Map<String, dynamic>
+        ? decodificado['data']
+        : null;
+    if (data is! List) return const [];
+    final modelos = <NimModelo>[];
+    for (final item in data) {
+      if (item is Map<String, dynamic>) {
+        final modelo = NimModelo.fromJson(item);
+        if (modelo.id.isNotEmpty) modelos.add(modelo);
+      }
+    }
+    modelos.sort((a, b) => a.id.compareTo(b.id));
+    return modelos;
+  }
+
+  /// Chat completo (no streaming). [herramientas] activan el tool calling.
+  Future<NimRespuesta> chat({
+    required String modelo,
+    required List<Map<String, dynamic>> mensajes,
+    List<Map<String, dynamic>>? herramientas,
+    double temperatura = 0.2,
+    int maxTokens = 1024,
+  }) async {
+    final cuerpo = <String, dynamic>{
+      'model': modelo,
+      'messages': mensajes,
+      'temperature': temperatura,
+      'max_tokens': maxTokens,
+      'stream': false,
+    };
+    if (herramientas != null && herramientas.isNotEmpty) {
+      cuerpo['tools'] = herramientas;
+      cuerpo['tool_choice'] = 'auto';
+    }
+    http.Response resp;
+    try {
+      resp = await _http
+          .post(
+            Uri.parse('$_baseUrl/chat/completions'),
+            headers: _headers,
+            body: jsonEncode(cuerpo),
+          )
+          .timeout(const Duration(seconds: 90));
+    } on TimeoutException {
+      throw const NimException(
+        'El modelo tardó demasiado en responder. Inténtalo de nuevo.',
+        esSinConexion: true,
+      );
+    } catch (_) {
+      throw const NimException(
+        'No hay conexión con NVIDIA NIM. Revisa tu red e inténtalo de '
+        'nuevo.',
+        esSinConexion: true,
+      );
+    }
+    if (resp.statusCode != 200) {
+      throw _errorHttp(resp.statusCode, resp.body);
+    }
+    final dynamic decodificado;
+    try {
+      decodificado = jsonDecode(utf8.decode(resp.bodyBytes));
+    } catch (_) {
+      throw const NimException('La respuesta del modelo llegó corrupta.');
+    }
+    return _parsearMensaje(decodificado);
+  }
+
+  /// Chat con streaming (SSE): emite deltas de contenido. Si la conexión
+  /// falla, el stream lanza [NimException] y el llamador decide la caída
+  /// transparente a respuesta completa.
+  Stream<String> chatStream({
+    required String modelo,
+    required List<Map<String, dynamic>> mensajes,
+    double temperatura = 0.2,
+    int maxTokens = 1024,
+  }) {
+    final request =
+        http.Request('POST', Uri.parse('$_baseUrl/chat/completions'))
+          ..headers.addAll(_headers)
+          ..body = jsonEncode({
+            'model': modelo,
+            'messages': mensajes,
+            'temperature': temperatura,
+            'max_tokens': maxTokens,
+            'stream': true,
+          });
+    return _streamDeltas(request);
+  }
+
+  Stream<String> _streamDeltas(http.Request request) async* {
+    http.StreamedResponse respuesta;
+    try {
+      respuesta = await _http
+          .send(request)
+          .timeout(const Duration(seconds: 30));
+    } on TimeoutException {
+      throw const NimException(
+        'NVIDIA NIM no respondió a tiempo. Revisa tu conexión.',
+        esSinConexion: true,
+      );
+    } catch (_) {
+      throw const NimException(
+        'No hay conexión con NVIDIA NIM. Revisa tu red e inténtalo de '
+        'nuevo.',
+        esSinConexion: true,
+      );
+    }
+    if (respuesta.statusCode != 200) {
+      final cuerpo = await respuesta.stream.bytesToString();
+      throw _errorHttp(respuesta.statusCode, cuerpo);
+    }
+    final lineas = respuesta.stream
+        .transform(utf8.decoder)
+        .transform(const LineSplitter());
+    try {
+      await for (final linea in lineas.timeout(const Duration(seconds: 60))) {
+        if (esLineaFin(linea)) return;
+        final delta = deltaDeLineaSse(linea);
+        if (delta != null && delta.isNotEmpty) yield delta;
+      }
+    } on TimeoutException {
+      throw const NimException(
+        'La respuesta se interrumpió a mitad. Inténtalo de nuevo.',
+        esSinConexion: true,
+      );
+    }
+  }
+
+  /// `true` si la línea SSE marca el fin (`data: [DONE]`).
+  static bool esLineaFin(String linea) {
+    final l = linea.trim();
+    if (!l.startsWith('data:')) return false;
+    return l.substring(5).trim() == '[DONE]';
+  }
+
+  /// Delta de contenido de una línea SSE (`data: {json}`); `null` si la
+  /// línea no es data o no trae delta de contenido. Pura y testeable.
+  static String? deltaDeLineaSse(String linea) {
+    final l = linea.trim();
+    if (!l.startsWith('data:')) return null;
+    final payload = l.substring(5).trim();
+    if (payload.isEmpty || payload == '[DONE]') return null;
+    try {
+      final decod = jsonDecode(payload);
+      if (decod is! Map<String, dynamic>) return null;
+      final choices = decod['choices'];
+      if (choices is! List || choices.isEmpty) return null;
+      final primero = choices.first;
+      if (primero is! Map<String, dynamic>) return null;
+      final delta = primero['delta'];
+      if (delta is! Map<String, dynamic>) return null;
+      final contenido = delta['content'];
+      return contenido is String ? contenido : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  NimRespuesta _parsearMensaje(dynamic decodificado) {
+    if (decodificado is! Map<String, dynamic>) {
+      throw const NimException('La respuesta del modelo llegó corrupta.');
+    }
+    final choices = decodificado['choices'];
+    if (choices is! List || choices.isEmpty) {
+      throw const NimException(
+        'El servicio devolvió una respuesta vacía. Inténtalo de nuevo.',
+      );
+    }
+    final message = (choices.first as Map<String, dynamic>)['message'];
+    if (message is! Map<String, dynamic>) {
+      throw const NimException('La respuesta del modelo llegó corrupta.');
+    }
+    final contenido = (message['content'] as String?) ?? '';
+    final calls = <NimToolCall>[];
+    final toolCalls = message['tool_calls'];
+    if (toolCalls is List) {
+      for (final item in toolCalls) {
+        if (item is! Map<String, dynamic>) continue;
+        final fn = item['function'];
+        if (fn is! Map<String, dynamic>) continue;
+        final nombre = (fn['name'] as String?)?.trim() ?? '';
+        if (nombre.isEmpty) continue;
+        calls.add(
+          NimToolCall(
+            id: (item['id'] as String?)?.trim() ?? '',
+            nombre: nombre,
+            argumentos: _argumentosDe(fn['arguments']),
+          ),
+        );
+      }
+    }
+    return NimRespuesta(contenido: contenido, toolCalls: calls);
+  }
+
+  static Map<String, dynamic> _argumentosDe(dynamic raw) {
+    if (raw is Map<String, dynamic>) return raw;
+    if (raw is String && raw.isNotEmpty) {
+      try {
+        final decod = jsonDecode(raw);
+        if (decod is Map<String, dynamic>) return decod;
+      } catch (_) {
+        return <String, dynamic>{};
+      }
+    }
+    return <String, dynamic>{};
+  }
+
+  NimException _errorHttp(int status, String cuerpo) {
+    final bajo = cuerpo.toLowerCase();
+    switch (status) {
+      case 400:
+        if (bajo.contains('tool')) {
+          return const NimException(
+            'El modelo elegido no admite herramientas. Usa el modo de '
+            'datos directo.',
+            statusCode: 400,
+            esHerramientasNoSoportadas: true,
+          );
+        }
+        return NimException(
+          'La solicitud fue rechazada por el servicio (400).',
+          statusCode: 400,
+        );
+      case 401:
+      case 403:
+        return const NimException(
+          'La clave de API de NVIDIA NIM no es válida o no tiene permisos. '
+          'Revísala en Ajustes → Asistente IA.',
+          statusCode: 401,
+        );
+      case 404:
+        return const NimException(
+          'El modelo guardado ya no existe (404). Abre el catálogo y elige '
+          'otro modelo.',
+          statusCode: 404,
+          esModeloInexistente: true,
+        );
+      case 429:
+        return const NimException(
+          'Demasiadas solicitudes al servicio. Espera un momento y '
+          'vuelve a intentar.',
+          statusCode: 429,
+        );
+      default:
+        if (status >= 500) {
+          return NimException(
+            'NVIDIA NIM no está disponible en este momento (error $status). '
+            'Inténtalo más tarde.',
+            statusCode: status,
+          );
+        }
+        return NimException(
+          'El servicio respondió con un error inesperado ($status).',
+          statusCode: status,
+        );
+    }
+  }
+}

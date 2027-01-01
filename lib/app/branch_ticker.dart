@@ -14,8 +14,8 @@ class BranchTickerScope extends InheritedWidget {
   /// Índice activo; 0 si no hay scope arriba (defensivo: rutas fuera
   /// del shell nunca usan [BranchTickerHost]).
   static int of(BuildContext context) {
-    final scope =
-        context.dependOnInheritedWidgetOfExactType<BranchTickerScope>();
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<BranchTickerScope>();
     return scope?.currentIndex ?? 0;
   }
 
@@ -36,11 +36,7 @@ class BranchTickerHost extends StatelessWidget {
   final int index;
   final Widget child;
 
-  const BranchTickerHost({
-    super.key,
-    required this.index,
-    required this.child,
-  });
+  const BranchTickerHost({super.key, required this.index, required this.child});
 
   @override
   Widget build(BuildContext context) {

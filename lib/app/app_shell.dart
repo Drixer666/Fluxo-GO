@@ -157,14 +157,25 @@ class _EditorialNavBar extends StatelessWidget {
                 onTap: () => onTap(3),
               ),
             ),
+            // Fase 5: acceso al Asistente IA (chat de solo lectura).
+            Expanded(
+              child: _NavItem(
+                icon: Icons.smart_toy_outlined,
+                selectedIcon: Icons.smart_toy_rounded,
+                label: 'Asistente',
+                selected: currentIndex == 4,
+                active: active,
+                onTap: () => onTap(4),
+              ),
+            ),
             Expanded(
               child: _NavItem(
                 icon: Icons.settings_outlined,
                 selectedIcon: Icons.settings_rounded,
                 label: 'Ajustes',
-                selected: currentIndex == 4,
+                selected: currentIndex == 5,
                 active: active,
-                onTap: () => onTap(4),
+                onTap: () => onTap(5),
               ),
             ),
             // Indicador discreto del estado de la nube (Paso 28).
@@ -223,17 +234,9 @@ class _IndicadorNube extends ConsumerWidget {
       case EstadoSyncEnum.sinSesion:
         return (Icons.cloud_off_rounded, const Color(0xFFB8AEA2), 'Local');
       case EstadoSyncEnum.idle:
-        return (
-          Icons.cloud_done_rounded,
-          AppTheme.accentGreen,
-          'Al día',
-        );
+        return (Icons.cloud_done_rounded, AppTheme.accentGreen, 'Al día');
       case EstadoSyncEnum.sincronizando:
-        return (
-          Icons.cloud_sync_rounded,
-          AppTheme.accentCyan,
-          'Sincronizando',
-        );
+        return (Icons.cloud_sync_rounded, AppTheme.accentCyan, 'Sincronizando');
       case EstadoSyncEnum.sincronizado:
         return (Icons.cloud_done_rounded, AppTheme.accentGreen, 'Sync');
       case EstadoSyncEnum.pendiente:
@@ -245,11 +248,7 @@ class _IndicadorNube extends ConsumerWidget {
       case EstadoSyncEnum.sinConexion:
         return (Icons.wifi_off_rounded, const Color(0xFFB8AEA2), 'Sin red');
       case EstadoSyncEnum.error:
-        return (
-          Icons.error_outline_rounded,
-          AppTheme.accentDanger,
-          'Error',
-        );
+        return (Icons.error_outline_rounded, AppTheme.accentDanger, 'Error');
     }
   }
 }
@@ -287,14 +286,22 @@ class _NavItem extends StatelessWidget {
               color: selected ? active : const Color(0xFFB8AEA2),
             ),
             const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                color: selected
-                    ? const Color(0xFFFFFDF8)
-                    : const Color(0xFFB8AEA2),
-                fontSize: 11,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+            // FittedBox + ellipsis: con 6 pestañas (Fase 5) las etiquetas
+            // largas ("Inventario", "Asistente") se encogen en vez de
+            // desbordar en pantallas angostas.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: selected
+                      ? const Color(0xFFFFFDF8)
+                      : const Color(0xFFB8AEA2),
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                ),
               ),
             ),
           ],

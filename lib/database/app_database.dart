@@ -377,6 +377,32 @@ class Backups extends Table {
 /// todo INSERT/UPDATE/DELETE sobre las 11 tablas sincronizables encola su
 /// operación. `createdAt` son milisegundos unix escritos por el trigger
 /// (entero crudo, sin depender del mapeo de fechas de Drift).
+/// Historial local del Asistente IA (Fase 5).
+///
+/// INTENCIONALMENTE NO SINCRIZADA: no tiene `remote_id`/`updated_at`/
+/// `deleted_at` ni triggers (mismo patrón que [Backups]). Son
+/// conversaciones desechables por dispositivo; el push/pull del motor de
+/// sync nunca la ve porque no está en las specs de datasource.
+class AiMessages extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// 'user' | 'assistant'.
+  TextColumn get role => text().withLength(min: 1, max: 16)();
+
+  /// Texto del mensaje (usuario o respuesta final del asistente).
+  TextColumn get content => text()();
+
+  /// Modelo NVIDIA NIM que generó la respuesta (solo en role='assistant').
+  TextColumn? get modelo => text().nullable()();
+
+  /// JSON con las fuentes usadas en la respuesta: nombres de herramientas
+  /// consultadas o 'snapshot'. Habilita el "Ver fuente de datos" de la UI.
+  TextColumn? get fuentes => text().nullable()();
+
+  DateTimeColumn get createdAt =>
+      dateTime().clientDefault(() => DateTime.now())();
+}
+
 class SyncQueue extends Table {
   IntColumn get id => integer().autoIncrement()();
 
@@ -435,6 +461,7 @@ class SyncMeta extends Table {
     GastosCaja,
     CarritosPausados,
     Backups,
+    AiMessages,
     SyncQueue,
     SyncMeta,
   ],
@@ -447,7 +474,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -549,6 +576,13 @@ class AppDatabase extends _$AppDatabase {
           'WHERE productos.id = items_venta.producto_id), 0)',
         );
         await _instalarEsquemaSync(m);
+      }
+      // v6 -> v7 (Fase 5): historial local del Asistente IA. No
+      // destructivo: tabla nueva que nace vacía. ai_messages NO se
+      // sincroniza (sin columnas de sync ni triggers), así que no se
+      // llama a _instalarEsquemaSync para ella.
+      if (oldVersion < 7) {
+        await m.createTable(aiMessages);
       }
     },
   );

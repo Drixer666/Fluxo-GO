@@ -1,6 +1,7 @@
 import 'package:fluxo_go/app/app_shell.dart';
 import 'package:fluxo_go/app/branch_ticker.dart';
 import 'package:fluxo_go/core/animation/app_transitions.dart';
+import 'package:fluxo_go/features/ai_assistant/presentation/pages/asistente_page.dart';
 import 'package:fluxo_go/features/backup/presentation/pages/backup_page.dart';
 import 'package:fluxo_go/features/cash_drawer/presentation/pages/caja_page.dart';
 import 'package:fluxo_go/features/customers/presentation/pages/clientes_page.dart';
@@ -25,47 +26,64 @@ final GoRouter appRouter = GoRouter(
       // Cada rama va envuelta en [BranchTickerHost] con su índice
       // estático: el Ticker de las pestañas ocultas se silencia.
       branches: [
-        StatefulShellBranch(routes: [
-          GoRoute(
-            path: '/pos',
-            builder: (context, state) =>
-                const BranchTickerHost(index: 0, child: PosPage()),
-          ),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(
-            path: '/caja',
-            builder: (context, state) =>
-                const BranchTickerHost(index: 1, child: CajaPage()),
-          ),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(
-            path: '/inventario',
-            builder: (context, state) =>
-                const BranchTickerHost(index: 2, child: InventarioPage()),
-          ),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(
-            path: '/clientes',
-            builder: (context, state) =>
-                const BranchTickerHost(index: 3, child: ClientesPage()),
-          ),
-        ]),
-        StatefulShellBranch(routes: [
-          GoRoute(
-            path: '/ajustes',
-            builder: (context, state) =>
-                const BranchTickerHost(index: 4, child: AjustesPage()),
-          ),
-        ]),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/pos',
+              builder: (context, state) =>
+                  const BranchTickerHost(index: 0, child: PosPage()),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/caja',
+              builder: (context, state) =>
+                  const BranchTickerHost(index: 1, child: CajaPage()),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/inventario',
+              builder: (context, state) =>
+                  const BranchTickerHost(index: 2, child: InventarioPage()),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/clientes',
+              builder: (context, state) =>
+                  const BranchTickerHost(index: 3, child: ClientesPage()),
+            ),
+          ],
+        ),
+        // Fase 5: Asistente IA (chat con los datos del negocio).
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/asistente',
+              builder: (context, state) =>
+                  const BranchTickerHost(index: 4, child: AsistentePage()),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/ajustes',
+              builder: (context, state) =>
+                  const BranchTickerHost(index: 5, child: AjustesPage()),
+            ),
+          ],
+        ),
       ],
     ),
-    GoRoute(
-      path: '/',
-      redirect: (context, state) => '/pos',
-    ),
+    GoRoute(path: '/', redirect: (context, state) => '/pos'),
     // Rutas full-screen con transición fluida (fade + slide sutil,
     // 220/200 ms) vía customSlidePage; instantáneas si el movimiento
     // está reducido (sistema o interruptor in-app).
@@ -106,9 +124,7 @@ final GoRouter appRouter = GoRouter(
       pageBuilder: (context, state) => customSlidePage(
         context: context,
         state: state,
-        child: DetalleVentaPage(
-          folio: state.pathParameters['folio']!,
-        ),
+        child: DetalleVentaPage(folio: state.pathParameters['folio']!),
       ),
     ),
     GoRoute(
