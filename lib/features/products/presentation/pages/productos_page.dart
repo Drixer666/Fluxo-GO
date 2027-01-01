@@ -608,8 +608,6 @@ class _ProductoFormDialogState extends State<_ProductoFormDialog> {
   double? _num(TextEditingController ctrl) =>
       double.tryParse(ctrl.text.trim().replaceAll(',', '.'));
 
-  int? _int(TextEditingController ctrl) => int.tryParse(ctrl.text.trim());
-
   void _guardar() {
     final codigo = _codigo.text.trim();
     final nombre = _nombre.text.trim();

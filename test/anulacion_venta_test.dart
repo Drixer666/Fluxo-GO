@@ -107,7 +107,7 @@ void main() {
     await db.close();
   });
 
-  ItemVenta itemArroz({required int cantidad, double subtotal = 21}) =>
+  ItemVenta itemArroz({required double cantidad, double subtotal = 21}) =>
       ItemVenta(
         productoId: productoId,
         nombreSnapshot: 'Arroz',
@@ -154,7 +154,7 @@ void main() {
     return row.id;
   }
 
-  Future<int> stockProducto() async {
+  Future<double> stockProducto() async {
     final row = await (db.select(db.productos)
           ..where((t) => t.id.equals(productoId)))
         .getSingle();

@@ -197,7 +197,7 @@ void main() {
       await db.close();
     });
 
-    ItemVenta item(int productoId, String nombre, int cantidad,
+    ItemVenta item(int productoId, String nombre, double cantidad,
             double subtotal) =>
         ItemVenta(
           productoId: productoId,

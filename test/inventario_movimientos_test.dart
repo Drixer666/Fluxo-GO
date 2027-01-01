@@ -39,7 +39,7 @@ void main() {
     await db.close();
   });
 
-  Future<Producto> crearProducto({int stock = 10}) {
+  Future<Producto> crearProducto({double stock = 10}) {
     return productos.crear(
       Producto(
         codigoBarras: '775200',
