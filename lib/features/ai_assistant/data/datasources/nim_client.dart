@@ -343,7 +343,7 @@ class NimClient {
             esHerramientasNoSoportadas: true,
           );
         }
-        return NimException(
+        return const NimException(
           'La solicitud fue rechazada por el servicio (400).',
           statusCode: 400,
         );

@@ -564,11 +564,13 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
                     ),
                   ),
                   TextButton(
-                    visualDensity: VisualDensity.compact,
                     onPressed: () => _verFuentes(m),
                     style: TextButton.styleFrom(
                       foregroundColor: AppTheme.darkTextSecondary,
                       textStyle: const TextStyle(fontSize: 11),
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 28),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     child: const Text('Ver fuente de datos'),
                   ),

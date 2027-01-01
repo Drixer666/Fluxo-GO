@@ -314,7 +314,7 @@ class BusinessDataContextService {
               ..where(
                 (t) =>
                     t.activo.equals(true) &
-                    t.stockActual.isSmallerOrEqualValue(t.stockMinimo),
+                    t.stockActual.isSmallerOrEqual(t.stockMinimo),
               )
               ..orderBy([(t) => OrderingTerm.asc(t.nombre)])
               ..limit(limite))
@@ -422,9 +422,9 @@ class BusinessDataContextService {
 
     final agregado = <int, Map<String, dynamic>>{};
     for (final item in items) {
+      // ventaId/productoId son no-nullables en el esquema (FK obligatoria).
       final ventaId = item.ventaId;
       final productoId = item.productoId;
-      if (ventaId == null || productoId == null) continue;
       if (!ventasPorId.containsKey(ventaId)) continue;
       final actual = agregado.putIfAbsent(productoId, () {
         final nombre = item.nombreSnapshot;
