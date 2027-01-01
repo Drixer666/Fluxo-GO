@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 // hide AuthException: colisiona con el del proyecto (core/errors);
 // este archivo lanza SIEMPRE el AuthException local.
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException;
@@ -11,12 +10,16 @@ import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/features/auth/domain/entities/estado_sesion.dart';
 import 'package:fluxo_go/features/auth/domain/repositories/auth_repository.dart';
 
-/// Implementación data del login del dueño: Google Sign-In →
-/// `supabase.auth.signInWithIdToken(provider: google, idToken: ...)`.
+/// Implementación data del login del dueño: **email OTP de Supabase**
+/// (código de 6 dígitos al correo — sin Google Cloud ni OAuth clients).
 ///
-/// Sin `SupabaseConfig.isConfigured` la clase no toca ninguna plataforma:
-/// emite [EstadoSesionEnum.noConfigurado] y las operaciones son no-op
-/// seguros (la app corre 100% local; el build de CI no lleva defines).
+/// Flujo: `signInWithOtp(email)` → el dueño teclea el código →
+/// `verifyOTP(email, token, type: OtpType.email)` → sesión viva →
+/// `user_id` pasa a gobernar la sincronización (RLS por dueño).
+///
+/// Sin `SupabaseConfig.isConfigured` la clase no toca la red: emite
+/// [EstadoSesionEnum.noConfigurado] y las operaciones son no-op seguros
+/// (la app corre 100% local; p. ej. builds de CI sin defines).
 class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl() {
     _arrancar();
@@ -29,8 +32,15 @@ class AuthRepositoryImpl implements AuthRepository {
       ? const EstadoSesion(estado: EstadoSesionEnum.cargando)
       : const EstadoSesion(estado: EstadoSesionEnum.noConfigurado);
 
-  bool _googleInicializado = false;
   StreamSubscription<AuthState>? _subSesion;
+
+  /// Correo con código OTP pendiente de verificación (null si no hay
+  /// flujo en curso). Lo usa el listener para no pisar el estado
+  /// `codigoEnviado` con eventos `null` de la sesión.
+  String? _emailPendiente;
+
+  static final RegExp _reEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+  static final RegExp _reCodigo = RegExp(r'^\d{6}$');
 
   @override
   EstadoSesion get estadoActual => _estado;
@@ -53,9 +63,8 @@ class AuthRepositoryImpl implements AuthRepository {
       _subSesion = client.auth.onAuthStateChange.listen(
         (event) {
           final session = event.session;
-          if (session == null) {
-            _emitir(const EstadoSesion(estado: EstadoSesionEnum.modoLocal));
-          } else {
+          if (session != null) {
+            _emailPendiente = null;
             _emitir(
               EstadoSesion(
                 estado: EstadoSesionEnum.autenticado,
@@ -63,6 +72,18 @@ class AuthRepositoryImpl implements AuthRepository {
                 userId: session.user.id,
               ),
             );
+          } else if (_emailPendiente != null) {
+            // Flujo OTP en curso: un evento sin sesión NO debe borrar
+            // el paso "código enviado".
+            _emitir(
+              EstadoSesion(
+                estado: EstadoSesionEnum.codigoEnviado,
+                email: _emailPendiente,
+                error: _estado.error,
+              ),
+            );
+          } else {
+            _emitir(const EstadoSesion(estado: EstadoSesionEnum.modoLocal));
           }
         },
         onError: (Object e) {
@@ -83,8 +104,7 @@ class AuthRepositoryImpl implements AuthRepository {
         _emitir(const EstadoSesion(estado: EstadoSesionEnum.modoLocal));
       }
     } catch (e) {
-      // Supabase.initialize no ocurrió (no debería con isConfigured,
-      // pero-defensivo): modo local sin ruido.
+      // Supabase.initialize no ocurrió (defensivo): modo local sin ruido.
       debugPrint('AuthRepository: Supabase no disponible: $e');
       _emitir(
         const EstadoSesion(
@@ -95,48 +115,49 @@ class AuthRepositoryImpl implements AuthRepository {
     }
   }
 
-  /// `GoogleSignIn.instance.initialize` exactamente una vez por proceso
-  /// (requisito del plugin 7.x) antes de cualquier otro método.
-  Future<void> _asegurarGoogle() async {
-    if (_googleInicializado) return;
-    _googleInicializado = true;
-    await GoogleSignIn.instance.initialize(
-      serverClientId: SupabaseConfig.hasGoogleClientId
-          ? SupabaseConfig.googleWebClientId
-          : null,
-    );
-  }
-
   @override
-  Future<EstadoSesion> iniciarSesionGoogle() async {
+  Future<void> enviarCodigoLogin(String email) async {
     if (!SupabaseConfig.isConfigured) {
       throw AuthException(
         'La sincronización no está configurada en esta build '
         '(faltan --dart-define SUPABASE_URL/SUPABASE_ANON_KEY)',
       );
     }
-    await _asegurarGoogle();
-    try {
-      final account = await GoogleSignIn.instance.authenticate();
-      final idToken = account.authentication.idToken;
-      if (idToken == null || idToken.isEmpty) {
-        throw AuthException(
-          'Google no devolvió idToken (revisa el OAuth client web '
-          'y el SHA-1 del keystore en Google Cloud)',
-        );
-      }
-      await Supabase.instance.client.auth.signInWithIdToken(
-        provider: OAuthProvider.google,
-        idToken: idToken,
+    final correo = email.trim().toLowerCase();
+    if (!_reEmail.hasMatch(correo)) {
+      _emitir(
+        EstadoSesion(
+          estado: EstadoSesionEnum.error,
+          email: correo,
+          error: 'Escribe un correo válido.',
+        ),
       );
-      return _estado;
+      throw AuthException('Escribe un correo válido.');
+    }
+    _emailPendiente = correo;
+    _emitir(
+      EstadoSesion(estado: EstadoSesionEnum.cargando, email: correo),
+    );
+    try {
+      await Supabase.instance.client.auth.signInWithOtp(
+        email: correo,
+        shouldCreateUser: true,
+      );
+      _emitir(
+        EstadoSesion(
+          estado: EstadoSesionEnum.codigoEnviado,
+          email: correo,
+        ),
+      );
     } on AuthException {
       rethrow;
     } catch (e) {
-      final msg = _mensajeAmigable(e);
+      _emailPendiente = null;
+      final msg = _mensajeAmigable(e, esEnvio: true);
       _emitir(
-        _estado.copyWith(
+        EstadoSesion(
           estado: EstadoSesionEnum.error,
+          email: correo,
           error: msg,
         ),
       );
@@ -145,33 +166,121 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<void> cerrarSesion() async {
-    if (!SupabaseConfig.isConfigured) return;
-    try {
-      // signOut exige haber inicializado; si nunca hubo login, no-op.
-      if (_googleInicializado) await GoogleSignIn.instance.signOut();
-    } catch (e) {
-      debugPrint('AuthRepository: signOut Google omitido: $e');
+  Future<EstadoSesion> verificarCodigoLogin(
+    String email,
+    String codigo,
+  ) async {
+    if (!SupabaseConfig.isConfigured) {
+      throw AuthException(
+        'La sincronización no está configurada en esta build '
+        '(faltan --dart-define SUPABASE_URL/SUPABASE_ANON_KEY)',
+      );
     }
+    final correo = email.trim().toLowerCase();
+    final token = codigo.trim();
+    if (!_reCodigo.hasMatch(token)) {
+      _emailPendiente = correo;
+      _emitir(
+        EstadoSesion(
+          estado: EstadoSesionEnum.codigoEnviado,
+          email: correo,
+          error: 'El código debe tener 6 dígitos.',
+        ),
+      );
+      return _estado;
+    }
+    _emailPendiente = correo;
+    try {
+      final response = await Supabase.instance.client.auth.verifyOTP(
+        email: correo,
+        token: token,
+        type: OtpType.email,
+      );
+      final user = response.user ?? response.session?.user;
+      if (user == null) {
+        throw AuthException('Supabase no devolvió una sesión válida.');
+      }
+      _emailPendiente = null;
+      _emitir(
+        EstadoSesion(
+          estado: EstadoSesionEnum.autenticado,
+          email: user.email ?? correo,
+          userId: user.id,
+        ),
+      );
+      return _estado;
+    } on AuthException catch (e) {
+      // Mensaje local (config/red): se queda en codigoEnviado para reintentar.
+      _emitir(
+        EstadoSesion(
+          estado: EstadoSesionEnum.codigoEnviado,
+          email: correo,
+          error: e.message,
+        ),
+      );
+      return _estado;
+    } catch (e) {
+      final msg = _mensajeAmigable(e, esEnvio: false);
+      _emitir(
+        EstadoSesion(
+          estado: EstadoSesionEnum.codigoEnviado,
+          email: correo,
+          error: msg,
+        ),
+      );
+      return _estado;
+    }
+  }
+
+  @override
+  Future<void> cancelarEnvio() async {
+    _emailPendiente = null;
+    _emitir(
+      SupabaseConfig.isConfigured
+          ? const EstadoSesion(estado: EstadoSesionEnum.modoLocal)
+          : const EstadoSesion(estado: EstadoSesionEnum.noConfigurado),
+    );
+  }
+
+  @override
+  Future<void> cerrarSesion() async {
+    _emailPendiente = null;
+    if (!SupabaseConfig.isConfigured) return;
     try {
       await Supabase.instance.client.auth.signOut();
     } catch (e) {
       debugPrint('AuthRepository: signOut Supabase omitido: $e');
     }
-    // onAuthStateChange emitirá modoLocal; no-op defensivo por si no:
+    // onAuthStateChange emitirá modoLocal; emisión defensiva por si no:
     _emitir(const EstadoSesion(estado: EstadoSesionEnum.modoLocal));
   }
 
-  String _mensajeAmigable(Object e) {
-    final s = e.toString();
-    if (s.contains('canceled') || s.contains('cancelled')) {
-      return 'Inicio de sesión cancelado';
+  String _mensajeAmigable(Object e, {required bool esEnvio}) {
+    final s = e.toString().toLowerCase();
+    if (s.contains('rate') || s.contains('too many') || s.contains('429')) {
+      return esEnvio
+          ? 'Demasiados códigos pedidos. Espera un minuto e inténtalo otra vez.'
+          : 'Demasiados intentos. Espera un minuto y pide un código nuevo.';
     }
-    if (s.contains('network') || s.contains('SocketException')) {
-      return 'Sin conexión: no se pudo contactar a Google/Supabase';
+    if (s.contains('expired') || s.contains('otp_expired')) {
+      return 'El código expiró. Pide uno nuevo.';
     }
-    if (s.length > 160) return 'Error de autenticación (ver logs)';
-    return 'Error de autenticación: $s';
+    if (s.contains('invalid') && (s.contains('token') || s.contains('otp'))) {
+      return 'Código incorrecto. Revisa tu correo e inténtalo otra vez.';
+    }
+    if (s.contains('invalid email') || s.contains('email address')) {
+      return 'Escribe un correo válido.';
+    }
+    if (s.contains('network') ||
+        s.contains('socket') ||
+        s.contains('failed host') ||
+        s.contains('connection')) {
+      return 'Sin conexión: no se pudo contactar a Supabase.';
+    }
+    if (esEnvio) {
+      return 'No se pudo enviar el código. Inténtalo de nuevo.';
+    }
+    return 'No se pudo verificar el código. Inténtalo de nuevo.';
   }
 
   /// Libera la suscripción de sesiones y el controller de estado.

@@ -5,7 +5,7 @@ import 'package:fluxo_go/features/auth/domain/repositories/auth_repository.dart'
 ///
 /// La UI (Ajustes) gestiona el diálogo previo: si hay cambios pendientes
 /// en la cola de sync, avisa y ofrece sincronizar antes; al confirmar,
-/// este usecase cierra la sesión (Google + Supabase) y limpia la base
+/// este usecase cierra la sesión (Supabase) y limpia la base
 /// local de datos de negocio + cola + `last_sync_at` (los usuarios PIN
 /// locales, los métodos de pago y el registro de backups se conservan:
 /// son infraestructura del dispositivo, el bootstrap del primer usuario

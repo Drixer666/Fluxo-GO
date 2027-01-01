@@ -17,7 +17,7 @@
 --   movimientos_stock, cortes_caja.
 -- NO replicadas (decisión documentada):
 --   * usuarios     — contiene pinHash (secreto local); el dueño se
---                    autentica vía Google/Supabase, los usuarios PIN son
+--                    autentica vía email OTP de Supabase; los usuarios PIN son
 --                    locales y no viajan a la nube.
 --   * metodos_pago — catálogo estático idéntico en toda instalación.
 --   * backups      — registros de archivos locales del dispositivo.

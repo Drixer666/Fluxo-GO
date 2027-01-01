@@ -395,14 +395,35 @@ class _ReduceMotionCardState extends State<_ReduceMotionCard> {
 /// Tarjeta de sincronización con la nube (Paso 28, solo dueño).
 ///
 /// Sin `--dart-define` de Supabase muestra el estado "no configurada"
-/// (la app sigue 100% local). Con configuración: login con Google,
-/// estado del sync, última sincronización, sincronizar ahora, vinculación
-/// de datos locales y cierre de sesión (avisando si hay pendientes).
-class _SyncCard extends ConsumerWidget {
-  const _SyncCard();
+/// (la app sigue 100% local). Con configuración: **login por email OTP**
+/// (código de 6 dígitos al correo — Fase 29, sin Google Cloud), estado
+/// del sync, última sincronización, sincronizar ahora, vinculación de
+/// datos locales y cierre de sesión (avisando si hay pendientes).
+class _SyncCard extends ConsumerStatefulWidget {
+  const _SyncCard({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SyncCard> createState() => _SyncCardState();
+}
+
+class _SyncCardState extends ConsumerState<_SyncCard> {
+  final TextEditingController _emailCtrl = TextEditingController();
+  final TextEditingController _codigoCtrl = TextEditingController();
+
+  /// Paso local del formulario OTP: true tras enviar el código (se
+  /// combina con el estado del repositorio para no perder el paso si
+  /// un reenvío falla). Se limpia al autenticar/cancelar.
+  bool _mostrarCodigo = false;
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _codigoCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     if (!SupabaseConfig.isConfigured) {
       return const GlassCard(
         child: Padding(
@@ -426,7 +447,7 @@ class _SyncCard extends ConsumerWidget {
                     Text(
                       'No configurada en esta build. Se activa al compilar '
                       'con --dart-define=SUPABASE_URL=… '
-                      'SUPABASE_ANON_KEY=… GOOGLE_WEB_CLIENT_ID=…',
+                      'SUPABASE_ANON_KEY=…',
                       style: TextStyle(
                         color: Colors.white38,
                         fontSize: 11,
@@ -506,38 +527,7 @@ class _SyncCard extends ConsumerWidget {
             ],
             const SizedBox(height: 10),
             if (!sesion.autenticado)
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: sesion.estado == EstadoSesionEnum.cargando
-                    ? const Center(
-                        child: SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2.4),
-                        ),
-                      )
-                    : GlassButton(
-                        onPressed: () => ref
-                            .read(authStateProvider.notifier)
-                            .loginGoogle(),
-                        color: AppTheme.accentGreen,
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.g_mobiledata_rounded, size: 28),
-                            SizedBox(width: 6),
-                            Text(
-                              'Iniciar sesión con Google',
-                              style: TextStyle(
-                                color: Colors.black,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-              )
+              _seccionSinSesion(sesion)
             else ...[
               Row(
                 children: [
@@ -595,6 +585,210 @@ class _SyncCard extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+
+  // =========================================================================
+  // Login por email OTP (Fase 29): correo → código de 6 dígitos
+  // =========================================================================
+
+  String _correoParaVerificar(EstadoSesion sesion) {
+    final delEstado = sesion.email?.trim() ?? '';
+    if (delEstado.isNotEmpty) return delEstado;
+    return _emailCtrl.text.trim();
+  }
+
+  Future<void> _enviarCodigo() async {
+    final ok = await ref
+        .read(authStateProvider.notifier)
+        .enviarCodigo(_emailCtrl.text);
+    if (!mounted || !ok) return;
+    setState(() {
+      _mostrarCodigo = true;
+      _codigoCtrl.clear();
+    });
+  }
+
+  Future<void> _verificarCodigo(EstadoSesion sesion) async {
+    final ok = await ref
+        .read(authStateProvider.notifier)
+        .verificarCodigo(
+          _correoParaVerificar(sesion),
+          _codigoCtrl.text.trim(),
+        );
+    if (!mounted) return;
+    if (ok) {
+      setState(() {
+        _mostrarCodigo = false;
+        _codigoCtrl.clear();
+      });
+    }
+  }
+
+  Future<void> _cancelarEnvio() async {
+    await ref.read(authStateProvider.notifier).cancelarEnvio();
+    if (!mounted) return;
+    setState(() {
+      _mostrarCodigo = false;
+      _codigoCtrl.clear();
+    });
+  }
+
+  /// Sección sin sesión: formulario de correo o de código según el paso.
+  Widget _seccionSinSesion(EstadoSesion sesion) {
+    final cargando = sesion.estado == EstadoSesionEnum.cargando;
+    final mostrarCodigo =
+        _mostrarCodigo || sesion.estado == EstadoSesionEnum.codigoEnviado;
+    final correo = _correoParaVerificar(sesion);
+    final codigoValido = RegExp(r'^\d{6}$').hasMatch(_codigoCtrl.text.trim());
+
+    final decoracion = InputDecoration(
+      filled: true,
+      fillColor: Colors.white.withValues(alpha: 0.06),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!mostrarCodigo) ...[
+          const Text(
+            'Ingresa tu correo. Te enviaremos un código de 6 dígitos '
+            'para entrar (sin contraseña).',
+            style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.35),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _emailCtrl,
+            enabled: !cargando,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.send,
+            style: const TextStyle(color: Colors.white, fontSize: 14),
+            decoration: decoracion.copyWith(
+              labelText: 'Correo electrónico',
+              labelStyle: const TextStyle(color: Colors.white54, fontSize: 12),
+              hintText: 'tu@correo.com',
+              hintStyle: const TextStyle(color: Colors.white24),
+              prefixIcon: const Icon(
+                Icons.mail_outline_rounded,
+                color: Colors.white38,
+                size: 20,
+              ),
+            ),
+            onSubmitted: (_) {
+              if (!cargando) _enviarCodigo();
+            },
+          ),
+        ] else ...[
+          Text(
+            'Código enviado a $correo',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Revisa tu bandeja (y la carpeta de spam) y escribe el código '
+            'de 6 dígitos.',
+            style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.35),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _codigoCtrl,
+            enabled: !cargando,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            maxLength: 6,
+            textAlign: TextAlign.center,
+            onChanged: (_) => setState(() {}),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 6,
+            ),
+            decoration: decoracion.copyWith(
+              counterText: '',
+              labelText: 'Código de 6 dígitos',
+              labelStyle: const TextStyle(color: Colors.white54, fontSize: 12),
+              prefixIcon: const Icon(
+                Icons.pin_rounded,
+                color: Colors.white38,
+                size: 20,
+              ),
+            ),
+            onSubmitted: (_) {
+              if (!cargando && codigoValido) _verificarCodigo(sesion);
+            },
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              TextButton.icon(
+                onPressed: cargando ? null : _enviarCodigo,
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: const Text('Reenviar código'),
+              ),
+              TextButton.icon(
+                onPressed: cargando ? null : _cancelarEnvio,
+                icon: const Icon(Icons.edit_rounded, size: 16),
+                label: const Text('Cambiar correo'),
+              ),
+            ],
+          ),
+        ],
+        if (sesion.error != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            sesion.error!,
+            style: const TextStyle(
+              color: AppTheme.accentDanger,
+              fontSize: 11,
+              height: 1.3,
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 44,
+          child: cargando
+              ? const Center(
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.4),
+                  ),
+                )
+              : FilledButton.icon(
+                  onPressed: mostrarCodigo
+                      ? (codigoValido ? () => _verificarCodigo(sesion) : null)
+                      : _enviarCodigo,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.accentGreen,
+                    foregroundColor: Colors.black,
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  icon: Icon(
+                    mostrarCodigo
+                        ? Icons.verified_rounded
+                        : Icons.mark_email_unread_rounded,
+                    size: 20,
+                  ),
+                  label: Text(
+                    mostrarCodigo
+                        ? 'Verificar y entrar'
+                        : 'Enviar código a mi correo',
+                  ),
+                ),
+        ),
+      ],
     );
   }
 

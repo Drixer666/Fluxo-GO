@@ -9,7 +9,7 @@ import 'package:fluxo_go/features/auth/domain/repositories/auth_repository.dart'
 import 'package:fluxo_go/features/sync/domain/repositories/sync_repository.dart';
 
 /// Disparadores del sync offline-first (Paso 28):
-/// * tras iniciar sesión con Google (vinculación o ciclo normal);
+/// * tras iniciar sesión por email OTP (vinculación o ciclo normal);
 /// * al reanudar la app (`AppLifecycleState.resumed`);
 /// * al recuperar conexión (`connectivity_plus`);
 /// * debounce tras cambios locales: temporizador cada 20 s que revisa

@@ -2,7 +2,7 @@
 ///
 /// La app es offline-first: [modoLocal] y [noConfigurado] son estados
 /// plenamente operativos — todo el POS funciona sin cuenta. La sesión de
-/// Google/Supabase solo habilita la sincronización con la nube.
+/// Supabase (email OTP) solo habilita la sincronización con la nube.
 enum EstadoSesionEnum {
   /// Sin `--dart-define` de Supabase: la nube no existe en esta build.
   noConfigurado,
@@ -11,13 +11,17 @@ enum EstadoSesionEnum {
   /// offline).
   modoLocal,
 
-  /// Consultando la sesión guardada / intercambiando credenciales.
+  /// Consultando la sesión guardada / enviando o verificando el código.
   cargando,
 
-  /// Dueño autenticado con Google (sesión Supabase viva).
+  /// Código de 6 dígitos enviado al email; esperando que el dueño lo
+  /// teclee para verificar (login por email OTP de Supabase).
+  codigoEnviado,
+
+  /// Dueño autenticado (sesión Supabase viva).
   autenticado,
 
-  /// Error de red/configuración/Google (reintenta disponible).
+  /// Error de red/configuración/correo (reintenta disponible).
   error,
 }
 
@@ -31,7 +35,7 @@ class EstadoSesion {
 
   final EstadoSesionEnum estado;
 
-  /// Email de la cuenta Google vinculada (cuando [autenticado]).
+  /// Email de la cuenta vinculada (cuando [autenticado]).
   final String? email;
 
   /// `auth.users.id` de Supabase (user_id de todas las filas sync).
