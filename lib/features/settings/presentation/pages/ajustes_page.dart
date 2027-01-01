@@ -400,7 +400,7 @@ class _ReduceMotionCardState extends State<_ReduceMotionCard> {
 /// del sync, última sincronización, sincronizar ahora, vinculación de
 /// datos locales y cierre de sesión (avisando si hay pendientes).
 class _SyncCard extends ConsumerStatefulWidget {
-  const _SyncCard({super.key});
+  const _SyncCard();
 
   @override
   ConsumerState<_SyncCard> createState() => _SyncCardState();
