@@ -8,6 +8,7 @@ import 'package:fluxo_go/features/customers/presentation/providers/cliente_provi
 import 'package:fluxo_go/features/sales/domain/entities/venta.dart';
 import 'package:fluxo_go/features/sales/domain/services/ticket_generator.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
+import 'package:fluxo_go/features/settings/presentation/providers/negocio_providers.dart';
 import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
 import 'package:fluxo_go/features/users/presentation/widgets/pin_dialog.dart';
 import 'package:share_plus/share_plus.dart';
@@ -125,10 +126,13 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
   Future<void> _compartir() async {
     final venta = _venta;
     if (venta == null) return;
+    final negocioTicket = ref.read(negocioConfigProvider).valueOrNull;
     final ticket = TicketGenerator.generar(
       venta: venta,
       nombreCliente: _nombreCliente,
       nombreCajero: _nombreCajero,
+      nombreNegocio: negocioTicket?.nombre,
+      telefonoNegocio: negocioTicket?.telefono,
     );
     try {
       HapticFeedback.lightImpact();

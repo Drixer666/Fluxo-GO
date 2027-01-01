@@ -21,11 +21,17 @@ class TicketGenerator {
   ///
   /// [nombreCliente], [nombreCajero] y [nombreCaja] son opcionales:
   /// las líneas correspondientes se omiten si llegan nulas/vacías.
+  ///
+  /// [nombreNegocio] / [telefonoNegocio] vienen de la configuración del
+  /// negocio (Fase 1): si hay nombre reemplaza al encabezado «FLUXO GO»
+  /// y el teléfono se imprime debajo. Sin datos, comportamiento clásico.
   static String generar({
     required Venta venta,
     String? nombreCliente,
     String? nombreCajero,
     String? nombreCaja,
+    String? nombreNegocio,
+    String? telefonoNegocio,
   }) {
     final b = StringBuffer();
     void linea([String txt = '']) => b.writeln(txt);
@@ -33,7 +39,10 @@ class TicketGenerator {
     void fino() => linea('-' * ancho);
 
     separador();
-    linea(_centro('FLUXO GO'));
+    linea(_centro(_noVacio(nombreNegocio) ? nombreNegocio! : 'FLUXO GO'));
+    if (_noVacio(telefonoNegocio)) {
+      linea(_centro('Tel.: ${telefonoNegocio!.trim()}'));
+    }
     linea(_centro(venta.tipo == 'fiado' ? 'Comprobante de fiado' : 'Comprobante de venta'));
     if (venta.estaAnulada) {
       linea(_centro('** VENTA ANULADA **'));

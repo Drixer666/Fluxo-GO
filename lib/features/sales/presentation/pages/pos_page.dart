@@ -14,6 +14,7 @@ import 'package:fluxo_go/features/cash_drawer/presentation/providers/caja_provid
 import 'package:fluxo_go/features/products/presentation/providers/producto_providers.dart';
 import 'package:fluxo_go/features/sales/domain/services/ticket_generator.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
+import 'package:fluxo_go/features/settings/presentation/providers/negocio_providers.dart';
 import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
@@ -445,11 +446,15 @@ class _PosPageState extends ConsumerState<PosPage> {
       if (!mounted) return;
       final nombreCajero = await _nombreUsuario(turnoUsuarioId);
       if (!mounted) return;
+      final negocioTicket =
+          ref.read(negocioConfigProvider).valueOrNull;
       final ticket = TicketGenerator.generar(
         venta: venta,
         nombreCliente: _clienteSeleccionado?.nombre,
         nombreCajero: nombreCajero,
         nombreCaja: turno.nombre,
+        nombreNegocio: negocioTicket?.nombre,
+        telefonoNegocio: negocioTicket?.telefono,
       );
       await _mostrarDialogoTicket(
         folio: folio,

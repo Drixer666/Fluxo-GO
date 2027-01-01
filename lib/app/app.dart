@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/app/routes/app_routes.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
+import 'package:fluxo_go/core/utils/currency.dart';
+import 'package:fluxo_go/features/settings/presentation/pages/onboarding_page.dart';
+import 'package:fluxo_go/features/settings/presentation/providers/negocio_providers.dart';
 import 'package:fluxo_go/features/sync/data/sync_service.dart';
 import 'package:fluxo_go/features/sync/presentation/providers/sync_providers.dart';
 
@@ -43,6 +46,13 @@ class _FluxoGoAppState extends ConsumerState<FluxoGoApp> {
   Widget build(BuildContext context) {
     // Monta los efectos post-pull (invalidación de providers).
     ref.watch(syncEfectosProvider);
+    // Configuración del negocio (Fase 1): aplica el símbolo de moneda y
+    // muestra el onboarding la primera vez (mientras no esté configurada).
+    ref.listen(negocioConfigProvider, (_, next) {
+      final cfg = next.valueOrNull;
+      if (cfg != null) CurrencyUtils.setSimbolo(cfg.simboloMoneda);
+    });
+    final negocio = ref.watch(negocioConfigProvider).valueOrNull;
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: FluxoThemeMode.notifier,
       builder: (context, mode, _) => MaterialApp.router(
@@ -52,6 +62,13 @@ class _FluxoGoAppState extends ConsumerState<FluxoGoApp> {
         darkTheme: AppTheme.dark,
         themeMode: mode,
         routerConfig: appRouter,
+        builder: (context, child) => Stack(
+          children: [
+            if (child != null) child,
+            if (negocio != null && !negocio.configurada)
+              Positioned.fill(child: OnboardingPage(initial: negocio)),
+          ],
+        ),
       ),
     );
   }

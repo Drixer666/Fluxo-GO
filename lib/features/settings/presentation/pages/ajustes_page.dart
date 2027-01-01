@@ -8,6 +8,8 @@ import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/features/auth/domain/entities/estado_sesion.dart';
 import 'package:fluxo_go/features/auth/domain/usecases/cerrar_sesion.dart';
 import 'package:fluxo_go/features/auth/presentation/providers/auth_providers.dart';
+import 'package:fluxo_go/features/settings/presentation/providers/negocio_providers.dart';
+import 'package:fluxo_go/features/settings/presentation/widgets/negocio_config_form.dart';
 import 'package:fluxo_go/features/sync/domain/entities/estado_sync.dart';
 import 'package:fluxo_go/features/sync/presentation/providers/sync_providers.dart';
 import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
@@ -165,6 +167,8 @@ class AjustesPage extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                   const _SyncCard(),
+                  const SizedBox(height: 16),
+                  const _NegocioCard(),
                   const SizedBox(height: 16),
                   const _ThemeModeCard(),
                   const SizedBox(height: 10),
@@ -388,6 +392,68 @@ class _ReduceMotionCardState extends State<_ReduceMotionCard> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Tarjeta de datos del negocio (Fase 1): nombre, moneda, teléfono y
+/// logo. Es la misma configuración que pide el onboarding la primera
+/// vez; aquí se edita después. Persiste en Drift y sincroniza.
+class _NegocioCard extends ConsumerWidget {
+  const _NegocioCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final negocio = ref.watch(negocioConfigProvider);
+    return GlassCard(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.store_rounded, color: cs.primary, size: 22),
+                const SizedBox(width: 8),
+                Text(
+                  'Datos del negocio',
+                  style: TextStyle(
+                    color: cs.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            negocio.when(
+              loading: () => const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: CircularProgressIndicator(strokeWidth: 2.4),
+                ),
+              ),
+              error: (e, _) => Text(
+                'No se pudo cargar la configuración del negocio.',
+                style: TextStyle(color: cs.error, fontSize: 12),
+              ),
+              data: (cfg) => NegocioConfigForm(
+                key: ValueKey(
+                  '${cfg.nombre}|${cfg.simboloMoneda}|${cfg.codigoMoneda}|'
+                  '${cfg.telefono}|${cfg.logoRuta}',
+                ),
+                initial: cfg,
+                onGuardar: (config) async {
+                  await ref
+                      .read(negocioConfigDatasourceProvider)
+                      .guardar(config);
+                  ref.invalidate(negocioConfigProvider);
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
