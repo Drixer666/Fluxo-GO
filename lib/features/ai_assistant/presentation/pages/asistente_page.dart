@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:fluxo_go/core/animation/app_background.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/features/ai_assistant/data/datasources/nim_client.dart';
 import 'package:fluxo_go/features/ai_assistant/data/services/ai_chat_service.dart';

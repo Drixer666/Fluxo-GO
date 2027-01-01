@@ -1,6 +1,7 @@
-// OrderingTerm para ordenamientos; BooleanExpressionOperators para el
-// `.not()` de expresiones booleanas (drift no tiene `notEquals`).
-import 'package:drift/drift.dart' show BooleanExpressionOperators, OrderingTerm;
+// Import completo: las extensiones de drift (.like, .equals().not(),
+// .isSmallerOrEqualValue, OrderingTerm…) necesitan estar en scope; un
+// `show` parcial las ocultaba.
+import 'package:drift/drift.dart';
 
 import 'package:fluxo_go/database/app_database.dart' as db;
 import 'package:fluxo_go/features/reports/data/datasources/reporte_local_datasource.dart';
