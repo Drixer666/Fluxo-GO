@@ -263,7 +263,14 @@ class AuthRepositoryImpl implements AuthRepository {
         s.contains('socket') ||
         s.contains('failed host') ||
         s.contains('connection')) {
-      return 'Sin conexión: no se pudo contactar a Supabase.';
+      // Detalle técnico breve para diagnosticar al instante (DNS, TLS,
+      // timeout…): el dueño puede capturarlo sin exponer credenciales.
+      final detalle = e.toString().replaceAll('\n', ' ').trim();
+      final corto = detalle.length <= 120
+          ? detalle
+          : '${detalle.substring(0, 120)}…';
+      return 'Sin conexión: no se pudo contactar a Supabase ($corto). '
+          'Prueba con datos móviles o revisa el DNS del teléfono.';
     }
     if (esEnvio) {
       return 'No se pudo enviar el código. Inténtalo de nuevo.';

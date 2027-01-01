@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:fluxo_go/app/app.dart';
 import 'package:fluxo_go/core/animation/motion_prefs.dart';
 import 'package:fluxo_go/core/config/supabase_config.dart';
+import 'package:fluxo_go/core/net/supabase_http_client.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 
 Future<void> main() async {
@@ -22,6 +23,10 @@ Future<void> main() async {
       // anonKey está deprecado en supabase_flutter 2.18+; la clave
       // anon clásica funciona igual como publishableKey.
       publishableKey: SupabaseConfig.supabaseAnonKey,
+      // Respaldo de DNS independiente (DoH) para teléfonos con DNS
+      // roto/filtrado: OTP, sync, storage y functions dejan de morir
+      // con "Sin conexión" (mismo patrón probado del cliente NIM).
+      httpClient: supabaseHttpClientConDoh(),
     );
   }
   // Contenedor de Riverpod como único sistema DI / estado de la app.
