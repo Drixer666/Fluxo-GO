@@ -120,50 +120,64 @@ class _EditorialNavBar extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _NavItem(
-                icon: Icons.point_of_sale_outlined,
-                selectedIcon: Icons.point_of_sale_rounded,
-                label: 'POS',
-                selected: currentIndex == 0,
-                active: activo,
-                isDark: isDark,
-                onTap: () => onTap(0),
+              // Flexible + FittedBox (dentro de _NavItem): los ítems se
+              // distribuyen uniformes y "Inventario" se encoge en
+              // pantallas angostas en vez de desbordar (smoke test
+              // 360x640).
+              Flexible(
+                child: _NavItem(
+                  icon: Icons.point_of_sale_outlined,
+                  selectedIcon: Icons.point_of_sale_rounded,
+                  label: 'POS',
+                  selected: currentIndex == 0,
+                  active: activo,
+                  isDark: isDark,
+                  onTap: () => onTap(0),
+                ),
               ),
-              _NavItem(
-                icon: Icons.account_balance_wallet_outlined,
-                selectedIcon: Icons.account_balance_wallet_rounded,
-                label: 'Caja',
-                selected: currentIndex == 1,
-                active: activo,
-                isDark: isDark,
-                onTap: () => onTap(1),
+              Flexible(
+                child: _NavItem(
+                  icon: Icons.account_balance_wallet_outlined,
+                  selectedIcon: Icons.account_balance_wallet_rounded,
+                  label: 'Caja',
+                  selected: currentIndex == 1,
+                  active: activo,
+                  isDark: isDark,
+                  onTap: () => onTap(1),
+                ),
               ),
-              _NavItem(
-                icon: Icons.inventory_2_outlined,
-                selectedIcon: Icons.inventory_rounded,
-                label: 'Inventario',
-                selected: currentIndex == 2,
-                active: activo,
-                isDark: isDark,
-                onTap: () => onTap(2),
+              Flexible(
+                child: _NavItem(
+                  icon: Icons.inventory_2_outlined,
+                  selectedIcon: Icons.inventory_rounded,
+                  label: 'Inventario',
+                  selected: currentIndex == 2,
+                  active: activo,
+                  isDark: isDark,
+                  onTap: () => onTap(2),
+                ),
               ),
-              _NavItem(
-                icon: Icons.people_outline,
-                selectedIcon: Icons.people_rounded,
-                label: 'Clientes',
-                selected: currentIndex == 3,
-                active: activo,
-                isDark: isDark,
-                onTap: () => onTap(3),
+              Flexible(
+                child: _NavItem(
+                  icon: Icons.people_outline,
+                  selectedIcon: Icons.people_rounded,
+                  label: 'Clientes',
+                  selected: currentIndex == 3,
+                  active: activo,
+                  isDark: isDark,
+                  onTap: () => onTap(3),
+                ),
               ),
-              _NavItem(
-                icon: Icons.settings_outlined,
-                selectedIcon: Icons.settings_rounded,
-                label: 'Ajustes',
-                selected: currentIndex == 4,
-                active: activo,
-                isDark: isDark,
-                onTap: () => onTap(4),
+              Flexible(
+                child: _NavItem(
+                  icon: Icons.settings_outlined,
+                  selectedIcon: Icons.settings_rounded,
+                  label: 'Ajustes',
+                  selected: currentIndex == 4,
+                  active: activo,
+                  isDark: isDark,
+                  onTap: () => onTap(4),
+                ),
               ),
             ],
           ),
