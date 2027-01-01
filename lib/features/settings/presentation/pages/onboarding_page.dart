@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fluxo_go/core/animation/app_background.dart';
+import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/features/settings/domain/entities/negocio_config.dart';
 import 'package:fluxo_go/features/settings/presentation/providers/negocio_providers.dart';
 import 'package:fluxo_go/features/settings/presentation/widgets/negocio_config_form.dart';
