@@ -209,8 +209,7 @@ class NimClient {
           final dg = socket.receive();
           if (dg != null) resultado.complete(parsearRespuestaA(dg.data));
         } else if (evento == RawSocketEvent.readClosed ||
-            evento == RawSocketEvent.closed ||
-            evento == RawSocketEvent.error) {
+            evento == RawSocketEvent.closed) {
           resultado.complete(null);
         }
       });
@@ -361,7 +360,7 @@ class NimClient {
       try {
         return await _listarModelos(cliente);
       } finally {
-        cliente.close(force: true);
+        cliente.close();
       }
     }
   }
@@ -444,7 +443,7 @@ class NimClient {
           maxTokens: maxTokens,
         );
       } finally {
-        cliente.close(force: true);
+        cliente.close();
       }
     }
   }
@@ -545,7 +544,7 @@ class NimClient {
     try {
       yield* _streamDeltas(construir(), cliente);
     } finally {
-      cliente.close(force: true);
+      cliente.close();
     }
   }
 

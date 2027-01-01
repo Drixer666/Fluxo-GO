@@ -357,7 +357,7 @@ void main() {
     test('esFalloDns reconoce los errores de lookup', () {
       expect(
         NimClient.esFalloDns(
-          SocketException(
+          const SocketException(
             'Failed host lookup: integrate.api.nvidia.com '
             '(OS Error: No address associated with hostname)',
           ),
@@ -365,7 +365,7 @@ void main() {
         isTrue,
       );
       expect(
-        NimClient.esFalloDns(SocketException('Connection reset by peer')),
+        NimClient.esFalloDns(const SocketException('Connection reset by peer')),
         isFalse,
       );
       expect(NimClient.esFalloDns(StateError('otro')), isFalse);
