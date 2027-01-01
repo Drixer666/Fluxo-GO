@@ -11,11 +11,15 @@ class NegocioConfig {
     this.codigoMoneda = 'PEN',
     this.telefono = '',
     this.logoRuta,
+    this.nombreUsuario = '',
     this.configurada = false,
   });
 
   /// Nombre visible del negocio (encabezados de ticket/exportación).
   final String nombre;
+
+  /// Cómo le gusta al dueño que la app lo llame (onboarding inicial).
+  final String nombreUsuario;
 
   /// Símbolo monetario visible (p. ej. `S/`, `$`).
   final String simboloMoneda;
@@ -39,6 +43,7 @@ class NegocioConfig {
     String? codigoMoneda,
     String? telefono,
     String? logoRuta,
+    String? nombreUsuario,
     bool? configurada,
   }) {
     return NegocioConfig(
@@ -47,6 +52,7 @@ class NegocioConfig {
       codigoMoneda: codigoMoneda ?? this.codigoMoneda,
       telefono: telefono ?? this.telefono,
       logoRuta: logoRuta ?? this.logoRuta,
+      nombreUsuario: nombreUsuario ?? this.nombreUsuario,
       configurada: configurada ?? this.configurada,
     );
   }

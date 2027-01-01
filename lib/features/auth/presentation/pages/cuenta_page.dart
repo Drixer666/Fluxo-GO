@@ -8,6 +8,7 @@ import 'package:fluxo_go/features/auth/domain/usecases/cerrar_sesion.dart';
 import 'package:fluxo_go/features/auth/presentation/providers/auth_providers.dart';
 import 'package:fluxo_go/features/sync/domain/entities/estado_sync.dart';
 import 'package:fluxo_go/features/sync/presentation/providers/sync_providers.dart';
+import 'package:fluxo_go/licencia/presentacion/tarjeta_plan_licencia.dart';
 
 /// Pantalla dedicada de acceso/vinculación por correo OTP (Fase 6.1).
 ///
@@ -242,6 +243,8 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
         final estadoSync =
             ref.watch(syncStateProvider).valueOrNull ?? const EstadoSync();
         return [
+          const TarjetaPlanLicencia(),
+          const SizedBox(height: 10),
           _tarjetaInfo(
             Icons.verified_user_rounded,
             'Vinculado como ${sesion.email ?? 'tu correo'}',
@@ -287,19 +290,24 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
             keyboardType: TextInputType.number,
             maxLength: 6,
             textAlign: TextAlign.center,
+            // Desactivar corrección/sugerencias del IME: con ciertos
+            // teclados (Gboard/Motorola) el modo composición del código
+            // numérico restauraba dígitos borrados.
+            autocorrect: false,
+            enableSuggestions: false,
             enabled: !_ocupado,
             style: const TextStyle(
               color: Colors.white,
               fontSize: 28,
               fontWeight: FontWeight.w800,
-              letterSpacing: 14,
+              letterSpacing: 10,
             ),
             decoration: InputDecoration(
               counterText: '',
               hintText: '······',
               hintStyle: const TextStyle(
                 color: AppTheme.darkTextSecondary,
-                letterSpacing: 14,
+                letterSpacing: 10,
               ),
               filled: true,
               fillColor: AppTheme.surfaceContainerHigh,
@@ -365,6 +373,8 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
           TextField(
             controller: _emailCtrl,
             keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            enableSuggestions: false,
             enabled: !_ocupado && sesion.estado != EstadoSesionEnum.cargando,
             decoration: const InputDecoration(
               labelText: 'Correo del dueño',

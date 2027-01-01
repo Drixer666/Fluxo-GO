@@ -19,6 +19,7 @@ class NegocioConfigDatasource {
   final db.AppDatabase _database;
 
   static const String kNombre = 'negocio_nombre';
+  static const String kNombreUsuario = 'negocio_nombre_usuario';
   static const String kSimbolo = 'negocio_moneda_simbolo';
   static const String kCodigo = 'negocio_moneda_codigo';
   static const String kTelefono = 'negocio_telefono';
@@ -56,6 +57,7 @@ class NegocioConfigDatasource {
 
     return NegocioConfig(
       nombre: v(kNombre) ?? '',
+      nombreUsuario: v(kNombreUsuario) ?? '',
       simboloMoneda: v(kSimbolo) ?? 'S/',
       codigoMoneda: v(kCodigo) ?? 'PEN',
       telefono: v(kTelefono) ?? '',
@@ -107,6 +109,7 @@ class NegocioConfigDatasource {
     bool marcarConfigurada = true,
   }) async {
     await _upsert(kNombre, config.nombre.trim());
+    await _upsert(kNombreUsuario, config.nombreUsuario.trim());
     await _upsert(kSimbolo, config.simboloMoneda.trim());
     await _upsert(kCodigo, config.codigoMoneda.trim());
     await _upsert(kTelefono, config.telefono.trim());

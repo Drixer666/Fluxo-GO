@@ -1,18 +1,33 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/app/routes/app_routes.dart';
+import 'package:fluxo_go/core/config/supabase_config.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
+import 'package:fluxo_go/features/auth/domain/entities/estado_sesion.dart';
+import 'package:fluxo_go/features/auth/presentation/pages/cuenta_page.dart';
+import 'package:fluxo_go/features/auth/presentation/providers/auth_providers.dart';
 import 'package:fluxo_go/features/settings/presentation/pages/onboarding_page.dart';
 import 'package:fluxo_go/features/settings/presentation/providers/negocio_providers.dart';
 import 'package:fluxo_go/features/sync/data/sync_service.dart';
 import 'package:fluxo_go/features/sync/presentation/providers/sync_providers.dart';
+import 'package:fluxo_go/licencia/presentacion/barrera_sin_internet.dart';
+import 'package:fluxo_go/licencia/presentacion/conectividad_provider.dart';
+import 'package:fluxo_go/licencia/presentacion/licencia_providers.dart';
 
 /// Raíz de la aplicación Fluxo GO.
-/// Soporta tema dual **Mostrador Editorial** (Día / Noche) en vivo.
-/// Además hospeda el ciclo de vida del [SyncService] (Paso 28): se
-/// adjunta al primer frame y se desadjunta al.dispose, y mona los
-/// efectos post-pull (invalidación de providers de lectura).
+///
+/// Orden de gates en el arranque (decisión del dueño, 2027-01):
+/// 1. Onboarding del negocio (nombre + cómo llamar al dueño) — solo la
+///    primera vez, persistido en Drift.
+/// 2. Login OTP OBLIGATORIO (correo + código de 6 dígitos) mientras no
+///    haya sesión de Supabase. Al autenticarse se crea la prueba gratuita
+///    única de 3 días (plan Pro real) vía RPC.
+/// 3. App completa (POS…). El plan Básico exige internet (barrera global);
+///    Pro/Negocio operan offline.
+///
+/// En builds sin Supabase configurado (tests/CI sin defines) los gates de
+/// login/licencia/internet se desactivan: la app corre 100% local.
 class FluxoGoApp extends ConsumerStatefulWidget {
   const FluxoGoApp({super.key});
 
@@ -33,7 +48,26 @@ class _FluxoGoAppState extends ConsumerState<FluxoGoApp> {
       if (!mounted) return;
       _syncService = ref.read(syncServiceProvider);
       _syncService!.attach();
+      // Sesión ya persistida (arranque en frío con login previo): el
+      // listener de auth solo reacciona a CAMBIOS, así que disparamos
+      // aquí el alta/consulta de licencia.
+      _dispararLicenciaSiAutenticado();
     });
+  }
+
+  void _dispararLicenciaSiAutenticado() {
+    if (!SupabaseConfig.isConfigured) return;
+    final sesion = ref.read(authStateProvider);
+    if (!sesion.autenticado) return;
+    final cfg = ref.read(negocioConfigProvider).valueOrNull;
+    ref
+        .read(licenciaProvider.notifier)
+        .alAutenticarse(
+          negocio: (cfg?.nombre.isNotEmpty ?? false)
+              ? cfg!.nombre
+              : 'Mi negocio',
+          telefono: cfg?.telefono,
+        );
   }
 
   @override
@@ -46,13 +80,55 @@ class _FluxoGoAppState extends ConsumerState<FluxoGoApp> {
   Widget build(BuildContext context) {
     // Monta los efectos post-pull (invalidación de providers).
     ref.watch(syncEfectosProvider);
-    // Configuración del negocio (Fase 1): aplica el símbolo de moneda y
-    // muestra el onboarding la primera vez (mientras no esté configurada).
+
+    // Configuración del negocio (Fase 1): aplica el símbolo de moneda.
     ref.listen(negocioConfigProvider, (_, next) {
       final cfg = next.valueOrNull;
       if (cfg != null) CurrencyUtils.setSimbolo(cfg.simboloMoneda);
     });
+
+    // Login OTP exitoso (o restaurado por stream): crear prueba gratuita
+    // y cargar la licencia. El Notifier interno evita ejecuciones dobles.
+    ref.listen(authStateProvider, (anterior, siguiente) {
+      final antesAutenticado = anterior?.autenticado ?? false;
+      if (siguiente.autenticado && !antesAutenticado) {
+        final cfg = ref.read(negocioConfigProvider).valueOrNull;
+        ref
+            .read(licenciaProvider.notifier)
+            .alAutenticarse(
+              negocio: (cfg?.nombre.isNotEmpty ?? false)
+                  ? cfg!.nombre
+                  : 'Mi negocio',
+              telefono: cfg?.telefono,
+            );
+      }
+    });
+
     final negocio = ref.watch(negocioConfigProvider).valueOrNull;
+    final sesion = ref.watch(authStateProvider);
+
+    // Gate 2: login obligatorio solo cuando el onboarding ya se completó
+    // y el estado de auth ya salió de "cargando" (evita un flash del
+    // formulario mientras se restaura la sesión persistida).
+    final loginPendiente =
+        SupabaseConfig.isConfigured &&
+        negocio != null &&
+        negocio.configurada &&
+        (sesion.estado == EstadoSesionEnum.modoLocal ||
+            sesion.estado == EstadoSesionEnum.codigoEnviado ||
+            sesion.estado == EstadoSesionEnum.error);
+
+    final cargandoSesion =
+        SupabaseConfig.isConfigured &&
+        negocio != null &&
+        negocio.configurada &&
+        sesion.estado == EstadoSesionEnum.cargando;
+
+    // Gate de internet para el plan Básico.
+    final hayRed = ref.watch(conectividadProvider).valueOrNull ?? true;
+    final esBasico = ref.watch(licenciaProvider).licencia?.esBasico ?? false;
+    final bloquearInternet = SupabaseConfig.isConfigured && esBasico && !hayRed;
+
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: FluxoThemeMode.notifier,
       builder: (context, mode, _) => MaterialApp.router(
@@ -65,8 +141,58 @@ class _FluxoGoAppState extends ConsumerState<FluxoGoApp> {
         builder: (context, child) => Stack(
           children: [
             if (child != null) child,
+
+            // Gate 1: onboarding de negocio (primera vez).
             if (negocio != null && !negocio.configurada)
               Positioned.fill(child: OnboardingPage(initial: negocio)),
+
+            // Gate 2: login OTP obligatorio.
+            if (loginPendiente) const Positioned.fill(child: CuentaPage()),
+
+            // Splash mínimo mientras se restaura la sesión.
+            if (cargandoSesion)
+              const Positioned.fill(child: _PantallaCargaInicial()),
+
+            // Gate 3: el plan Básico solo funciona con internet.
+            if (bloquearInternet)
+              const Positioned.fill(child: BarreraSinInternet()),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PantallaCargaInicial extends StatelessWidget {
+  const _PantallaCargaInicial();
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: cs.surface,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'FluxoGO',
+              style: TextStyle(
+                color: cs.primary,
+                fontSize: 30,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1,
+              ),
+            ),
+            const SizedBox(height: 22),
+            SizedBox(
+              width: 26,
+              height: 26,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.6,
+                color: cs.primary,
+              ),
+            ),
           ],
         ),
       ),

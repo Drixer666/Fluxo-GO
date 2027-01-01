@@ -48,6 +48,7 @@ const List<(String, String, String)> _presetsMoneda = [
 class _NegocioConfigFormState extends State<NegocioConfigForm> {
   late final TextEditingController _nombreCtrl;
   late final TextEditingController _telefonoCtrl;
+  late final TextEditingController _nombreUsuarioCtrl;
   late final TextEditingController _simboloCtrl;
   late String _monedaSel;
   String? _logoRuta;
@@ -58,6 +59,9 @@ class _NegocioConfigFormState extends State<NegocioConfigForm> {
     super.initState();
     _nombreCtrl = TextEditingController(text: widget.initial.nombre);
     _telefonoCtrl = TextEditingController(text: widget.initial.telefono);
+    _nombreUsuarioCtrl = TextEditingController(
+      text: widget.initial.nombreUsuario,
+    );
     final conocida = _presetsMoneda.any(
       (m) => m.$1 == widget.initial.codigoMoneda,
     );
@@ -72,6 +76,7 @@ class _NegocioConfigFormState extends State<NegocioConfigForm> {
   void dispose() {
     _nombreCtrl.dispose();
     _telefonoCtrl.dispose();
+    _nombreUsuarioCtrl.dispose();
     _simboloCtrl.dispose();
     super.dispose();
   }
@@ -133,6 +138,7 @@ class _NegocioConfigFormState extends State<NegocioConfigForm> {
           simboloMoneda: simbolo,
           codigoMoneda: codigo,
           telefono: _telefonoCtrl.text.trim(),
+          nombreUsuario: _nombreUsuarioCtrl.text.trim(),
           logoRuta: _logoRuta,
           configurada: true,
         ),
@@ -217,6 +223,8 @@ class _NegocioConfigFormState extends State<NegocioConfigForm> {
         TextField(
           controller: _nombreCtrl,
           enabled: !_ocupado,
+          autocorrect: false,
+          enableSuggestions: false,
           textInputAction: TextInputAction.next,
           style: const TextStyle(color: Colors.white, fontSize: 15),
           decoration: _decoracion('Nombre del negocio', Icons.store_rounded),
@@ -254,10 +262,26 @@ class _NegocioConfigFormState extends State<NegocioConfigForm> {
         TextField(
           controller: _telefonoCtrl,
           enabled: !_ocupado,
+          autocorrect: false,
+          enableSuggestions: false,
           keyboardType: TextInputType.phone,
-          textInputAction: TextInputAction.done,
+          textInputAction: TextInputAction.next,
           style: const TextStyle(color: Colors.white, fontSize: 15),
           decoration: _decoracion('Teléfono (opcional)', Icons.phone_rounded),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _nombreUsuarioCtrl,
+          enabled: !_ocupado,
+          autocorrect: false,
+          enableSuggestions: false,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.done,
+          style: const TextStyle(color: Colors.white, fontSize: 15),
+          decoration: _decoracion(
+            'Cómo quieres que te llame FluxoGO',
+            Icons.person_rounded,
+          ),
         ),
         const SizedBox(height: 16),
         SizedBox(
