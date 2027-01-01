@@ -372,7 +372,7 @@ class Backups extends Table {
 
 /// Cola de cambios locales pendientes de subir (Paso 28).
 ///
-/// La llenan los triggers SQLite `_syncSchemaSql()` dentro de la MISMA
+/// La llenan los triggers SQLite `_syncSchemaSqlPara()` dentro de la MISMA
 /// transacción de cada escritura local (requisito del diseño offline-first):
 /// todo INSERT/UPDATE/DELETE sobre las 11 tablas sincronizables encola su
 /// operación. `createdAt` son milisegundos unix escritos por el trigger
@@ -480,8 +480,14 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (Migrator m) async {
       await m.createAll();
-      await _instalarEsquemaSync(m);
+      await _instalarEsquemaSync();
     },
+    // Red de seguridad (fix 01-ene-2027): en CADA apertura —aunque no
+    // haya migración pendiente— se reinstalan los índices/triggers de
+    // sync de las tablas existentes (todo IF NOT EXISTS). Repara
+    // estados parciales de versiones antiguas y trigger/índices que
+    // `alterTable` pueda dejar fuera.
+    beforeOpen: (_) => _instalarEsquemaSync(),
     onUpgrade: (Migrator m, int oldVersion, int newVersion) async {
       // TODAS las migraciones son idempotentes (fix 01-ene-2027): cada
       // addColumn/createTable/rename verifica antes con PRAGMA table_info
@@ -533,7 +539,7 @@ class AppDatabase extends _$AppDatabase {
             await _addColumnaSimple(tabla, col);
           }
         }
-        await _instalarEsquemaSync(m);
+        await _instalarEsquemaSync();
       }
       // v3 -> v4 (Fase 2): medios de pago configurables sincronizables,
       // vínculo pago→medio y tabla de egresos de caja. No destructivo:
@@ -575,7 +581,7 @@ class AppDatabase extends _$AppDatabase {
           () => m.addColumn(pagosVenta, pagosVenta.metodoPagoId),
         );
         await _crearTabla('gastos_caja', () => m.createTable(gastosCaja));
-        await _instalarEsquemaSync(m);
+        await _instalarEsquemaSync();
       }
       // v4 -> v5 (Fase 3): decimales + unidad_medida + favoritos +
       // carritos pausados. No destructivo: rename de columna (sin tocar
@@ -604,7 +610,7 @@ class AppDatabase extends _$AppDatabase {
           'carritos_pausados',
           () => m.createTable(carritosPausados),
         );
-        await _instalarEsquemaSync(m);
+        await _instalarEsquemaSync();
       }
       // v5 -> v6 (Fase 4): costo histórico en ítems, proveedores y
       // vencimientos. No destructivo: columnas con default; el costo de
@@ -645,7 +651,7 @@ class AppDatabase extends _$AppDatabase {
             'WHERE productos.id = items_venta.producto_id), 0)',
           );
         }
-        await _instalarEsquemaSync(m);
+        await _instalarEsquemaSync();
       }
       // v6 -> v7 (Fase 5): historial local del Asistente IA. No
       // destructivo: tabla nueva que nace vacía. ai_messages NO se
@@ -728,22 +734,34 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
-  /// Índices unique de remote_id + triggers de cola (13 tablas × 3 + 13).
+  /// Índices unique de remote_id + triggers de cola para las tablas
+  /// sincronizables.
+  ///
+  /// FIX 01-ene-2027 (`no such table: main.proveedores`): solo instala
+  /// el esquema de las tablas que YA EXISTEN en `sqlite_master`. Los
+  /// bloques de migración corren en orden de versión: en el bloque v4
+  /// todavía no existen `carritos_pausados` (v5) ni `proveedores` (v6),
+  /// y crear su índice/trigger estallaba. Cada bloque que crea tablas
+  /// vuelve a llamar este método, así que sus triggers se instalan en
+  /// ese momento. Además corre en `beforeOpen` (cada apertura) como red
+  /// de reparación de estados parciales.
   ///
   /// OJO (verificado en el .g.dart generado): Drift snake_case-iza tanto
   /// los nombres de TABLA ('ItemsVenta' → 'items_venta', 'SyncQueue' →
   /// 'sync_queue') como los de COLUMNA ('remoteId' → 'remote_id',
   /// 'codigoBarras' → 'codigo_barras'). Todo SQL crudo debe usar los
   /// nombres snake_case del esquema real, NO los getters de Dart.
-  Future<void> _instalarEsquemaSync(Migrator m) async {
-    for (final sql in _syncSchemaSql()) {
-      // Migrator no expone customStatement: se ejecuta vía la
-      // GeneratedDatabase subyacente (una sentencia por llamada).
-      await m.database.customStatement(sql);
+  Future<void> _instalarEsquemaSync() async {
+    for (final (t, pk) in _syncTables) {
+      if (!await _tablaExiste(t)) continue;
+      for (final sql in _syncSchemaSqlPara(t, pk)) {
+        // Una sentencia por llamada (customStatement ejecuta SQL crudo).
+        await customStatement(sql);
+      }
     }
   }
 
-  /// (tabla local exacta en snake_case, columna PK local) de las 13
+  /// (tabla local exacta en snake_case, columna PK local) de las tablas
   /// sincronizables — nombres reales del esquema que genera Drift.
   static const List<(String, String)> _syncTables = [
     ('configuracion', 'clave'),
@@ -776,43 +794,35 @@ class AppDatabase extends _$AppDatabase {
   /// * La bandera `applying` (SyncMeta) bloquea TODOS los triggers durante
   ///   la aplicación del pull → las filas traídas de la nube no re-encolan
   ///   cambios (evita el bucle pull→push→pull infinito).
-  static List<String> _syncSchemaSql() {
+  /// Esquema de sync (índice unique + triggers ins/upd/del) de UNA
+  /// tabla: [t] = nombre SQL snake_case, [pk] = columna PK local.
+  static List<String> _syncSchemaSqlPara(String t, String pk) {
     const guard =
         "(SELECT value FROM sync_meta WHERE key = 'applying') IS NOT '1'";
     const millis = "CAST(strftime('%s','now') AS INTEGER) * 1000";
-    final out = <String>[];
-    for (final (t, pk) in _syncTables) {
-      out.add(
-        'CREATE UNIQUE INDEX IF NOT EXISTS ux_sync_${t}_remote_id ON $t(remote_id)',
-      );
-      out.add(
-        "CREATE TRIGGER IF NOT EXISTS trg_sync_${t}_ins AFTER INSERT ON $t\n"
-        'WHEN NEW.remote_id IS NULL AND $guard\n'
-        'BEGIN\n'
-        "  INSERT INTO sync_queue(tabla, record_id, operation, remote_id, created_at, attempts)\n"
-        "  VALUES ('$t', CAST(NEW.$pk AS TEXT), 'insert', NEW.remote_id, $millis, 0);\n"
-        'END',
-      );
-      out.add(
-        "CREATE TRIGGER IF NOT EXISTS trg_sync_${t}_upd AFTER UPDATE ON $t\n"
-        'WHEN NEW.remote_id IS OLD.remote_id AND $guard\n'
-        'BEGIN\n'
-        "  INSERT INTO sync_queue(tabla, record_id, operation, remote_id, created_at, attempts)\n"
-        "  VALUES ('$t', CAST(NEW.$pk AS TEXT), 'update', NEW.remote_id, $millis, 0);\n"
-        '  UPDATE $t SET updated_at = CAST(strftime(\'%s\',\'now\') AS INTEGER) '
-        'WHERE $pk = NEW.$pk;\n'
-        'END',
-      );
-      out.add(
-        "CREATE TRIGGER IF NOT EXISTS trg_sync_${t}_del AFTER DELETE ON $t\n"
-        'WHEN $guard\n'
-        'BEGIN\n'
-        "  INSERT INTO sync_queue(tabla, record_id, operation, remote_id, created_at, attempts)\n"
-        "  VALUES ('$t', CAST(OLD.$pk AS TEXT), 'delete', OLD.remote_id, $millis, 0);\n"
-        'END',
-      );
-    }
-    return out;
+    return [
+      'CREATE UNIQUE INDEX IF NOT EXISTS ux_sync_${t}_remote_id ON $t(remote_id)',
+      "CREATE TRIGGER IF NOT EXISTS trg_sync_${t}_ins AFTER INSERT ON $t\n"
+          'WHEN NEW.remote_id IS NULL AND $guard\n'
+          'BEGIN\n'
+          "  INSERT INTO sync_queue(tabla, record_id, operation, remote_id, created_at, attempts)\n"
+          "  VALUES ('$t', CAST(NEW.$pk AS TEXT), 'insert', NEW.remote_id, $millis, 0);\n"
+          'END',
+      "CREATE TRIGGER IF NOT EXISTS trg_sync_${t}_upd AFTER UPDATE ON $t\n"
+          'WHEN NEW.remote_id IS OLD.remote_id AND $guard\n'
+          'BEGIN\n'
+          "  INSERT INTO sync_queue(tabla, record_id, operation, remote_id, created_at, attempts)\n"
+          "  VALUES ('$t', CAST(NEW.$pk AS TEXT), 'update', NEW.remote_id, $millis, 0);\n"
+          '  UPDATE $t SET updated_at = CAST(strftime(\'%s\',\'now\') AS INTEGER) '
+          'WHERE $pk = NEW.$pk;\n'
+          'END',
+      "CREATE TRIGGER IF NOT EXISTS trg_sync_${t}_del AFTER DELETE ON $t\n"
+          'WHEN $guard\n'
+          'BEGIN\n'
+          "  INSERT INTO sync_queue(tabla, record_id, operation, remote_id, created_at, attempts)\n"
+          "  VALUES ('$t', CAST(OLD.$pk AS TEXT), 'delete', OLD.remote_id, $millis, 0);\n"
+          'END',
+    ];
   }
 }
 

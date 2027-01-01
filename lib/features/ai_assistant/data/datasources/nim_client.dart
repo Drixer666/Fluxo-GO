@@ -76,11 +76,35 @@ class NimClient {
     'NVIDIA_NIM_BASE_URL',
   );
 
+  /// Sanea la base: trim y sin barra final (las URLs se construyen como
+  /// `$_baseUrl/models`; evita dobles slashes o `/v1/v1` si el define
+  /// venía con `/`). Vacía → [baseUrlPorDefecto].
   static String resolverBaseUrl(String? baseUrl) {
     final candidata = (baseUrl != null && baseUrl.isNotEmpty)
         ? baseUrl
         : baseUrlDefinido;
-    return candidata.isNotEmpty ? candidata : baseUrlPorDefecto;
+    final limpia = candidata.trim();
+    if (limpia.isEmpty) return baseUrlPorDefecto;
+    return limpia.endsWith('/')
+        ? limpia.substring(0, limpia.length - 1)
+        : limpia;
+  }
+
+  /// Detalle técnico breve de un fallo (tipo de excepción + primeros
+  /// caracteres): la UI lo muestra para identificar al instante si es
+  /// red, TLS, DNS o formato de respuesta — sin ocultar la causa real.
+  static String detalleTecnico(Object e) {
+    final texto = e.toString().replaceAll('\n', ' ').trim();
+    final corto = texto.length <= 140 ? texto : '${texto.substring(0, 140)}…';
+    return '${e.runtimeType}: $corto';
+  }
+
+  /// Extracto del cuerpo HTTP (primera línea truncada a 160 chars) para
+  /// acompañar los errores con status (el API de NIM dice el motivo).
+  static String extractoCuerpo(String cuerpo) {
+    final unaLinea = cuerpo.replaceAll('\n', ' ').trim();
+    if (unaLinea.isEmpty) return '';
+    return unaLinea.length <= 160 ? unaLinea : '${unaLinea.substring(0, 160)}…';
   }
 
   final String apiKey;
@@ -105,13 +129,14 @@ class NimClient {
           .timeout(const Duration(seconds: 30));
     } on TimeoutException {
       throw const NimException(
-        'NVIDIA NIM no respondió a tiempo. Revisa tu conexión.',
+        'NVIDIA NIM no respondió a tiempo (30 s) al pedir el catálogo. '
+        'Revisa tu conexión.',
         esSinConexion: true,
       );
-    } catch (_) {
-      throw const NimException(
-        'No hay conexión con NVIDIA NIM. Revisa tu red e inténtalo de '
-        'nuevo.',
+    } catch (e) {
+      throw NimException(
+        'No se pudo contactar a NVIDIA NIM '
+        '(${detalleTecnico(e)}). Revisa tu red e inténtalo de nuevo.',
         esSinConexion: true,
       );
     }
@@ -121,8 +146,11 @@ class NimClient {
     final dynamic decodificado;
     try {
       decodificado = jsonDecode(utf8.decode(resp.bodyBytes));
-    } catch (_) {
-      throw const NimException('La respuesta del catálogo llegó corrupta.');
+    } catch (e) {
+      throw NimException(
+        'La respuesta del catálogo llegó corrupta '
+        '(${extractoCuerpo(resp.body)}).',
+      );
     }
     final data = decodificado is Map<String, dynamic>
         ? decodificado['data']
@@ -169,13 +197,14 @@ class NimClient {
           .timeout(const Duration(seconds: 90));
     } on TimeoutException {
       throw const NimException(
-        'El modelo tardó demasiado en responder. Inténtalo de nuevo.',
+        'El modelo tardó demasiado en responder (90 s). Inténtalo de '
+        'nuevo.',
         esSinConexion: true,
       );
-    } catch (_) {
-      throw const NimException(
-        'No hay conexión con NVIDIA NIM. Revisa tu red e inténtalo de '
-        'nuevo.',
+    } catch (e) {
+      throw NimException(
+        'No se pudo contactar a NVIDIA NIM '
+        '(${detalleTecnico(e)}). Revisa tu red e inténtalo de nuevo.',
         esSinConexion: true,
       );
     }
@@ -185,8 +214,11 @@ class NimClient {
     final dynamic decodificado;
     try {
       decodificado = jsonDecode(utf8.decode(resp.bodyBytes));
-    } catch (_) {
-      throw const NimException('La respuesta del modelo llegó corrupta.');
+    } catch (e) {
+      throw NimException(
+        'La respuesta del modelo llegó corrupta '
+        '(${extractoCuerpo(resp.body)}).',
+      );
     }
     return _parsearMensaje(decodificado);
   }
@@ -221,13 +253,14 @@ class NimClient {
           .timeout(const Duration(seconds: 30));
     } on TimeoutException {
       throw const NimException(
-        'NVIDIA NIM no respondió a tiempo. Revisa tu conexión.',
+        'NVIDIA NIM no respondió a tiempo (30 s) al abrir el stream. '
+        'Revisa tu conexión.',
         esSinConexion: true,
       );
-    } catch (_) {
-      throw const NimException(
-        'No hay conexión con NVIDIA NIM. Revisa tu red e inténtalo de '
-        'nuevo.',
+    } catch (e) {
+      throw NimException(
+        'No se pudo contactar a NVIDIA NIM '
+        '(${detalleTecnico(e)}). Revisa tu red e inténtalo de nuevo.',
         esSinConexion: true,
       );
     }
@@ -331,52 +364,59 @@ class NimClient {
     return <String, dynamic>{};
   }
 
+  /// Errores HTTP del API: mensaje en español + detalle técnico breve
+  /// (`[HTTP status: extracto del cuerpo]`) para diagnosticar al instante
+  /// (clave inválida, modelo retirado, cuota, formato…).
   NimException _errorHttp(int status, String cuerpo) {
     final bajo = cuerpo.toLowerCase();
+    final extracto = extractoCuerpo(cuerpo);
+    final sufijo = extracto.isEmpty
+        ? '[HTTP $status]'
+        : '[HTTP $status: $extracto]';
     switch (status) {
       case 400:
         if (bajo.contains('tool')) {
-          return const NimException(
+          return NimException(
             'El modelo elegido no admite herramientas. Usa el modo de '
-            'datos directo.',
+            'datos directo. $sufijo',
             statusCode: 400,
             esHerramientasNoSoportadas: true,
           );
         }
-        return const NimException(
-          'La solicitud fue rechazada por el servicio (400).',
+        return NimException(
+          'La solicitud fue rechazada por el servicio. $sufijo',
           statusCode: 400,
         );
       case 401:
       case 403:
-        return const NimException(
+        return NimException(
           'La clave de API de NVIDIA NIM no es válida o no tiene permisos. '
-          'Revísala en Ajustes → Asistente IA.',
+          'Revísala en Ajustes → Asistente IA. $sufijo',
           statusCode: 401,
         );
       case 404:
-        return const NimException(
-          'El modelo guardado ya no existe (404). Abre el catálogo y elige '
-          'otro modelo.',
+        return NimException(
+          'El modelo guardado ya no existe. Abre el catálogo y elige otro '
+          'modelo. $sufijo',
           statusCode: 404,
           esModeloInexistente: true,
         );
       case 429:
-        return const NimException(
-          'Demasiadas solicitudes al servicio. Espera un momento y '
-          'vuelve a intentar.',
+        return NimException(
+          'Demasiadas solicitudes al servicio. Espera un momento y vuelve '
+          'a intentar. $sufijo',
           statusCode: 429,
         );
       default:
         if (status >= 500) {
           return NimException(
-            'NVIDIA NIM no está disponible en este momento (error $status). '
-            'Inténtalo más tarde.',
+            'NVIDIA NIM no está disponible en este momento. Inténtalo más '
+            'tarde. $sufijo',
             statusCode: status,
           );
         }
         return NimException(
-          'El servicio respondió con un error inesperado ($status).',
+          'El servicio respondió con un error inesperado. $sufijo',
           statusCode: status,
         );
     }

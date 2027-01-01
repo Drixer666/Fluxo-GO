@@ -72,4 +72,112 @@ void main() {
     final cola = await db.select(db.syncQueue).get();
     expect(cola, isNotEmpty); // los inserts locales encolaron
   });
+
+  test(
+    'BD parcial sin proveedores/ai_messages (user_version 3) se completa',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('fluxo_mig_parcial');
+      final archivo = File('${dir.path}/fluxo_go.db');
+      addTearDown(() {
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      });
+
+      // 1) Esquema v7 completo + datos; luego se deja en estado PARCIAL:
+      //    faltan `proveedores` y `ai_messages` (instalaciones reales que
+      //    nunca completaron los bloques v6/v7).
+      var db = app_db.AppDatabase.forTesting(NativeDatabase(archivo));
+      await db
+          .into(db.productos)
+          .insert(
+            const app_db.ProductosCompanion(
+              codigoBarras: Value('p1'),
+              nombre: Value('Arroz'),
+              precioVenta: Value(5),
+            ),
+          );
+      await db.customStatement('DROP TABLE IF EXISTS proveedores');
+      await db.customStatement('DROP TABLE IF EXISTS ai_messages');
+      await db.customStatement('PRAGMA user_version = 3');
+      await db.close();
+
+      // 2) Reapertura: el bloque v4 NO debe estallar con
+      //    "no such table: main.proveedores" al instalar ux_sync_* (el
+      //    fix filtra por sqlite_master); v6 recrea proveedores y v7
+      //    recrea ai_messages.
+      db = app_db.AppDatabase.forTesting(NativeDatabase(archivo));
+      addTearDown(db.close);
+
+      expect(await db.select(db.productos).get(), hasLength(1));
+
+      // Proveedores recreada y operativa (insert + trigger de sync).
+      await db
+          .into(db.proveedores)
+          .insert(
+            const app_db.ProveedoresCompanion(
+              nombre: Value('Distribuidora El Sur'),
+            ),
+          );
+      expect(await db.select(db.proveedores).get(), hasLength(1));
+
+      // ai_messages recreada y operativa.
+      await db
+          .into(db.aiMessages)
+          .insert(
+            const app_db.AiMessagesCompanion(
+              role: Value('user'),
+              content: Value('hola'),
+            ),
+          );
+      expect(await db.select(db.aiMessages).get(), hasLength(1));
+
+      // El insert en proveedores encoló (triggers reinstalados en v6).
+      final cola = await db.select(db.syncQueue).get();
+      expect(cola.any((q) => q.tabla == 'proveedores'), isTrue);
+    },
+  );
+
+  test(
+    'beforeOpen reinstala triggers/índices de sync faltantes al abrir',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('fluxo_mig_reparo');
+      final archivo = File('${dir.path}/fluxo_go.db');
+      addTearDown(() {
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      });
+
+      // BD sana en v7; se desinstalan a la fuerza un trigger y su índice.
+      var db = app_db.AppDatabase.forTesting(NativeDatabase(archivo));
+      await db.customStatement('DROP TRIGGER IF EXISTS trg_sync_productos_ins');
+      await db.customStatement(
+        'DROP INDEX IF EXISTS ux_sync_productos_remote_id',
+      );
+      await db.close();
+
+      // Reapertura con versión 7 (sin migración pendiente): beforeOpen
+      // repara el esquema de sync.
+      db = app_db.AppDatabase.forTesting(NativeDatabase(archivo));
+      addTearDown(db.close);
+
+      final idx = await db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'index' "
+            "AND name = 'ux_sync_productos_remote_id'",
+          )
+          .get();
+      expect(idx, isNotEmpty);
+
+      // Trigger reinstalado: un insert local encola de nuevo.
+      await db
+          .into(db.productos)
+          .insert(
+            const app_db.ProductosCompanion(
+              codigoBarras: Value('p2'),
+              nombre: Value('Frijol'),
+              precioVenta: Value(3),
+            ),
+          );
+      final cola = await db.select(db.syncQueue).get();
+      expect(cola.any((q) => q.tabla == 'productos'), isTrue);
+    },
+  );
 }

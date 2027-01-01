@@ -285,6 +285,29 @@ void main() {
     );
   });
 
+  group('Cliente NIM: URL base y detalle de errores', () {
+    test('resolverBaseUrl sanea la URL base (sin dobles slashes)', () {
+      expect(NimClient.resolverBaseUrl(null), NimClient.baseUrlPorDefecto);
+      expect(NimClient.resolverBaseUrl(''), NimClient.baseUrlPorDefecto);
+      expect(
+        NimClient.resolverBaseUrl('https://proxy.local/v1/'),
+        'https://proxy.local/v1',
+      );
+      expect(
+        NimClient.resolverBaseUrl('  https://proxy.local/v1  '),
+        'https://proxy.local/v1',
+      );
+    });
+
+    test('detalleTecnico y extractoCuerpo son breves y útiles', () {
+      final detalle = NimClient.detalleTecnico(StateError('x' * 300));
+      expect(detalle, contains('StateError'));
+      expect(detalle.length, lessThan(200));
+      expect(NimClient.extractoCuerpo(''), '');
+      expect(NimClient.extractoCuerpo('a' * 300).length, lessThan(180));
+    });
+  });
+
   group('Cliente NIM: parser SSE puro', () {
     test('esLineaFin reconoce el final del stream', () {
       expect(NimClient.esLineaFin('data: [DONE]'), isTrue);
