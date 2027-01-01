@@ -430,8 +430,8 @@ class DatosExchangeService {
   /// Bytes de un .xlsx de una hoja con las filas dadas.
   static List<int> xlsxBytes(List<List<Object?>> filas, String hoja) {
     final excel = xl.Excel.createExcel();
-    final sheet = excel[excel.getDefaultSheet() ?? 'Sheet1'];
-    excel.rename('Sheet1', hoja.length > 31 ? hoja.substring(0, 31) : hoja);
+    final nombreDefault = excel.getDefaultSheet() ?? 'Sheet1';
+    final sheet = excel[nombreDefault];
     for (final fila in filas) {
       sheet.appendRow([
         for (final v in fila)
@@ -444,6 +444,10 @@ class DatosExchangeService {
           },
       ]);
     }
+    // OJO (verificado): rename DESPUÉS de escribir — renombrar antes
+    // deja la referencia stale y el .xlsx sale con la hoja vacía.
+    final destino = hoja.length > 31 ? hoja.substring(0, 31) : hoja;
+    if (destino != nombreDefault) excel.rename(nombreDefault, destino);
     return excel.encode() ?? [];
   }
 
