@@ -169,7 +169,7 @@ class MetodosPagoDatasource {
     return out.isEmpty ? 'metodo' : out;
   }
 
-  MetodoPago _toEntity(db.MetodoPagoData row) {
+  MetodoPago _toEntity(db.MetodosPagoData row) {
     return MetodoPago(
       id: row.id,
       codigo: row.codigo,
