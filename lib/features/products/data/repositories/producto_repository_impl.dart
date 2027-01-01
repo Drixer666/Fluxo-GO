@@ -67,10 +67,7 @@ class ProductoRepositoryImpl implements ProductoRepository {
     } on DatabaseException {
       rethrow;
     } catch (e, s) {
-      throw DatabaseException(
-        'Error obteniendo producto por código: $e',
-        s,
-      );
+      throw DatabaseException('Error obteniendo producto por código: $e', s);
     }
   }
 

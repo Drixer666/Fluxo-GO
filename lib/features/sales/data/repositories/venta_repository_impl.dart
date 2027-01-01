@@ -86,10 +86,7 @@ class VentaRepositoryImpl implements VentaRepository {
     } on DatabaseException {
       rethrow;
     } catch (e, s) {
-      throw DatabaseException(
-        'Error listando ventas resumen: $e',
-        s,
-      );
+      throw DatabaseException('Error listando ventas resumen: $e', s);
     }
   }
 
@@ -124,12 +121,7 @@ class VentaRepositoryImpl implements VentaRepository {
     } on ValidationException {
       rethrow;
     } catch (e, s) {
-      throw DatabaseException(
-        'Error anulando venta $ventaId: $e',
-        s,
-      );
+      throw DatabaseException('Error anulando venta $ventaId: $e', s);
     }
   }
 }
-
-

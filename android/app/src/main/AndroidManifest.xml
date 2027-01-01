@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Sync con Supabase + Asistente IA (NVIDIA NIM): explícito en el
+         manifest principal (antes venía solo del manifest de debug vía
+         merger de plugins; fix 01-ene-2027 para builds release). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- Impresora térmica Bluetooth (Fase 2.3) -->

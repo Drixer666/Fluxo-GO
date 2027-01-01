@@ -79,11 +79,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: FluxoGoApp(),
-      ),
-    );
+    await tester.pumpWidget(const ProviderScope(child: FluxoGoApp()));
     // El fondo ambiental (AppBackground) anima de forma continua:
     // pumpAndSettle esperaría infinitamente. Se bombea un puñado de
     // frames y se verifica el contenido estático de la ruta inicial.
@@ -104,11 +100,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: FluxoGoApp(),
-      ),
-    );
+    await tester.pumpWidget(const ProviderScope(child: FluxoGoApp()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 320));
 

@@ -51,18 +51,22 @@ class GastoLocalDatasource {
     if (monto <= 0) {
       throw ValidationException('El monto del egreso debe ser mayor a 0.');
     }
-    final id = await _database.into(_database.gastosCaja).insert(
+    final id = await _database
+        .into(_database.gastosCaja)
+        .insert(
           db.GastosCajaCompanion(
             turnoCajaId: Value(turnoCajaId),
             monto: Value(CurrencyUtils.round2(monto)),
             concepto: Value(conceptoLimpio),
-            categoria: Value(categorias.contains(categoria) ? categoria : 'otro'),
+            categoria: Value(
+              categorias.contains(categoria) ? categoria : 'otro',
+            ),
             metodoPagoId: Value(metodoPagoId),
           ),
         );
-    final row = await (_database.select(_database.gastosCaja)
-          ..where((t) => t.id.equals(id)))
-        .getSingle();
+    final row = await (_database.select(
+      _database.gastosCaja,
+    )..where((t) => t.id.equals(id))).getSingle();
     return _toEntity(row);
   }
 
@@ -81,9 +85,9 @@ class GastoLocalDatasource {
     if (monto <= 0) {
       throw ValidationException('El monto del egreso debe ser mayor a 0.');
     }
-    await (_database.update(_database.gastosCaja)
-          ..where((t) => t.id.equals(id)))
-        .write(
+    await (_database.update(
+      _database.gastosCaja,
+    )..where((t) => t.id.equals(id))).write(
       db.GastosCajaCompanion(
         monto: Value(CurrencyUtils.round2(monto)),
         concepto: Value(conceptoLimpio),
@@ -95,17 +99,20 @@ class GastoLocalDatasource {
 
   /// Anula un egreso (borrado local; el trigger encola el tombstone remoto).
   Future<void> eliminar(int id) async {
-    await (_database.delete(_database.gastosCaja)
-          ..where((t) => t.id.equals(id)))
-        .go();
+    await (_database.delete(
+      _database.gastosCaja,
+    )..where((t) => t.id.equals(id))).go();
   }
 
   /// Egresos del turno, del más reciente al más antiguo.
   Future<List<GastoCaja>> listarPorTurno(int turnoCajaId) async {
-    final rows = await (_database.select(_database.gastosCaja)
-          ..where((t) => t.turnoCajaId.equals(turnoCajaId) & t.deletedAt.isNull())
-          ..orderBy([(t) => OrderingTerm.desc(t.fecha)]))
-        .get();
+    final rows =
+        await (_database.select(_database.gastosCaja)
+              ..where(
+                (t) => t.turnoCajaId.equals(turnoCajaId) & t.deletedAt.isNull(),
+              )
+              ..orderBy([(t) => OrderingTerm.desc(t.fecha)]))
+            .get();
     return rows.map(_toEntity).toList();
   }
 

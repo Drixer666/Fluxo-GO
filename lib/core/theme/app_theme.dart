@@ -6,8 +6,9 @@ class FluxoThemeMode {
   FluxoThemeMode._();
 
   static const String _key = 'fluxo_theme_mode';
-  static final ValueNotifier<ThemeMode> notifier =
-      ValueNotifier<ThemeMode>(ThemeMode.dark);
+  static final ValueNotifier<ThemeMode> notifier = ValueNotifier<ThemeMode>(
+    ThemeMode.dark,
+  );
 
   static bool get isDark => notifier.value == ThemeMode.dark;
 
@@ -53,13 +54,19 @@ class AppTheme {
 
   // === Paleta semántica (Modo Noche — Grafito & Cobre) ===
   static const Color accentGreen = Color(0xFF46B985); // Cobrar / Éxito
-  static const Color accentCyan = Color(0xFFF0784B); // Cobre Mostrador (acentos/títulos)
-  static const Color accentDanger = Color(0xFFF97066); // Alerta / Stock negativo / Anular
+  static const Color accentCyan = Color(
+    0xFFF0784B,
+  ); // Cobre Mostrador (acentos/títulos)
+  static const Color accentDanger = Color(
+    0xFFF97066,
+  ); // Alerta / Stock negativo / Anular
   static const Color accentWarning = Color(0xFFF2B441); // Stock bajo / Fiado
 
   static const Color surfaceDim = Color(0xFF151210); // Grafito cálido
   static const Color surfaceContainer = Color(0xFF201B18); // Tarjeta elevada
-  static const Color surfaceContainerHigh = Color(0xFF2A2420); // Buscador / filas
+  static const Color surfaceContainerHigh = Color(
+    0xFF2A2420,
+  ); // Buscador / filas
   static const Color onPrimaryDark = Color(0xFF0E2118); // Texto sobre Cobrar
   static const Color darkText = Color(0xFFF7F1E6); // Papel hueso (>14:1)
   static const Color darkTextSecondary = Color(0xFFB8AEA2); // Meta (>7:1)
@@ -302,9 +309,10 @@ class GlassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final radius = borderRadius ?? BorderRadius.circular(18);
-    final bg = color ?? (isDark ? AppTheme.surfaceContainer : AppTheme.daySurface);
-    final stroke = borderColor ??
-        (isDark ? AppTheme.glassBorder : AppTheme.dayBorder);
+    final bg =
+        color ?? (isDark ? AppTheme.surfaceContainer : AppTheme.daySurface);
+    final stroke =
+        borderColor ?? (isDark ? AppTheme.glassBorder : AppTheme.dayBorder);
 
     return Container(
       decoration: BoxDecoration(
@@ -313,18 +321,13 @@ class GlassCard extends StatelessWidget {
         borderRadius: radius,
         boxShadow: [
           BoxShadow(
-            color: isDark
-                ? const Color(0x55000000)
-                : const Color(0x221B1714),
+            color: isDark ? const Color(0x55000000) : const Color(0x221B1714),
             offset: const Offset(0, 2),
             blurRadius: 0,
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: child,
-      ),
+      child: ClipRRect(borderRadius: radius, child: child),
     );
   }
 }

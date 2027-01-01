@@ -21,8 +21,7 @@ void main() {
 
     test('asegura los 5 defaults una sola vez', () async {
       final primera = await ds.listar();
-      final codigos =
-          primera.map((m) => m.codigo).toSet();
+      final codigos = primera.map((m) => m.codigo).toSet();
       expect(
         codigos,
         containsAll(['efectivo', 'yape', 'plin', 'transferencia', 'tarjeta']),
@@ -53,18 +52,15 @@ void main() {
       final yapeId = lista.firstWhere((m) => m.codigo == 'yape').id!;
       await ds.marcarPredeterminado(yapeId);
       final tras = await ds.listar();
-      expect(
-        tras.where((m) => m.esPredeterminado).map((m) => m.codigo),
-        ['yape'],
-      );
+      expect(tras.where((m) => m.esPredeterminado).map((m) => m.codigo), [
+        'yape',
+      ]);
       // La tarjeta (última) sube un lugar.
       final tarjeta = tras.firstWhere((m) => m.codigo == 'tarjeta');
       await ds.mover(tarjeta.id!, -1);
       final reordenada = await ds.listar();
-      final idxTarjeta =
-          reordenada.indexWhere((m) => m.codigo == 'tarjeta');
-      final idxTran =
-          reordenada.indexWhere((m) => m.codigo == 'transferencia');
+      final idxTarjeta = reordenada.indexWhere((m) => m.codigo == 'tarjeta');
+      final idxTran = reordenada.indexWhere((m) => m.codigo == 'transferencia');
       expect(idxTarjeta, lessThan(idxTran));
     });
   });
@@ -83,13 +79,14 @@ void main() {
       gastos = GastoLocalDatasource(db);
       metodos = MetodosPagoDatasource(db);
       cajas = CajaLocalDatasource(db);
-      final uid = await db.into(db.usuarios).insert(
-            app_db.UsuariosCompanion.insert(
-              username: 'admin',
-              pinHash: 'x',
-            ),
+      final uid = await db
+          .into(db.usuarios)
+          .insert(
+            app_db.UsuariosCompanion.insert(username: 'admin', pinHash: 'x'),
           );
-      turnoId = await db.into(db.cajas).insert(
+      turnoId = await db
+          .into(db.cajas)
+          .insert(
             app_db.CajasCompanion(
               nombre: const Value('Caja 1'),
               saldoInicial: const Value(100),

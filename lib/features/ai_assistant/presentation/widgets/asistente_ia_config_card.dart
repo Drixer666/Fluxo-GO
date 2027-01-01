@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fluxo_go/core/theme/app_theme.dart';
+import 'package:fluxo_go/features/ai_assistant/data/datasources/nim_client.dart';
 import 'package:fluxo_go/features/ai_assistant/presentation/providers/ai_assistant_providers.dart';
 import 'package:fluxo_go/features/ai_assistant/presentation/widgets/modelo_catalogo_sheet.dart';
 
@@ -13,6 +14,12 @@ import 'package:fluxo_go/features/ai_assistant/presentation/widgets/modelo_catal
 /// Prioridad de clave: la guardada en el dispositivo (editable/borrable
 /// aquí) > la de compilación `--dart-define=NVIDIA_NIM_API_KEY` >
 /// asistente desactivado.
+///
+/// Robustez (fix 01-ene-2027): toda operación de almacenamiento/red va
+/// con timeout y try/catch/finally — el botón nunca queda trabado en
+/// "Guardando…". El guardado de la clave (instantáneo) está SEPARADO de
+/// la descarga del catálogo ("Cargando catálogo…"), que muestra su error
+/// real dentro de la tarjeta.
 class AsistenteIaConfigCard extends ConsumerStatefulWidget {
   const AsistenteIaConfigCard({super.key});
 
@@ -24,9 +31,16 @@ class AsistenteIaConfigCard extends ConsumerStatefulWidget {
 class _AsistenteIaConfigCardState extends ConsumerState<AsistenteIaConfigCard> {
   final _ctrl = TextEditingController();
 
+  /// Timeout de operaciones locales (secure storage / preferences).
+  static const Duration _kTimeoutLocal = Duration(seconds: 15);
+
   bool _cargando = true;
   bool _guardando = false;
+  bool _cargandoCatalogo = false;
   String? _modelo;
+  int? _cantidadCatalogo;
+  DateTime? _fechaCatalogo;
+  String? _error;
 
   /// 'guardada' (secure storage) | 'build' (dart-define) | 'ninguna'.
   String _origenClave = 'ninguna';
@@ -44,18 +58,33 @@ class _AsistenteIaConfigCardState extends ConsumerState<AsistenteIaConfigCard> {
   }
 
   Future<void> _cargar() async {
-    final config = ref.read(aiAssistantConfigServiceProvider);
-    final guardada = await config.claveGuardada();
-    final modelo = await config.modeloSeleccionado();
-    if (!mounted) return;
-    final hayGuardada = guardada != null && guardada.trim().isNotEmpty;
-    setState(() {
-      _modelo = modelo;
-      _origenClave = hayGuardada
-          ? 'guardada'
-          : (config.hayClaveBuild ? 'build' : 'ninguna');
-      _cargando = false;
-    });
+    try {
+      final config = ref.read(aiAssistantConfigServiceProvider);
+      final guardada = await config.claveGuardada().timeout(_kTimeoutLocal);
+      final modelo = await config.modeloSeleccionado().timeout(_kTimeoutLocal);
+      final catalogo = await config.catalogoCache().timeout(_kTimeoutLocal);
+      final fecha = await config.fechaActualizacionCatalogo().timeout(
+        _kTimeoutLocal,
+      );
+      if (!mounted) return;
+      final hayGuardada = guardada != null && guardada.trim().isNotEmpty;
+      setState(() {
+        _modelo = modelo;
+        _origenClave = hayGuardada
+            ? 'guardada'
+            : (config.hayClaveBuild ? 'build' : 'ninguna');
+        _cantidadCatalogo = catalogo.isEmpty ? null : catalogo.length;
+        _fechaCatalogo = fecha;
+        _error = null;
+        _cargando = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _cargando = false;
+        _error = 'No se pudo leer la configuración local: $e';
+      });
+    }
   }
 
   void _snack(String mensaje) {
@@ -65,6 +94,9 @@ class _AsistenteIaConfigCardState extends ConsumerState<AsistenteIaConfigCard> {
       ..showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
+  /// Guarda la clave (instantáneo, con timeout) y descarga el catálogo
+  /// como paso SEPARADO. `finally` garantiza que el botón vuelva a su
+  /// estado pase lo que pase.
   Future<void> _guardarClave() async {
     final texto = _ctrl.text.trim();
     if (texto.isEmpty) {
@@ -72,22 +104,87 @@ class _AsistenteIaConfigCardState extends ConsumerState<AsistenteIaConfigCard> {
       return;
     }
     setState(() => _guardando = true);
-    await ref.read(aiAssistantConfigServiceProvider).guardarClave(texto);
-    _ctrl.clear();
-    await _cargar();
-    if (mounted) _snack('Clave guardada en este dispositivo.');
+    try {
+      await ref
+          .read(aiAssistantConfigServiceProvider)
+          .guardarClave(texto)
+          .timeout(_kTimeoutLocal);
+      _ctrl.clear();
+      await _cargar();
+      if (mounted) _snack('Clave guardada en este dispositivo.');
+      await _precargarCatalogo();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = 'No se pudo guardar la clave: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+
+  /// Descarga y cachea el catálogo de modelos tras guardar la clave.
+  /// Estado propio ("Cargando catálogo…"): errores reales en español
+  /// dentro de la tarjeta, sin spinners infinitos.
+  Future<void> _precargarCatalogo() async {
+    if (_cargandoCatalogo) return;
+    setState(() {
+      _cargandoCatalogo = true;
+      _error = null;
+    });
+    NimClient? cliente;
+    try {
+      cliente = await ref
+          .read(aiAssistantConfigServiceProvider)
+          .crearCliente()
+          .timeout(_kTimeoutLocal);
+      if (cliente == null) return;
+      // listarModelos ya trae su propio timeout interno (30 s); el
+      // timeout explícito acota también la decodificación/caché.
+      final modelos = await cliente.listarModelos().timeout(
+        const Duration(seconds: 40),
+      );
+      await ref
+          .read(aiAssistantConfigServiceProvider)
+          .guardarCatalogo(modelos)
+          .timeout(_kTimeoutLocal);
+      final fecha = await ref
+          .read(aiAssistantConfigServiceProvider)
+          .fechaActualizacionCatalogo()
+          .timeout(_kTimeoutLocal);
+      if (!mounted) return;
+      setState(() {
+        _cantidadCatalogo = modelos.isEmpty ? null : modelos.length;
+        _fechaCatalogo = fecha;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = 'No se pudo cargar el catálogo: $e');
+      }
+    } finally {
+      cliente?.cerrar();
+      if (mounted) setState(() => _cargandoCatalogo = false);
+    }
   }
 
   Future<void> _borrarClave() async {
     final config = ref.read(aiAssistantConfigServiceProvider);
-    await config.borrarClave();
-    await _cargar();
-    if (!mounted) return;
-    _snack(
-      config.hayClaveBuild
-          ? 'Clave borrada; se usará la incluida en la compilación.'
-          : 'Clave borrada; el Asistente IA queda desactivado.',
-    );
+    setState(() => _guardando = true);
+    try {
+      await config.borrarClave().timeout(_kTimeoutLocal);
+      await _cargar();
+      if (!mounted) return;
+      _snack(
+        config.hayClaveBuild
+            ? 'Clave borrada; se usará la incluida en la compilación.'
+            : 'Clave borrada; el Asistente IA queda desactivado.',
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = 'No se pudo borrar la clave: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
   }
 
   Future<void> _elegirModelo() async {
@@ -98,6 +195,12 @@ class _AsistenteIaConfigCardState extends ConsumerState<AsistenteIaConfigCard> {
       modeloActual: _modelo,
     );
     if (elegido != null) setState(() => _modelo = elegido);
+  }
+
+  String _fmtFecha(DateTime? f) {
+    if (f == null) return 'nunca';
+    String dos(int n) => n.toString().padLeft(2, '0');
+    return '${dos(f.day)}/${dos(f.month)} ${dos(f.hour)}:${dos(f.minute)}';
   }
 
   @override
@@ -203,7 +306,7 @@ class _AsistenteIaConfigCardState extends ConsumerState<AsistenteIaConfigCard> {
                   const SizedBox(width: 8),
                   if (_origenClave == 'guardada')
                     OutlinedButton.icon(
-                      onPressed: _borrarClave,
+                      onPressed: _guardando ? null : _borrarClave,
                       icon: const Icon(Icons.delete_outline_rounded, size: 16),
                       label: const Text('Borrar'),
                     ),
@@ -235,6 +338,46 @@ class _AsistenteIaConfigCardState extends ConsumerState<AsistenteIaConfigCard> {
                   ),
                 ],
               ),
+              const SizedBox(height: 4),
+              // --- Estado del catálogo (separado del guardado) ---
+              if (_cargandoCatalogo)
+                const Row(
+                  children: [
+                    SizedBox(
+                      width: 12,
+                      height: 12,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    SizedBox(width: 8),
+                    Text(
+                      'Cargando catálogo…',
+                      style: TextStyle(
+                        color: AppTheme.darkTextSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                )
+              else if (_cantidadCatalogo != null)
+                Text(
+                  '$_cantidadCatalogo modelos en caché · actualizado '
+                  '${_fmtFecha(_fechaCatalogo)}',
+                  style: const TextStyle(
+                    color: AppTheme.darkTextSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(
+                      color: AppTheme.accentDanger,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -245,7 +388,14 @@ class _AsistenteIaConfigCardState extends ConsumerState<AsistenteIaConfigCard> {
                   ),
                   const SizedBox(width: 8),
                   TextButton.icon(
-                    onPressed: _elegirModelo,
+                    onPressed: _cargandoCatalogo
+                        ? null
+                        : () async {
+                            await _precargarCatalogo();
+                            if (mounted && _error == null) {
+                              _snack('Catálogo actualizado.');
+                            }
+                          },
                     icon: const Icon(Icons.refresh_rounded, size: 16),
                     label: const Text('Actualizar catálogo'),
                   ),

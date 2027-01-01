@@ -32,9 +32,7 @@ class _FakeProductoRepository implements ProductoRepository {
     if (index < 0) {
       throw DatabaseException('no encontrado');
     }
-    final actualizado = producto.copyWith(
-      version: _items[index].version + 1,
-    );
+    final actualizado = producto.copyWith(version: _items[index].version + 1);
     _items[index] = actualizado;
     return actualizado;
   }
@@ -105,31 +103,19 @@ void main() {
 
       expect(
         () => crear.call(
-          const Producto(
-            codigoBarras: '   ',
-            nombre: 'X',
-            precioVenta: 1,
-          ),
+          const Producto(codigoBarras: '   ', nombre: 'X', precioVenta: 1),
         ),
         throwsA(isA<ValidationException>()),
       );
       expect(
         () => crear.call(
-          const Producto(
-            codigoBarras: '001',
-            nombre: ' ',
-            precioVenta: 1,
-          ),
+          const Producto(codigoBarras: '001', nombre: ' ', precioVenta: 1),
         ),
         throwsA(isA<ValidationException>()),
       );
       expect(
         () => crear.call(
-          const Producto(
-            codigoBarras: '001',
-            nombre: 'X',
-            precioVenta: -1,
-          ),
+          const Producto(codigoBarras: '001', nombre: 'X', precioVenta: -1),
         ),
         throwsA(isA<ValidationException>()),
       );
@@ -138,11 +124,7 @@ void main() {
     test('actualizar sin id es rechazado', () {
       expect(
         () => ActualizarProducto(repo).call(
-          const Producto(
-            codigoBarras: '001',
-            nombre: 'X',
-            precioVenta: 1,
-          ),
+          const Producto(codigoBarras: '001', nombre: 'X', precioVenta: 1),
         ),
         throwsA(isA<ValidationException>()),
       );
@@ -200,8 +182,9 @@ void main() {
       await db.close();
     });
 
-    test('crear, buscar por código/nombre, obtenerPorCodigo y actualizar',
-        () async {
+    test(
+      'crear, buscar por código/nombre, obtenerPorCodigo y actualizar',
+      () async {
         final creado = await CrearProducto(repo).call(
           const Producto(
             codigoBarras: '775100',
@@ -222,12 +205,12 @@ void main() {
         final porTexto = await BuscarProductos(repo).call('fanta');
         expect(porTexto.single.codigoBarras, '775100');
 
-        final actualizado = await ActualizarProducto(repo).call(
-          creado.copyWith(precioVenta: 4, stockActual: 1),
-        );
+        final actualizado = await ActualizarProducto(repo)
+            .call(creado.copyWith(precioVenta: 4, stockActual: 1));
         expect(actualizado.precioVenta, 4);
         expect(actualizado.version, creado.version + 1);
         expect(actualizado.stockBajo, isTrue);
-      });
+      },
+    );
   });
 }

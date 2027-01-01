@@ -1,4 +1,5 @@
 import 'package:fluxo_go/core/errors/app_exception.dart';
+
 import '../entities/usuario.dart';
 import '../repositories/usuario_repository.dart';
 
@@ -26,9 +27,7 @@ class CrearUsuario {
   }) {
     final nombre = username.trim().toLowerCase();
     if (nombre.length < 3) {
-      throw ValidationException(
-        'El usuario debe tener al menos 3 caracteres',
-      );
+      throw ValidationException('El usuario debe tener al menos 3 caracteres');
     }
     if (!Usuario.roles.contains(rol)) {
       throw ValidationException("rol debe ser 'admin' o 'cajero'");
@@ -44,7 +43,8 @@ class CrearUsuario {
   /// Valida un PIN (reutilizado por otros casos de uso futuros).
   static void validarPin(String pin) {
     final limpio = pin.trim();
-    final esNumero = limpio.isNotEmpty &&
+    final esNumero =
+        limpio.isNotEmpty &&
         limpio.split('').every((c) => '0123456789'.contains(c));
     if (limpio.length < 4 || limpio.length > 8 || !esNumero) {
       throw ValidationException(

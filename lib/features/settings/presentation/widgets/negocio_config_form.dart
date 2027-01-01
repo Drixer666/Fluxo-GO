@@ -58,7 +58,9 @@ class _NegocioConfigFormState extends State<NegocioConfigForm> {
     super.initState();
     _nombreCtrl = TextEditingController(text: widget.initial.nombre);
     _telefonoCtrl = TextEditingController(text: widget.initial.telefono);
-    final conocida = _presetsMoneda.any((m) => m.$1 == widget.initial.codigoMoneda);
+    final conocida = _presetsMoneda.any(
+      (m) => m.$1 == widget.initial.codigoMoneda,
+    );
     _monedaSel = conocida ? widget.initial.codigoMoneda : 'PERSONALIZADA';
     _simboloCtrl = TextEditingController(
       text: conocida ? '' : widget.initial.simboloMoneda,
@@ -204,7 +206,9 @@ class _NegocioConfigFormState extends State<NegocioConfigForm> {
               child: OutlinedButton.icon(
                 onPressed: _ocupado ? null : _elegirLogo,
                 icon: const Icon(Icons.image_rounded, size: 18),
-                label: Text(logoExiste ? 'Cambiar logo' : 'Elegir logo (opcional)'),
+                label: Text(
+                  logoExiste ? 'Cambiar logo' : 'Elegir logo (opcional)',
+                ),
               ),
             ),
           ],
@@ -225,10 +229,7 @@ class _NegocioConfigFormState extends State<NegocioConfigForm> {
           decoration: _decoracion('Moneda', Icons.attach_money_rounded),
           items: [
             for (final (codigo, _, etiqueta) in _presetsMoneda)
-              DropdownMenuItem<String>(
-                value: codigo,
-                child: Text(etiqueta),
-              ),
+              DropdownMenuItem<String>(value: codigo, child: Text(etiqueta)),
           ],
           onChanged: _ocupado
               ? null
@@ -243,8 +244,10 @@ class _NegocioConfigFormState extends State<NegocioConfigForm> {
             enabled: !_ocupado,
             maxLength: 4,
             style: const TextStyle(color: Colors.white, fontSize: 15),
-            decoration: _decoracion('Símbolo personalizado', Icons.text_fields_rounded)
-                .copyWith(counterText: ''),
+            decoration: _decoracion(
+              'Símbolo personalizado',
+              Icons.text_fields_rounded,
+            ).copyWith(counterText: ''),
           ),
         ],
         const SizedBox(height: 12),

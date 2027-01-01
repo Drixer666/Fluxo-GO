@@ -51,13 +51,13 @@ class TurnoCaja extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        nombre,
-        estado,
-        saldoInicial,
-        saldoActual,
-        usuarioId,
-        fechaApertura,
-        fechaCierre,
-      ];
+    id,
+    nombre,
+    estado,
+    saldoInicial,
+    saldoActual,
+    usuarioId,
+    fechaApertura,
+    fechaCierre,
+  ];
 }

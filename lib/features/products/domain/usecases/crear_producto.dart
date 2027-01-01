@@ -1,4 +1,5 @@
 import 'package:fluxo_go/core/errors/app_exception.dart';
+
 import '../entities/producto.dart';
 import '../repositories/producto_repository.dart';
 
@@ -22,9 +23,7 @@ class CrearProducto {
 
   static void _validar(Producto producto) {
     if (producto.codigoBarras.isEmpty) {
-      throw ValidationException(
-        'El código de barras/SKU es obligatorio',
-      );
+      throw ValidationException('El código de barras/SKU es obligatorio');
     }
     if (producto.nombre.isEmpty) {
       throw ValidationException('El nombre del producto es obligatorio');

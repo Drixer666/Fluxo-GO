@@ -84,14 +84,23 @@ class _ModeloCatalogoSheetState extends State<ModeloCatalogoSheet> {
   }
 
   Future<void> _cargarCache() async {
-    final modelos = await widget.config.catalogoCache();
-    final fecha = await widget.config.fechaActualizacionCatalogo();
-    if (!mounted) return;
-    setState(() {
-      _modelos = modelos;
-      _fechaCache = fecha;
-      _cargandoCache = false;
-    });
+    try {
+      final modelos = await widget.config.catalogoCache().timeout(
+        const Duration(seconds: 10),
+      );
+      final fecha = await widget.config.fechaActualizacionCatalogo().timeout(
+        const Duration(seconds: 10),
+      );
+      if (!mounted) return;
+      setState(() {
+        _modelos = modelos;
+        _fechaCache = fecha;
+      });
+    } catch (_) {
+      // Caché ilegible: se queda vacía; "Actualizar catálogo" rescata.
+    } finally {
+      if (mounted) setState(() => _cargandoCache = false);
+    }
   }
 
   Future<void> _actualizarCatalogo() async {
@@ -99,31 +108,43 @@ class _ModeloCatalogoSheetState extends State<ModeloCatalogoSheet> {
       _actualizando = true;
       _error = null;
     });
-    final cliente = await widget.config.crearCliente();
-    if (cliente == null) {
-      if (!mounted) return;
-      setState(() {
-        _actualizando = false;
-        _error =
-            'No hay clave de API. Guárdala primero en Ajustes → Asistente '
-            'IA.';
-      });
-      return;
-    }
+    NimClient? cliente;
     try {
-      final modelos = await cliente.listarModelos();
-      await widget.config.guardarCatalogo(modelos);
-      final fecha = await widget.config.fechaActualizacionCatalogo();
+      cliente = await widget.config.crearCliente().timeout(
+        const Duration(seconds: 15),
+      );
+      if (cliente == null) {
+        if (!mounted) return;
+        setState(() {
+          _error =
+              'No hay clave de API. Guárdala primero en Ajustes → '
+              'Asistente IA.';
+        });
+        return;
+      }
+      final modelos = await cliente.listarModelos().timeout(
+        const Duration(seconds: 40),
+      );
+      await widget.config
+          .guardarCatalogo(modelos)
+          .timeout(const Duration(seconds: 15));
+      final fecha = await widget.config.fechaActualizacionCatalogo().timeout(
+        const Duration(seconds: 10),
+      );
       if (!mounted) return;
       setState(() {
         _modelos = modelos;
         _fechaCache = fecha;
       });
     } on NimException catch (e) {
-      if (!mounted) return;
-      setState(() => _error = e.mensaje);
+      if (mounted) setState(() => _error = e.mensaje);
+    } catch (e) {
+      // Timeout o fallo inesperado: error real en español, sin spinner.
+      if (mounted) {
+        setState(() => _error = 'No se pudo actualizar el catálogo: $e');
+      }
     } finally {
-      cliente.cerrar();
+      cliente?.cerrar();
       if (mounted) setState(() => _actualizando = false);
     }
   }

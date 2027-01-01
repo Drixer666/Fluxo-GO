@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import 'motion_prefs.dart';
 
 /// Entrada escalonada (stagger) sutil: fade + deslizamiento corto por
@@ -45,10 +46,7 @@ class _StaggeredEntranceState extends State<StaggeredEntrance>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: _totalDuration(),
-    );
+    _controller = AnimationController(vsync: this, duration: _totalDuration());
     MotionPrefs.notifier.addListener(_onMotionPrefChanged);
   }
 
@@ -103,8 +101,7 @@ class _StaggeredEntranceState extends State<StaggeredEntrance>
     }
   }
 
-  int get _animatedCount =>
-      widget.children.length.clamp(0, widget.maxAnimated);
+  int get _animatedCount => widget.children.length.clamp(0, widget.maxAnimated);
 
   Duration _totalDuration() {
     final n = _animatedCount;

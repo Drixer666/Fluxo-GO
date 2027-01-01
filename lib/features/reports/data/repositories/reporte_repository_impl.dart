@@ -1,4 +1,5 @@
 import 'package:fluxo_go/core/errors/app_exception.dart';
+
 import '../../domain/entities/resumen_dia.dart';
 import '../../domain/repositories/reporte_repository.dart';
 import '../datasources/reporte_local_datasource.dart';
@@ -21,10 +22,7 @@ class ReporteRepositoryImpl implements ReporteRepository {
     } on DatabaseException {
       rethrow;
     } catch (e, s) {
-      throw DatabaseException(
-        'Error calculando el resumen del día: $e',
-        s,
-      );
+      throw DatabaseException('Error calculando el resumen del día: $e', s);
     }
   }
 }

@@ -25,8 +25,7 @@ void main() {
   // GROUP 1: formateador (domain puro, sin BD)
   // =============================================================
   group('ResumenDiaFormatter', () {
-    test('genera texto con ventas, métodos, cajas, top, fiados y avisos',
-        () {
+    test('genera texto con ventas, métodos, cajas, top, fiados y avisos', () {
       // No puede ser `const`: DateTime no tiene constructor const.
       final resumen = ResumenDia(
         fecha: DateTime(2026, 12, 30),
@@ -143,7 +142,9 @@ void main() {
         ('fiado', false),
         ('mixto', false),
       ]) {
-        await db.into(db.metodosPago).insert(
+        await db
+            .into(db.metodosPago)
+            .insert(
               app_db.MetodosPagoCompanion(
                 codigo: Value(m.$1),
                 nombre: Value(m.$1),
@@ -197,16 +198,19 @@ void main() {
       await db.close();
     });
 
-    ItemVenta item(int productoId, String nombre, double cantidad,
-            double subtotal) =>
-        ItemVenta(
-          productoId: productoId,
-          nombreSnapshot: nombre,
-          precioUnitario: subtotal / cantidad,
-          cantidad: cantidad,
-          subtotal: subtotal,
-          descuentoLinea: 0,
-        );
+    ItemVenta item(
+      int productoId,
+      String nombre,
+      double cantidad,
+      double subtotal,
+    ) => ItemVenta(
+      productoId: productoId,
+      nombreSnapshot: nombre,
+      precioUnitario: subtotal / cantidad,
+      cantidad: cantidad,
+      subtotal: subtotal,
+      descuentoLinea: 0,
+    );
 
     Venta venta({
       required String folio,
@@ -241,70 +245,82 @@ void main() {
       );
     }
 
-    PagoVenta pago(String metodo, double monto,
-            {double recibido = 0, double vuelto = 0}) =>
-        PagoVenta(
-          ventaId: 0,
-          metodoCodigo: metodo,
-          monto: monto,
-          montoRecibido: recibido,
-          vuelto: vuelto,
-          estadoVerificacion: 'verificado',
-          fecha: DateTime.now(),
-        );
+    PagoVenta pago(
+      String metodo,
+      double monto, {
+      double recibido = 0,
+      double vuelto = 0,
+    }) => PagoVenta(
+      ventaId: 0,
+      metodoCodigo: metodo,
+      monto: monto,
+      montoRecibido: recibido,
+      vuelto: vuelto,
+      estadoVerificacion: 'verificado',
+      fecha: DateTime.now(),
+    );
 
     Future<int> idPorFolio(String folio) async {
-      final row = await (db.select(db.ventas)
-            ..where((t) => t.folio.equals(folio)))
-          .getSingle();
+      final row = await (db.select(
+        db.ventas,
+      )..where((t) => t.folio.equals(folio))).getSingle();
       return row.id;
     }
 
-    test('agrega vigentes, descarta anuladas, top, stock y fiados',
-        () async {
+    test('agrega vigentes, descarta anuladas, top, stock y fiados', () async {
       // V1 efectivo 21 (Arroz x3) — caja física.
-      await ventas.registrarVenta(venta(
-        folio: 'V-R1',
-        metodoPago: 'efectivo',
-        total: 21,
-        items: [item(arrozId, 'Arroz', 3, 21)],
-        pagos: [pago('efectivo', 21, recibido: 50, vuelto: 29)],
-        vuelto: 29,
-      ));
+      await ventas.registrarVenta(
+        venta(
+          folio: 'V-R1',
+          metodoPago: 'efectivo',
+          total: 21,
+          items: [item(arrozId, 'Arroz', 3, 21)],
+          pagos: [pago('efectivo', 21, recibido: 50, vuelto: 29)],
+          vuelto: 29,
+        ),
+      );
       // V2 yape 14 (Arroz x2).
-      await ventas.registrarVenta(venta(
-        folio: 'V-R2',
-        metodoPago: 'yape',
-        total: 14,
-        items: [item(arrozId, 'Arroz', 2, 14)],
-        pagos: [pago('yape', 14)],
-      ));
+      await ventas.registrarVenta(
+        venta(
+          folio: 'V-R2',
+          metodoPago: 'yape',
+          total: 14,
+          items: [item(arrozId, 'Arroz', 2, 14)],
+          pagos: [pago('yape', 14)],
+        ),
+      );
       // V3 fiado 30 (Aceite x2) — se anulará.
-      await ventas.registrarVenta(venta(
-        folio: 'V-R3',
-        metodoPago: 'fiado',
-        total: 30,
-        items: [item(aceiteId, 'Aceite', 2, 30)],
-        pagos: const [],
-        clienteIdVenta: clienteId,
-      ));
+      await ventas.registrarVenta(
+        venta(
+          folio: 'V-R3',
+          metodoPago: 'fiado',
+          total: 30,
+          items: [item(aceiteId, 'Aceite', 2, 30)],
+          pagos: const [],
+          clienteIdVenta: clienteId,
+        ),
+      );
       // V4 efectivo 70 (Arroz x10) → stock Arroz queda en -5.
-      await ventas.registrarVenta(venta(
-        folio: 'V-R4',
-        metodoPago: 'efectivo',
-        total: 70,
-        items: [item(arrozId, 'Arroz', 10, 70)],
-        pagos: [pago('efectivo', 70, recibido: 70)],
-      ));
+      await ventas.registrarVenta(
+        venta(
+          folio: 'V-R4',
+          metodoPago: 'efectivo',
+          total: 70,
+          items: [item(arrozId, 'Arroz', 10, 70)],
+          pagos: [pago('efectivo', 70, recibido: 70)],
+        ),
+      );
       // V5 fiado 45 (Aceite x3) — vigente.
-      await ventas.registrarVenta(venta(
-        folio: 'V-R5',
-        metodoPago: 'fiado',
-        total: 45,
-        items: [item(aceiteId, 'Aceite', 3, 45)],
-        pagos: const [],
-        clienteIdVenta: clienteId,
-      ));
+      await ventas.registrarVenta(
+        venta(
+          folio: 'V-R5',
+          metodoPago: 'fiado',
+          total: 45,
+          items: [item(aceiteId, 'Aceite', 3, 45)],
+          pagos: const [],
+          clienteIdVenta: clienteId,
+        ),
+      );
 
       // Anular V3 (fiado): no debe contar en nada salvo el contador.
       final idV3 = await idPorFolio('V-R3');
@@ -361,81 +377,91 @@ void main() {
       expect(caja.tieneCorte, isFalse);
     });
 
-    test('anulación post-cierre ajusta la comparativa (esperado bajó)',
-        () async {
-      await ventas.registrarVenta(venta(
-        folio: 'V-R6',
-        metodoPago: 'efectivo',
-        total: 21,
-        items: [item(arrozId, 'Arroz', 3, 21)],
-        pagos: [pago('efectivo', 21, recibido: 50, vuelto: 29)],
-        vuelto: 29,
-      ));
+    test(
+      'anulación post-cierre ajusta la comparativa (esperado bajó)',
+      () async {
+        await ventas.registrarVenta(
+          venta(
+            folio: 'V-R6',
+            metodoPago: 'efectivo',
+            total: 21,
+            items: [item(arrozId, 'Arroz', 3, 21)],
+            pagos: [pago('efectivo', 21, recibido: 50, vuelto: 29)],
+            vuelto: 29,
+          ),
+        );
 
-      // Cierre manual del turno con corte cuadrado (real 121).
-      await (db.update(db.cajas)..where((t) => t.id.equals(cajaId)))
-          .write(const app_db.CajasCompanion(
-        estado: Value('cerrada'),
-        saldoActual: Value(121),
-      ));
-      await db.into(db.corteCaja).insert(
-            app_db.CorteCajaCompanion(
-              cajaId: Value(cajaId),
-              saldoEsperado: const Value(121),
-              saldoReal: const Value(121),
-              diferencia: const Value(0),
-              estado: const Value('cuadrado'),
-              usuarioId: Value(adminId),
-            ),
-          );
+        // Cierre manual del turno con corte cuadrado (real 121).
+        await (db.update(db.cajas)..where((t) => t.id.equals(cajaId))).write(
+          const app_db.CajasCompanion(
+            estado: Value('cerrada'),
+            saldoActual: Value(121),
+          ),
+        );
+        await db
+            .into(db.corteCaja)
+            .insert(
+              app_db.CorteCajaCompanion(
+                cajaId: Value(cajaId),
+                saldoEsperado: const Value(121),
+                saldoReal: const Value(121),
+                diferencia: const Value(0),
+                estado: const Value('cuadrado'),
+                usuarioId: Value(adminId),
+              ),
+            );
 
-      // Anulación posterior al cierre.
-      final idV6 = await idPorFolio('V-R6');
-      await anular.call(
-        ventaId: idV6,
-        motivo: 'Anulación post cierre',
-        usuarioId: adminId,
-      );
+        // Anulación posterior al cierre.
+        final idV6 = await idPorFolio('V-R6');
+        await anular.call(
+          ventaId: idV6,
+          motivo: 'Anulación post cierre',
+          usuarioId: adminId,
+        );
 
-      final r = await resumenDia.call(fecha: hoy);
+        final r = await resumenDia.call(fecha: hoy);
 
-      final caja = r.cajas.first;
-      expect(caja.estado, 'cerrada');
-      // Efectivo ya no cuenta la venta anulada.
-      expect(caja.ventasEfectivo, 0);
-      expect(caja.saldoEsperado, 100); // solo apertura
-      expect(caja.saldoReal, 121); // el corte histórico se conserva
-      expect(caja.diferencia, 21); // ajustada: real - esperado
-      expect(caja.corteEstado, 'cuadrado');
-      expect(caja.tieneCorte, isTrue);
+        final caja = r.cajas.first;
+        expect(caja.estado, 'cerrada');
+        // Efectivo ya no cuenta la venta anulada.
+        expect(caja.ventasEfectivo, 0);
+        expect(caja.saldoEsperado, 100); // solo apertura
+        expect(caja.saldoReal, 121); // el corte histórico se conserva
+        expect(caja.diferencia, 21); // ajustada: real - esperado
+        expect(caja.corteEstado, 'cuadrado');
+        expect(caja.tieneCorte, isTrue);
 
-      // La venta anulada solo aparece en el contador.
-      expect(r.numVentas, 0);
-      expect(r.numAnuladas, 1);
-      expect(r.totalAnulado, 21);
-    });
+        // La venta anulada solo aparece en el contador.
+        expect(r.numVentas, 0);
+        expect(r.numAnuladas, 1);
+        expect(r.totalAnulado, 21);
+      },
+    );
 
-    test('normaliza el día completo (incluye 23:30, excluye ayer)',
-        () async {
+    test('normaliza el día completo (incluye 23:30, excluye ayer)', () async {
       final tarde = DateTime(hoy.year, hoy.month, hoy.day, 23, 30);
       final ayer = hoy.subtract(const Duration(days: 1));
 
-      await ventas.registrarVenta(venta(
-        folio: 'V-R7',
-        metodoPago: 'efectivo',
-        total: 7,
-        items: [item(arrozId, 'Arroz', 1, 7)],
-        pagos: [pago('efectivo', 7, recibido: 7)],
-        fecha: tarde,
-      ));
-      await ventas.registrarVenta(venta(
-        folio: 'V-R8',
-        metodoPago: 'efectivo',
-        total: 14,
-        items: [item(arrozId, 'Arroz', 2, 14)],
-        pagos: [pago('efectivo', 14, recibido: 14)],
-        fecha: ayer,
-      ));
+      await ventas.registrarVenta(
+        venta(
+          folio: 'V-R7',
+          metodoPago: 'efectivo',
+          total: 7,
+          items: [item(arrozId, 'Arroz', 1, 7)],
+          pagos: [pago('efectivo', 7, recibido: 7)],
+          fecha: tarde,
+        ),
+      );
+      await ventas.registrarVenta(
+        venta(
+          folio: 'V-R8',
+          metodoPago: 'efectivo',
+          total: 14,
+          items: [item(arrozId, 'Arroz', 2, 14)],
+          pagos: [pago('efectivo', 14, recibido: 14)],
+          fecha: ayer,
+        ),
+      );
 
       // Se pide el día de hoy a mediodía: el rango normalizado debe
       // cubrir hasta 23:59:59.999 y excluir ayer.

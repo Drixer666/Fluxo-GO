@@ -46,9 +46,8 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   }
 
   void _snack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _mostrarError(String message) async {
@@ -82,13 +81,12 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     setState(() => _procesando = true);
     try {
       final externo = await getExternalStorageDirectory();
-      final base = externo?.path ??
-          (await flujoDatabaseFile()).parent.path;
+      final base = externo?.path ?? (await flujoDatabaseFile()).parent.path;
       final destino = p.join(base, 'backups');
 
-      final info = await ref.read(exportarBackupProvider).call(
-            directorioDestino: destino,
-          );
+      final info = await ref
+          .read(exportarBackupProvider)
+          .call(directorioDestino: destino);
       if (!mounted) return;
       await ref.read(soundFeedbackProvider).success();
 
@@ -107,10 +105,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
               onPressed: () async {
                 Navigator.of(dialogContext).pop();
                 try {
-                  await Share.shareXFiles(
-                    [XFile(info.ruta)],
-                    text: 'Backup Fluxo GO (${info.nombreArchivo})',
-                  );
+                  await Share.shareXFiles([
+                    XFile(info.ruta),
+                  ], text: 'Backup Fluxo GO (${info.nombreArchivo})');
                 } catch (e) {
                   if (mounted) {
                     _snack('No se pudo compartir el archivo: $e');
@@ -179,9 +176,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
     setState(() => _procesando = true);
     try {
-      final info = await ref.read(restaurarBackupProvider).call(
-            rutaZip: rutaZip,
-          );
+      final info = await ref
+          .read(restaurarBackupProvider)
+          .call(rutaZip: rutaZip);
       if (!mounted) return;
 
       // La conexión anterior quedó cerrada al reemplazar el archivo:
@@ -278,7 +275,8 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                         children: [
                           _titulo('Base de datos local'),
                           Text(
-                            _rutaDb ?? 'Pulsa «Actualizar info» para consultar.',
+                            _rutaDb ??
+                                'Pulsa «Actualizar info» para consultar.',
                             style: const TextStyle(color: Colors.white70),
                           ),
                           if (_tamanoDb != null) ...[

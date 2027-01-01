@@ -1,4 +1,5 @@
 import 'package:fluxo_go/core/errors/app_exception.dart';
+
 import '../entities/venta.dart';
 import '../repositories/venta_repository.dart';
 
@@ -121,9 +122,8 @@ class RegistrarVenta {
     }
 
     // Consistencia: montoPagado + saldoPendiente == total
-    final diferenciaTotal = (venta.montoPagado + venta.saldoPendiente -
-            venta.total)
-        .abs();
+    final diferenciaTotal =
+        (venta.montoPagado + venta.saldoPendiente - venta.total).abs();
     if (diferenciaTotal > 0.01) {
       throw ValidationException(
         'montoPagado + saldoPendiente debe ser igual a total '

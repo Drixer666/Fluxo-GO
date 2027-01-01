@@ -6,7 +6,9 @@ import 'package:fluxo_go/features/settings/domain/entities/negocio_config.dart';
 
 /// Datasource de la configuración del negocio sobre la MISMA
 /// [appDatabaseProvider] de Ventas (única conexión a `fluxo_go.db`).
-final negocioConfigDatasourceProvider = Provider<NegocioConfigDatasource>((ref) {
+final negocioConfigDatasourceProvider = Provider<NegocioConfigDatasource>((
+  ref,
+) {
   return NegocioConfigDatasource(ref.watch(appDatabaseProvider));
 });
 

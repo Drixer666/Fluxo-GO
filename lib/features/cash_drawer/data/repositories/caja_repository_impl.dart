@@ -48,10 +48,7 @@ class CajaRepositoryImpl implements CajaRepository {
     required double saldoReal,
   }) async {
     try {
-      return await _datasource.cerrar(
-        turnoId: turnoId,
-        saldoReal: saldoReal,
-      );
+      return await _datasource.cerrar(turnoId: turnoId, saldoReal: saldoReal);
     } on DatabaseException {
       rethrow;
     } on ValidationException {

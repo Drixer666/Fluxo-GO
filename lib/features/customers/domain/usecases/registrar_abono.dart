@@ -1,4 +1,5 @@
 import 'package:fluxo_go/core/errors/app_exception.dart';
+
 import '../entities/fiado_credito.dart';
 import '../repositories/fiado_repository.dart';
 
@@ -32,9 +33,7 @@ class RegistrarAbono {
       throw ValidationException('El monto del abono debe ser mayor a 0');
     }
     if (!metodosPermitidos.contains(metodoCodigo)) {
-      throw ValidationException(
-        'Método de abono no soportado: $metodoCodigo',
-      );
+      throw ValidationException('Método de abono no soportado: $metodoCodigo');
     }
 
     final refLimpia = referencia?.trim();
@@ -42,8 +41,7 @@ class RegistrarAbono {
       fiadoId: fiadoId,
       monto: monto,
       metodoCodigo: metodoCodigo,
-      referencia:
-          (refLimpia == null || refLimpia.isEmpty) ? null : refLimpia,
+      referencia: (refLimpia == null || refLimpia.isEmpty) ? null : refLimpia,
     );
   }
 }

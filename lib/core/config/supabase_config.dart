@@ -17,8 +17,9 @@ class SupabaseConfig {
   static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 
   /// Clave anon/publishable del proyecto Supabase.
-  static const String supabaseAnonKey =
-      String.fromEnvironment('SUPABASE_ANON_KEY');
+  static const String supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+  );
 
   /// La sincronización está disponible (URL + clave presentes).
   static bool get isConfigured =>

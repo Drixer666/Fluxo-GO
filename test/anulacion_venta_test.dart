@@ -65,7 +65,9 @@ void main() {
       ('fiado', false),
       ('mixto', false),
     ]) {
-      await db.into(db.metodosPago).insert(
+      await db
+          .into(db.metodosPago)
+          .insert(
             app_db.MetodosPagoCompanion(
               codigo: Value(m.$1),
               nombre: Value(m.$1),
@@ -118,53 +120,53 @@ void main() {
       );
 
   Venta ventaEfectivo(String folio) => Venta(
-        folio: folio,
-        tipo: 'venta',
-        cajaId: cajaId,
-        usuarioId: cajeroId,
-        subtotal: 21,
-        descuento: 0,
-        impuesto: 0,
-        total: 21,
-        metodoPago: 'efectivo',
-        montoPagado: 21,
-        saldoPendiente: 0,
+    folio: folio,
+    tipo: 'venta',
+    cajaId: cajaId,
+    usuarioId: cajeroId,
+    subtotal: 21,
+    descuento: 0,
+    impuesto: 0,
+    total: 21,
+    metodoPago: 'efectivo',
+    montoPagado: 21,
+    saldoPendiente: 0,
+    vuelto: 29,
+    estado: 'completada',
+    sincronizado: false,
+    fecha: fecha,
+    items: [itemArroz(cantidad: 3)],
+    pagos: [
+      PagoVenta(
+        ventaId: 0,
+        metodoCodigo: 'efectivo',
+        monto: 21,
+        montoRecibido: 50,
         vuelto: 29,
-        estado: 'completada',
-        sincronizado: false,
+        estadoVerificacion: 'verificado',
         fecha: fecha,
-        items: [itemArroz(cantidad: 3)],
-        pagos: [
-          PagoVenta(
-            ventaId: 0,
-            metodoCodigo: 'efectivo',
-            monto: 21,
-            montoRecibido: 50,
-            vuelto: 29,
-            estadoVerificacion: 'verificado',
-            fecha: fecha,
-          ),
-        ],
-      );
+      ),
+    ],
+  );
 
   Future<int> idPorFolio(String folio) async {
-    final row = await (db.select(db.ventas)
-          ..where((t) => t.folio.equals(folio)))
-        .getSingle();
+    final row = await (db.select(
+      db.ventas,
+    )..where((t) => t.folio.equals(folio))).getSingle();
     return row.id;
   }
 
   Future<double> stockProducto() async {
-    final row = await (db.select(db.productos)
-          ..where((t) => t.id.equals(productoId)))
-        .getSingle();
+    final row = await (db.select(
+      db.productos,
+    )..where((t) => t.id.equals(productoId))).getSingle();
     return row.stockActual;
   }
 
   Future<double> saldoCaja() async {
-    final row = await (db.select(db.cajas)
-          ..where((t) => t.id.equals(cajaId)))
-        .getSingle();
+    final row = await (db.select(
+      db.cajas,
+    )..where((t) => t.id.equals(cajaId))).getSingle();
     return row.saldoActual;
   }
 
@@ -189,18 +191,18 @@ void main() {
       expect(await saldoCaja(), 100);
 
       // Traza de anulación en la venta (no borrada).
-      final row = await (db.select(db.ventas)
-            ..where((t) => t.id.equals(ventaId)))
-          .getSingle();
+      final row = await (db.select(
+        db.ventas,
+      )..where((t) => t.id.equals(ventaId))).getSingle();
       expect(row.estado, 'anulada');
       expect(row.motivoAnulacion, 'Cobro duplicado');
       expect(row.fechaAnulacion, isNotNull);
       expect(row.anuladaPorId, adminId);
 
       // Movimiento inverso registrado.
-      final movs = await (db.select(db.movimientosStock)
-            ..where((t) => t.referenciaId.equals(ventaId)))
-          .get();
+      final movs = await (db.select(
+        db.movimientosStock,
+      )..where((t) => t.referenciaId.equals(ventaId))).get();
       expect(movs, hasLength(1));
       expect(movs.single.tipo, 'anulacion');
       expect(movs.single.cantidad, 3);
@@ -232,11 +234,7 @@ void main() {
 
     test('anular venta inexistente lanza DatabaseException', () {
       expect(
-        () => anular.call(
-          ventaId: 99999,
-          motivo: 'Prueba',
-          usuarioId: adminId,
-        ),
+        () => anular.call(ventaId: 99999, motivo: 'Prueba', usuarioId: adminId),
         throwsA(isA<DatabaseException>()),
       );
     });
@@ -273,9 +271,9 @@ void main() {
       await repo.registrarVenta(fiado);
 
       // Deuda registrada tras vender a fiado.
-      final clienteAntes = await (db.select(db.clientes)
-            ..where((t) => t.id.equals(clienteId)))
-          .getSingle();
+      final clienteAntes = await (db.select(
+        db.clientes,
+      )..where((t) => t.id.equals(clienteId))).getSingle();
       expect(clienteAntes.deudaTotal, 30);
       expect(await stockProducto(), 8);
 
@@ -288,15 +286,15 @@ void main() {
       );
 
       // Fiado anulado con saldo 0 y deuda del cliente en 0.
-      final fiadoRow = await (db.select(db.fiadosCreditos)
-            ..where((t) => t.ventaId.equals(ventaId)))
-          .getSingle();
+      final fiadoRow = await (db.select(
+        db.fiadosCreditos,
+      )..where((t) => t.ventaId.equals(ventaId))).getSingle();
       expect(fiadoRow.estado, 'anulado');
       expect(fiadoRow.saldo, 0);
 
-      final clienteDespues = await (db.select(db.clientes)
-            ..where((t) => t.id.equals(clienteId)))
-          .getSingle();
+      final clienteDespues = await (db.select(
+        db.clientes,
+      )..where((t) => t.id.equals(clienteId))).getSingle();
       expect(clienteDespues.deudaTotal, 0);
 
       // Stock devuelto y caja intacta (fiado no toca caja física).
@@ -310,8 +308,9 @@ void main() {
       expect(await saldoCaja(), 121);
 
       // Cierra el turno directamente (el corte es histórico).
-      await (db.update(db.cajas)..where((t) => t.id.equals(cajaId)))
-          .write(const app_db.CajasCompanion(estado: Value('cerrada')));
+      await (db.update(db.cajas)..where((t) => t.id.equals(cajaId))).write(
+        const app_db.CajasCompanion(estado: Value('cerrada')),
+      );
 
       await anular.call(
         ventaId: ventaId,
@@ -403,8 +402,11 @@ void main() {
         throwsA(isA<ValidationException>()),
       );
       expect(
-        () =>
-            anular.call(ventaId: 0, motivo: 'Motivo válido', usuarioId: adminId),
+        () => anular.call(
+          ventaId: 0,
+          motivo: 'Motivo válido',
+          usuarioId: adminId,
+        ),
         throwsA(isA<ValidationException>()),
       );
       expect(

@@ -194,34 +194,9 @@ class AjustesPage extends ConsumerWidget {
                   const SizedBox(height: 10),
                   const _ReduceMotionCard(),
                   const SizedBox(height: 10),
-                  _tile(
-                    context,
-                    icon: Icons.point_of_sale_rounded,
-                    titulo: 'Punto de venta',
-                    subtitulo: 'Cobrar, buscar productos y escanear',
-                    ruta: '/pos',
-                  ),
-                  _tile(
-                    context,
-                    icon: Icons.account_balance_wallet_rounded,
-                    titulo: 'Caja',
-                    subtitulo: 'Apertura, cierre y corte',
-                    ruta: '/caja',
-                  ),
-                  _tile(
-                    context,
-                    icon: Icons.inventory_rounded,
-                    titulo: 'Inventario',
-                    subtitulo: 'Entradas, salidas, ajustes y devoluciones',
-                    ruta: '/inventario',
-                  ),
-                  _tile(
-                    context,
-                    icon: Icons.people_rounded,
-                    titulo: 'Clientes y fiados',
-                    subtitulo: 'Deuda, créditos y abonos',
-                    ruta: '/clientes',
-                  ),
+                  // Solo accesos que NO están en la barra inferior
+                  // (POS/Caja/Inventario/Clientes/Asistente son tabs):
+                  // fix 01-ene-2027, sin duplicados.
                   _tile(
                     context,
                     icon: Icons.receipt_long_rounded,
@@ -239,8 +214,8 @@ class AjustesPage extends ConsumerWidget {
                   _tile(
                     context,
                     icon: Icons.admin_panel_settings_rounded,
-                    titulo: 'Usuarios y roles',
-                    subtitulo: 'Admin y cajero con PIN',
+                    titulo: 'Seguridad y PIN',
+                    subtitulo: 'Bloqueo rápido del dueño',
                     ruta: '/usuarios',
                   ),
                   _tile(

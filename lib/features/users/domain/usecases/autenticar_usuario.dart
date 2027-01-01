@@ -1,4 +1,5 @@
 import 'package:fluxo_go/core/errors/app_exception.dart';
+
 import '../entities/usuario.dart';
 import '../repositories/usuario_repository.dart';
 

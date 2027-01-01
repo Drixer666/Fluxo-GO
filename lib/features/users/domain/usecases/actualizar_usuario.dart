@@ -1,4 +1,5 @@
 import 'package:fluxo_go/core/errors/app_exception.dart';
+
 import '../entities/usuario.dart';
 import '../repositories/usuario_repository.dart';
 
@@ -26,9 +27,7 @@ class ActualizarUsuario {
     }
     final nombre = usuario.username.trim().toLowerCase();
     if (nombre.length < 3) {
-      throw ValidationException(
-        'El usuario debe tener al menos 3 caracteres',
-      );
+      throw ValidationException('El usuario debe tener al menos 3 caracteres');
     }
 
     final actual = await _repository.obtenerPorId(id);
@@ -52,8 +51,6 @@ class ActualizarUsuario {
       }
     }
 
-    await _repository.actualizar(
-      usuario.copyWith(username: nombre),
-    );
+    await _repository.actualizar(usuario.copyWith(username: nombre));
   }
 }

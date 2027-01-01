@@ -25,9 +25,7 @@ class NegocioConfigDatasource {
   /// Lee la configuración vigente (valores por defecto si nunca se guardó).
   Future<NegocioConfig> leer() async {
     final rows = await _database.select(_database.configuracion).get();
-    final mapa = <String, String>{
-      for (final r in rows) r.clave: r.valor,
-    };
+    final mapa = <String, String>{for (final r in rows) r.clave: r.valor};
     String? v(String clave) {
       final valor = mapa[clave]?.trim();
       return (valor == null || valor.isEmpty) ? null : valor;
@@ -45,7 +43,10 @@ class NegocioConfigDatasource {
 
   /// Guarda todos los campos y (por defecto) marca el onboarding como
   /// completado — es lo que apaga la pantalla inicial.
-  Future<void> guardar(NegocioConfig config, {bool marcarConfigurada = true}) async {
+  Future<void> guardar(
+    NegocioConfig config, {
+    bool marcarConfigurada = true,
+  }) async {
     await _upsert(kNombre, config.nombre.trim());
     await _upsert(kSimbolo, config.simboloMoneda.trim());
     await _upsert(kCodigo, config.codigoMoneda.trim());
@@ -61,11 +62,10 @@ class NegocioConfigDatasource {
   Future<void> marcarConfigurada() => _upsert(kOnboarding, '1');
 
   Future<void> _upsert(String clave, String valor) {
-    return _database.into(_database.configuracion).insertOnConflictUpdate(
-          db.ConfiguracionCompanion(
-            clave: Value(clave),
-            valor: Value(valor),
-          ),
+    return _database
+        .into(_database.configuracion)
+        .insertOnConflictUpdate(
+          db.ConfiguracionCompanion(clave: Value(clave), valor: Value(valor)),
         );
   }
 }

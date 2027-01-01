@@ -27,8 +27,7 @@ void main() {
     descuentoLinea: 0,
   );
 
-  test('ticket al contado incluye folio, ítems, total, vuelto y cajero',
-      () {
+  test('ticket al contado incluye folio, ítems, total, vuelto y cajero', () {
     final venta = Venta(
       folio: 'V-001',
       tipo: 'venta',

@@ -96,10 +96,7 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage>
     // Solo fade (Paso 21): SlideTransition es un Transform y en
     // listas desplaza el área de toque respecto a lo pintado
     // (issue oficial flutter/flutter #39656).
-    return FadeTransition(
-      opacity: _staggerAnims[index],
-      child: child,
-    );
+    return FadeTransition(opacity: _staggerAnims[index], child: child);
   }
 
   void _buscarPorFolio(String folio) {
@@ -119,9 +116,8 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage>
   }
 
   void _snack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _mostrarError(String message) async {
@@ -132,7 +128,9 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage>
   Future<void> _cargar() async {
     setState(() => _cargando = true);
     try {
-      final ventas = await ref.read(listarVentasProvider).call(
+      final ventas = await ref
+          .read(listarVentasProvider)
+          .call(
             desde: _desde,
             hasta: _hasta,
             metodoPago: _metodo,
@@ -319,16 +317,31 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage>
                         spacing: 8,
                         runSpacing: 6,
                         children: [
-                          _chip('Hoy', _rango == _RangoFechas.hoy,
-                              () => _aplicarRango(_RangoFechas.hoy)),
-                          _chip('Ayer', _rango == _RangoFechas.ayer,
-                              () => _aplicarRango(_RangoFechas.ayer)),
-                          _chip('7 días', _rango == _RangoFechas.dias7,
-                              () => _aplicarRango(_RangoFechas.dias7)),
-                          _chip('30 días', _rango == _RangoFechas.dias30,
-                              () => _aplicarRango(_RangoFechas.dias30)),
-                          _chip('Todo', _rango == _RangoFechas.todo,
-                              () => _aplicarRango(_RangoFechas.todo)),
+                          _chip(
+                            'Hoy',
+                            _rango == _RangoFechas.hoy,
+                            () => _aplicarRango(_RangoFechas.hoy),
+                          ),
+                          _chip(
+                            'Ayer',
+                            _rango == _RangoFechas.ayer,
+                            () => _aplicarRango(_RangoFechas.ayer),
+                          ),
+                          _chip(
+                            '7 días',
+                            _rango == _RangoFechas.dias7,
+                            () => _aplicarRango(_RangoFechas.dias7),
+                          ),
+                          _chip(
+                            '30 días',
+                            _rango == _RangoFechas.dias30,
+                            () => _aplicarRango(_RangoFechas.dias30),
+                          ),
+                          _chip(
+                            'Todo',
+                            _rango == _RangoFechas.todo,
+                            () => _aplicarRango(_RangoFechas.todo),
+                          ),
                           _chip(
                             'Personalizado',
                             _rango == _RangoFechas.personalizado,
@@ -356,7 +369,9 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage>
                                 ...ListarVentas.metodosValidos.map(
                                   (m) => DropdownMenuItem<String?>(
                                     value: m,
-                                    child: Text(TicketGenerator.etiquetaMetodo(m)),
+                                    child: Text(
+                                      TicketGenerator.etiquetaMetodo(m),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -430,46 +445,42 @@ class _HistorialVentasPageState extends ConsumerState<HistorialVentasPage>
         return _staggerWrap(
           index,
           Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: GlassCard(
-            color: anulada ? const Color(0x1AFFFFFF) : null,
-            borderColor: anulada ? AppTheme.borderDanger : null,
-            child: ListTile(
-              leading: Icon(
-                anulada
-                    ? Icons.cancel_rounded
-                    : Icons.check_circle_rounded,
-                color: anulada
-                    ? AppTheme.accentDanger
-                    : AppTheme.accentGreen,
-              ),
-              title: Text(
-                '${v.folio} · ${v.tipo}',
-                style: TextStyle(
-                  color: anulada ? Colors.white38 : Colors.white,
-                  fontWeight: FontWeight.w700,
+            padding: const EdgeInsets.only(bottom: 10),
+            child: GlassCard(
+              color: anulada ? const Color(0x1AFFFFFF) : null,
+              borderColor: anulada ? AppTheme.borderDanger : null,
+              child: ListTile(
+                leading: Icon(
+                  anulada ? Icons.cancel_rounded : Icons.check_circle_rounded,
+                  color: anulada ? AppTheme.accentDanger : AppTheme.accentGreen,
                 ),
-              ),
-              subtitle: Text(
-                '${_fmtHora(v.fecha)} · '
-                '${TicketGenerator.etiquetaMetodo(v.metodoPago)}'
-                '${!anulada && v.saldoPendiente > 0 ? ' · saldo '
-                    '${CurrencyUtils.format(v.saldoPendiente)}' : ''}'
-                '${anulada ? ' · ANULADA' : ''}',
-                style: TextStyle(
-                  color: anulada ? Colors.white38 : Colors.white70,
-                  fontSize: 12,
+                title: Text(
+                  '${v.folio} · ${v.tipo}',
+                  style: TextStyle(
+                    color: anulada ? Colors.white38 : Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
+                subtitle: Text(
+                  '${_fmtHora(v.fecha)} · '
+                  '${TicketGenerator.etiquetaMetodo(v.metodoPago)}'
+                  '${!anulada && v.saldoPendiente > 0 ? ' · saldo '
+                            '${CurrencyUtils.format(v.saldoPendiente)}' : ''}'
+                  '${anulada ? ' · ANULADA' : ''}',
+                  style: TextStyle(
+                    color: anulada ? Colors.white38 : Colors.white70,
+                    fontSize: 12,
+                  ),
+                ),
+                trailing: Text(
+                  CurrencyUtils.format(v.total),
+                  style: TextStyle(
+                    color: anulada ? Colors.white38 : AppTheme.accentGreen,
+                  ).merge(AppTheme.money),
+                ),
+                onTap: () => context.push('/ventas/${v.folio}'),
               ),
-              trailing: Text(
-                CurrencyUtils.format(v.total),
-                style: TextStyle(
-                  color: anulada ? Colors.white38 : AppTheme.accentGreen,
-                ).merge(AppTheme.money),
-              ),
-              onTap: () => context.push('/ventas/${v.folio}'),
             ),
-          ),
           ),
         );
       },

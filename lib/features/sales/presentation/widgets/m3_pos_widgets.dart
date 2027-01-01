@@ -131,19 +131,14 @@ class SegmentedPago extends StatelessWidget {
               children: [
                 for (var i = 0; i < segmentos.length; i++) ...[
                   if (i > 0)
-                    Container(
-                      width: 1,
-                      height: 30,
-                      color: cs.outlineVariant,
-                    ),
+                    Container(width: 1, height: 30, color: cs.outlineVariant),
                   Expanded(
                     child: _SegmentoPagoItem(
                       label: segmentos.values.elementAt(i).$2,
                       icon: segmentos.values.elementAt(i).$1,
-                      seleccionado: esPrimario &&
-                          metodo == segmentos.keys.elementAt(i),
-                      onTap: () =>
-                          onChanged(segmentos.keys.elementAt(i)),
+                      seleccionado:
+                          esPrimario && metodo == segmentos.keys.elementAt(i),
+                      onTap: () => onChanged(segmentos.keys.elementAt(i)),
                     ),
                   ),
                 ],
@@ -167,8 +162,7 @@ class SegmentedPago extends StatelessWidget {
                 ),
             ],
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: esPrimario
                     ? cs.surfaceContainerHigh
@@ -188,9 +182,7 @@ class SegmentedPago extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    esPrimario
-                        ? 'Más métodos'
-                        : etiquetaMetodoCorta(metodo),
+                    esPrimario ? 'Más métodos' : etiquetaMetodoCorta(metodo),
                     style: TextStyle(
                       color: esPrimario ? cs.onSurfaceVariant : cs.primary,
                       fontSize: 13,
@@ -276,8 +268,10 @@ Future<void> showQuickAddSheet(
           ),
           const SizedBox(height: 8),
           ListTile(
-            leading: const Icon(Icons.edit_note_rounded,
-                color: AppTheme.accentGreen),
+            leading: const Icon(
+              Icons.edit_note_rounded,
+              color: AppTheme.accentGreen,
+            ),
             title: const Text('Agregar manual'),
             subtitle: const Text('Producto por ID, nombre y precio'),
             onTap: () {
@@ -286,8 +280,10 @@ Future<void> showQuickAddSheet(
             },
           ),
           ListTile(
-            leading: const Icon(Icons.qr_code_scanner_rounded,
-                color: AppTheme.accentCyan),
+            leading: const Icon(
+              Icons.qr_code_scanner_rounded,
+              color: AppTheme.accentCyan,
+            ),
             title: const Text('Escáner de cámara'),
             subtitle: const Text('Apunta al código de barras'),
             onTap: () {
@@ -296,8 +292,10 @@ Future<void> showQuickAddSheet(
             },
           ),
           ListTile(
-            leading: const Icon(Icons.menu_book_rounded,
-                color: AppTheme.accentCyan),
+            leading: const Icon(
+              Icons.menu_book_rounded,
+              color: AppTheme.accentCyan,
+            ),
             title: const Text('Catálogo'),
             subtitle: const Text('Ver y editar productos'),
             onTap: () {

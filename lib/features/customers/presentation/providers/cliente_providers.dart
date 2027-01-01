@@ -84,8 +84,10 @@ final clientesActivosProvider = FutureProvider<List<Cliente>>((ref) {
 });
 
 /// Búsqueda reactiva de clientes por texto.
-final busquedaClientesProvider =
-    FutureProvider.family<List<Cliente>, String>((ref, query) {
+final busquedaClientesProvider = FutureProvider.family<List<Cliente>, String>((
+  ref,
+  query,
+) {
   return ref.watch(buscarClientesProvider).call(query);
 });
 

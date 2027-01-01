@@ -11,7 +11,9 @@ class ClienteLocalDatasource {
 
   /// Inserta el cliente y devuelve la entidad persistida (con id).
   Future<Cliente> crear(Cliente cliente) async {
-    final id = await _database.into(_database.clientes).insert(
+    final id = await _database
+        .into(_database.clientes)
+        .insert(
           db.ClientesCompanion(
             nombre: Value(cliente.nombre),
             telefono: Value(cliente.telefono),
@@ -23,9 +25,9 @@ class ClienteLocalDatasource {
           ),
         );
 
-    final row = await (_database.select(_database.clientes)
-          ..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
+    final row = await (_database.select(
+      _database.clientes,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
     if (row == null) {
       throw DatabaseException('No se pudo obtener el cliente creado');
     }
@@ -39,16 +41,16 @@ class ClienteLocalDatasource {
       throw DatabaseException('Se requiere id para actualizar el cliente');
     }
 
-    final existente =
-        await (_database.select(_database.clientes)..where((t) => t.id.equals(id)))
-            .getSingleOrNull();
+    final existente = await (_database.select(
+      _database.clientes,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
     if (existente == null) {
       throw DatabaseException('Cliente no encontrado: id=$id');
     }
 
-    await (_database.update(_database.clientes)
-          ..where((t) => t.id.equals(id)))
-        .write(
+    await (_database.update(
+      _database.clientes,
+    )..where((t) => t.id.equals(id))).write(
       db.ClientesCompanion(
         nombre: Value(cliente.nombre),
         telefono: Value(cliente.telefono),
@@ -59,9 +61,9 @@ class ClienteLocalDatasource {
       ),
     );
 
-    final row =
-        await (_database.select(_database.clientes)..where((t) => t.id.equals(id)))
-            .getSingleOrNull();
+    final row = await (_database.select(
+      _database.clientes,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
     if (row == null) {
       throw DatabaseException('No se pudo obtener el cliente actualizado');
     }
@@ -96,17 +98,17 @@ class ClienteLocalDatasource {
 
   /// Primer cliente con ese teléfono exacto (no es UNIQUE en BD).
   Future<Cliente?> obtenerPorTelefono(String telefono) async {
-    final rows = await (_database.select(_database.clientes)
-          ..where((t) => t.telefono.equals(telefono.trim())))
-        .get();
+    final rows = await (_database.select(
+      _database.clientes,
+    )..where((t) => t.telefono.equals(telefono.trim()))).get();
     return rows.isEmpty ? null : _toEntity(rows.first);
   }
 
   /// Cliente por id, si existe.
   Future<Cliente?> obtenerPorId(int id) async {
-    final row =
-        await (_database.select(_database.clientes)..where((t) => t.id.equals(id)))
-            .getSingleOrNull();
+    final row = await (_database.select(
+      _database.clientes,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
     return row == null ? null : _toEntity(row);
   }
 

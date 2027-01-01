@@ -17,8 +17,8 @@ class BackupLocalDatasource {
   BackupLocalDatasource({
     required db.AppDatabase database,
     required Future<File> Function() dbFileProvider,
-  })  : _database = database,
-        _dbFileProvider = dbFileProvider;
+  }) : _database = database,
+       _dbFileProvider = dbFileProvider;
 
   static const String _dbEntry = 'fluxo_go.db';
   static const String _manifestEntry = 'manifest.json';
@@ -65,12 +65,13 @@ class BackupLocalDatasource {
       throw DatabaseException('No se pudo generar el archivo ZIP');
     }
 
-    final nombreArchivo =
-        'fluxo_go_backup_${_sello(ahora)}.zip';
+    final nombreArchivo = 'fluxo_go_backup_${_sello(ahora)}.zip';
     final zipFile = File(p.join(destino.path, nombreArchivo));
     await zipFile.writeAsBytes(zipBytes, flush: true);
 
-    final id = await _database.into(_database.backups).insert(
+    final id = await _database
+        .into(_database.backups)
+        .insert(
           db.BackupsCompanion(
             nombreArchivo: Value(nombreArchivo),
             ruta: Value(zipFile.path),
@@ -142,9 +143,7 @@ class BackupLocalDatasource {
       );
     }
 
-    final creadoEn = DateTime.tryParse(
-      (manifest['creadoEn'] as String?) ?? '',
-    );
+    final creadoEn = DateTime.tryParse((manifest['creadoEn'] as String?) ?? '');
 
     // 2) Respaldo de seguridad + cierre + reemplazo del archivo.
     final dbFile = await _dbFileProvider();

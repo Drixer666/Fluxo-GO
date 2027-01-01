@@ -50,9 +50,7 @@ void main() {
       final crear = CrearCliente(clientes);
 
       expect(
-        () => crear.call(
-          const Cliente(nombre: ' '),
-        ),
+        () => crear.call(const Cliente(nombre: ' ')),
         throwsA(isA<ValidationException>()),
       );
     });
@@ -91,7 +89,9 @@ void main() {
       required double saldo,
       required String estado,
     }) async {
-      return db.into(db.fiadosCreditos).insert(
+      return db
+          .into(db.fiadosCreditos)
+          .insert(
             app_db.FiadosCreditosCompanion(
               clienteId: Value(clienteId),
               monto: Value(monto),
@@ -102,101 +102,97 @@ void main() {
           );
     }
 
-    test('abono parcial y total actualizan fiado y deuda del cliente',
-        () async {
-      final cliente = await clientes.crear(
-        const Cliente(
-          nombre: 'Luis Torres',
-          telefono: '999111222',
-          deudaTotal: 40,
-        ),
-      );
-      final fiadoId = await sembrarFiado(
-        clienteId: cliente.id!,
-        monto: 50,
-        montoPagado: 10,
-        saldo: 40,
-        estado: 'parcial',
-      );
+    test(
+      'abono parcial y total actualizan fiado y deuda del cliente',
+      () async {
+        final cliente = await clientes.crear(
+          const Cliente(
+            nombre: 'Luis Torres',
+            telefono: '999111222',
+            deudaTotal: 40,
+          ),
+        );
+        final fiadoId = await sembrarFiado(
+          clienteId: cliente.id!,
+          monto: 50,
+          montoPagado: 10,
+          saldo: 40,
+          estado: 'parcial',
+        );
 
-      final registrar = RegistrarAbono(fiados);
+        final registrar = RegistrarAbono(fiados);
 
-      final parcial = await registrar.call(
-        fiadoId: fiadoId,
-        monto: 15,
-        metodoCodigo: 'efectivo',
-      );
-      expect(parcial.montoPagado, 25);
-      expect(parcial.saldo, 25);
-      expect(parcial.estado, 'parcial');
-      expect((await clientes.obtenerPorId(cliente.id!))?.deudaTotal, 25);
-
-      final pagado = await registrar.call(
-        fiadoId: fiadoId,
-        monto: 25,
-        metodoCodigo: 'yape',
-        referencia: '123456',
-      );
-      expect(pagado.saldo, 0);
-      expect(pagado.estaPagado, isTrue);
-      expect((await clientes.obtenerPorId(cliente.id!))?.deudaTotal, 0);
-    });
-
-    test('abono que supera el saldo o sobre fiado pagado es rechazado',
-        () async {
-      final cliente = await clientes.crear(
-        const Cliente(nombre: 'Rosa Díaz', deudaTotal: 10),
-      );
-      final fiadoId = await sembrarFiado(
-        clienteId: cliente.id!,
-        monto: 10,
-        montoPagado: 0,
-        saldo: 10,
-        estado: 'pendiente',
-      );
-      final registrar = RegistrarAbono(fiados);
-
-      expect(
-        () => registrar.call(
+        final parcial = await registrar.call(
           fiadoId: fiadoId,
-          monto: 20,
+          monto: 15,
           metodoCodigo: 'efectivo',
-        ),
-        throwsA(isA<ValidationException>()),
-      );
+        );
+        expect(parcial.montoPagado, 25);
+        expect(parcial.saldo, 25);
+        expect(parcial.estado, 'parcial');
+        expect((await clientes.obtenerPorId(cliente.id!))?.deudaTotal, 25);
 
-      await registrar.call(
-        fiadoId: fiadoId,
-        monto: 10,
-        metodoCodigo: 'efectivo',
-      );
-      expect(
-        () => registrar.call(
+        final pagado = await registrar.call(
           fiadoId: fiadoId,
-          monto: 1,
+          monto: 25,
+          metodoCodigo: 'yape',
+          referencia: '123456',
+        );
+        expect(pagado.saldo, 0);
+        expect(pagado.estaPagado, isTrue);
+        expect((await clientes.obtenerPorId(cliente.id!))?.deudaTotal, 0);
+      },
+    );
+
+    test(
+      'abono que supera el saldo o sobre fiado pagado es rechazado',
+      () async {
+        final cliente = await clientes.crear(
+          const Cliente(nombre: 'Rosa Díaz', deudaTotal: 10),
+        );
+        final fiadoId = await sembrarFiado(
+          clienteId: cliente.id!,
+          monto: 10,
+          montoPagado: 0,
+          saldo: 10,
+          estado: 'pendiente',
+        );
+        final registrar = RegistrarAbono(fiados);
+
+        expect(
+          () => registrar.call(
+            fiadoId: fiadoId,
+            monto: 20,
+            metodoCodigo: 'efectivo',
+          ),
+          throwsA(isA<ValidationException>()),
+        );
+
+        await registrar.call(
+          fiadoId: fiadoId,
+          monto: 10,
           metodoCodigo: 'efectivo',
-        ),
-        throwsA(isA<ValidationException>()),
-      );
-    });
+        );
+        expect(
+          () => registrar.call(
+            fiadoId: fiadoId,
+            monto: 1,
+            metodoCodigo: 'efectivo',
+          ),
+          throwsA(isA<ValidationException>()),
+        );
+      },
+    );
 
     test('validaciones del caso de uso: monto y método', () {
       final registrar = RegistrarAbono(fiados);
 
       expect(
-        () => registrar.call(
-          fiadoId: 1,
-          monto: 0,
-          metodoCodigo: 'efectivo',
-        ),
+        () => registrar.call(fiadoId: 1, monto: 0, metodoCodigo: 'efectivo'),
         throwsA(isA<ValidationException>()),
       );
       expect(
-        () => registrar.call(
-          fiadoId: 1,
-          monto: 5,
-          metodoCodigo: 'bitcoin',
-        ),
+        () => registrar.call(fiadoId: 1, monto: 5, metodoCodigo: 'bitcoin'),
         throwsA(isA<ValidationException>()),
       );
     });

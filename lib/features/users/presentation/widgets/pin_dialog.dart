@@ -4,6 +4,7 @@ import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart'
     show soundFeedbackProvider;
+
 import '../../domain/entities/usuario.dart';
 import '../providers/usuario_providers.dart';
 
@@ -22,11 +23,8 @@ Future<Usuario?> mostrarDialogoPin(
 }) {
   return showDialog<Usuario>(
     context: context,
-    builder: (_) => _PinDialog(
-      titulo: titulo,
-      motivo: motivo,
-      soloAdmin: soloAdmin,
-    ),
+    builder: (_) =>
+        _PinDialog(titulo: titulo, motivo: motivo, soloAdmin: soloAdmin),
   );
 }
 
@@ -59,11 +57,7 @@ class _PinDialog extends ConsumerStatefulWidget {
   final String? motivo;
   final bool soloAdmin;
 
-  const _PinDialog({
-    required this.titulo,
-    this.motivo,
-    this.soloAdmin = false,
-  });
+  const _PinDialog({required this.titulo, this.motivo, this.soloAdmin = false});
 
   @override
   ConsumerState<_PinDialog> createState() => _PinDialogState();
@@ -105,8 +99,9 @@ class _PinDialogState extends ConsumerState<_PinDialog> {
       _error = null;
     });
     try {
-      final autenticado =
-          await ref.read(autenticarUsuarioProvider).call(usuario.username, pin);
+      final autenticado = await ref
+          .read(autenticarUsuarioProvider)
+          .call(usuario.username, pin);
       if (!mounted) return;
       ref.read(usuarioSesionProvider.notifier).iniciarSesion(autenticado);
       await ref.read(soundFeedbackProvider).success();
@@ -158,16 +153,17 @@ class _PinDialogState extends ConsumerState<_PinDialog> {
               return Text(
                 widget.soloAdmin
                     ? 'No hay administradores activos. Inicia sesión como '
-                        'otro usuario o crea el primero desde '
-                        'Ajustes → Usuarios y roles.'
+                          'otro usuario o crea el primero desde '
+                          'Ajustes → Usuarios y roles.'
                     : 'No hay usuarios activos. Crea el primero desde '
-                        'Ajustes → Usuarios y roles.',
+                          'Ajustes → Usuarios y roles.',
                 style: const TextStyle(color: Colors.white70),
               );
             }
 
             // Si hay un solo candidato, preseleccionarlo.
-            final seleccionado = _seleccionado ??
+            final seleccionado =
+                _seleccionado ??
                 (candidatos.length == 1 ? candidatos.first : null);
 
             return Column(
@@ -193,8 +189,9 @@ class _PinDialogState extends ConsumerState<_PinDialog> {
                       ChoiceChip(
                         label: Text(u.username),
                         selected: seleccionado?.id == u.id,
-                        selectedColor:
-                            AppTheme.accentGreen.withValues(alpha: 0.3),
+                        selectedColor: AppTheme.accentGreen.withValues(
+                          alpha: 0.3,
+                        ),
                         labelStyle: TextStyle(
                           color: seleccionado?.id == u.id
                               ? Colors.white
@@ -243,9 +240,7 @@ class _PinDialogState extends ConsumerState<_PinDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: _verificando
-              ? null
-              : () => Navigator.of(context).pop(),
+          onPressed: _verificando ? null : () => Navigator.of(context).pop(),
           child: const Text('Cancelar'),
         ),
         FilledButton(

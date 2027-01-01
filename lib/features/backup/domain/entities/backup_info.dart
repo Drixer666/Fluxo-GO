@@ -25,12 +25,12 @@ class BackupInfo extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        nombreArchivo,
-        ruta,
-        tipo,
-        tamano,
-        checksum,
-        fecha,
-      ];
+    id,
+    nombreArchivo,
+    ruta,
+    tipo,
+    tamano,
+    checksum,
+    fecha,
+  ];
 }

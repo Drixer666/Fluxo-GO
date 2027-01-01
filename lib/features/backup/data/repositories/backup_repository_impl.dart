@@ -12,9 +12,7 @@ class BackupRepositoryImpl implements BackupRepository {
   @override
   Future<BackupInfo> exportar({required String directorioDestino}) async {
     try {
-      return await _datasource.exportar(
-        directorioDestino: directorioDestino,
-      );
+      return await _datasource.exportar(directorioDestino: directorioDestino);
     } on DatabaseException {
       rethrow;
     } on ValidationException {

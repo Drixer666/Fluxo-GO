@@ -80,9 +80,9 @@ class MovimientoLocalDatasource {
 
   /// Historial de un producto, del más reciente al más antiguo.
   Future<List<MovimientoStock>> historialPorProducto(int productoId) async {
-    final rows = await (_database.select(_database.movimientosStock)
-          ..where((t) => t.productoId.equals(productoId)))
-        .get();
+    final rows = await (_database.select(
+      _database.movimientosStock,
+    )..where((t) => t.productoId.equals(productoId))).get();
     final movimientos = rows.map(_toEntity).toList();
     movimientos.sort(_compararRecientePrimero);
     return movimientos;
@@ -108,10 +108,9 @@ class MovimientoLocalDatasource {
   }) async {
     late MovimientoStock resultado;
     await _database.transaction(() async {
-      final producto =
-          await (_database.select(_database.productos)
-                ..where((t) => t.id.equals(productoId)))
-              .getSingleOrNull();
+      final producto = await (_database.select(
+        _database.productos,
+      )..where((t) => t.id.equals(productoId))).getSingleOrNull();
       if (producto == null) {
         throw DatabaseException('Producto no encontrado: id=$productoId');
       }
@@ -125,9 +124,9 @@ class MovimientoLocalDatasource {
         );
       }
 
-      await (_database.update(_database.productos)
-            ..where((t) => t.id.equals(productoId)))
-          .write(
+      await (_database.update(
+        _database.productos,
+      )..where((t) => t.id.equals(productoId))).write(
         db.ProductosCompanion(
           stockActual: Value(stockNuevo),
           version: Value(producto.version + 1),
@@ -135,24 +134,25 @@ class MovimientoLocalDatasource {
         ),
       );
 
-      final movimientoId =
-          await _database.into(_database.movimientosStock).insert(
-                db.MovimientosStockCompanion(
-                  productoId: Value(productoId),
-                  tipo: Value(tipo),
-                  cantidad: Value(cantidad),
-                  stockAnterior: Value(stockAnterior),
-                  stockNuevo: Value(stockNuevo),
-                  motivo: Value(motivo),
-                  referenciaId: Value(referenciaId),
-                  usuarioId: Value(usuarioId),
-                  fecha: Value(DateTime.now()),
-                ),
-              );
+      final movimientoId = await _database
+          .into(_database.movimientosStock)
+          .insert(
+            db.MovimientosStockCompanion(
+              productoId: Value(productoId),
+              tipo: Value(tipo),
+              cantidad: Value(cantidad),
+              stockAnterior: Value(stockAnterior),
+              stockNuevo: Value(stockNuevo),
+              motivo: Value(motivo),
+              referenciaId: Value(referenciaId),
+              usuarioId: Value(usuarioId),
+              fecha: Value(DateTime.now()),
+            ),
+          );
 
-      final row = await (_database.select(_database.movimientosStock)
-            ..where((t) => t.id.equals(movimientoId)))
-          .getSingleOrNull();
+      final row = await (_database.select(
+        _database.movimientosStock,
+      )..where((t) => t.id.equals(movimientoId))).getSingleOrNull();
       if (row == null) {
         throw DatabaseException('No se pudo obtener el movimiento creado');
       }

@@ -22,10 +22,7 @@ abstract class CajaRepository {
   /// `saldoEsperado = saldoInicial + totalEfectivo`;
   /// `diferencia = saldoReal - saldoEsperado`;
   /// estado `cuadrado` si la diferencia es 0, si no `desajustado`.
-  Future<CorteCaja> cerrar({
-    required int turnoId,
-    required double saldoReal,
-  });
+  Future<CorteCaja> cerrar({required int turnoId, required double saldoReal});
 
   /// Turnos (abiertos y cerrados), del más reciente al más antiguo.
   Future<List<TurnoCaja>> listarTurnos();

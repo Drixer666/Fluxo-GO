@@ -604,18 +604,27 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
                 Expanded(child: _titulo('Vencimientos')),
               ],
             ),
-            Row(
-              children: [
-                for (final d in const [7, 15, 30])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text('Próximos $d días'),
-                      selected: _diasVencimiento == d,
-                      onSelected: (_) => setState(() => _diasVencimiento = d),
-                    ),
-                  ),
-              ],
+            // Fila desplazable + texto compacto (fix 01-ene-2027:
+            // "Próximos 30 días" se cortaba en pantallas angostas).
+            SizedBox(
+              height: 38,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final d in const [7, 15, 30])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text('$d días'),
+                          selected: _diasVencimiento == d,
+                          onSelected: (_) =>
+                              setState(() => _diasVencimiento = d),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 10),
             async.when(

@@ -52,13 +52,13 @@ class Cliente extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        nombre,
-        telefono,
-        direccion,
-        creditoDisponible,
-        deudaTotal,
-        activo,
-        createdAt,
-      ];
+    id,
+    nombre,
+    telefono,
+    direccion,
+    creditoDisponible,
+    deudaTotal,
+    activo,
+    createdAt,
+  ];
 }

@@ -22,7 +22,9 @@ final metodosActivosProvider = FutureProvider<List<MetodoPago>>((ref) async {
 });
 
 /// Mapa código → etiqueta legible (tickets/reportes con medios custom).
-final etiquetasMetodoProvider = FutureProvider<Map<String, String>>((ref) async {
+final etiquetasMetodoProvider = FutureProvider<Map<String, String>>((
+  ref,
+) async {
   final todos = await ref.watch(metodosPagoProvider.future);
   return {for (final m in todos) m.codigo: m.nombre};
 });

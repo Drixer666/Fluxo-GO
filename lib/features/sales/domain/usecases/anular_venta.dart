@@ -1,4 +1,5 @@
 import 'package:fluxo_go/core/errors/app_exception.dart';
+
 import '../repositories/venta_repository.dart';
 
 /// Caso de uso: anular una venta conservando el registro histórico.

@@ -21,9 +21,7 @@ class AppBackground extends StatelessWidget {
               ),
             ),
             Positioned.fill(
-              child: CustomPaint(
-                painter: _EditorialDotPainter(isDark: isDark),
-              ),
+              child: CustomPaint(painter: _EditorialDotPainter(isDark: isDark)),
             ),
           ],
         ),
@@ -43,9 +41,7 @@ class _EditorialDotPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = isDark
-          ? const Color(0x12F7F1E6)
-          : const Color(0x101B1714);
+      ..color = isDark ? const Color(0x12F7F1E6) : const Color(0x101B1714);
     for (double x = _step / 2; x < size.width; x += _step) {
       for (double y = _step / 2; y < size.height; y += _step) {
         canvas.drawCircle(Offset(x, y), _radius, paint);

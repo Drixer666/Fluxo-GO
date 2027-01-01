@@ -1,4 +1,5 @@
 import 'package:fluxo_go/core/errors/app_exception.dart';
+
 import '../entities/cliente.dart';
 import '../repositories/cliente_repository.dart';
 
@@ -32,8 +33,6 @@ class AutoguardarClientePorTelefono {
       if (existente != null) return existente;
     }
 
-    return _repository.crear(
-      Cliente(nombre: nombreLimpio, telefono: tel),
-    );
+    return _repository.crear(Cliente(nombre: nombreLimpio, telefono: tel));
   }
 }

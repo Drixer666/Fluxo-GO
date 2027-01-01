@@ -1,4 +1,5 @@
 import 'package:fluxo_go/core/errors/app_exception.dart';
+
 import '../entities/resumen_dia.dart';
 import '../repositories/reporte_repository.dart';
 
@@ -18,15 +19,7 @@ class ObtenerResumenDia {
 
   Future<ResumenDia> call({required DateTime fecha}) {
     final desde = DateTime(fecha.year, fecha.month, fecha.day);
-    final hasta = DateTime(
-      fecha.year,
-      fecha.month,
-      fecha.day,
-      23,
-      59,
-      59,
-      999,
-    );
+    final hasta = DateTime(fecha.year, fecha.month, fecha.day, 23, 59, 59, 999);
 
     if (desde.isAfter(hasta)) {
       throw ValidationException('Rango de fechas inválido');

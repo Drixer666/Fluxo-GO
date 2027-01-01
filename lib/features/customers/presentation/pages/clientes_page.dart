@@ -49,9 +49,8 @@ class _ClientesPageState extends ConsumerState<ClientesPage> {
       double.tryParse(text.trim().replaceAll(',', '.'));
 
   void _snack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _mostrarError(String message) async {
@@ -67,8 +66,7 @@ class _ClientesPageState extends ConsumerState<ClientesPage> {
 
   Future<void> _crearCliente() async {
     final creditoTexto = _creditoCtrl.text.trim();
-    final credito =
-        creditoTexto.isEmpty ? 0.0 : _parseDouble(creditoTexto);
+    final credito = creditoTexto.isEmpty ? 0.0 : _parseDouble(creditoTexto);
     if (credito == null) {
       await _mostrarError('Ingresa un crédito disponible válido');
       return;
@@ -76,17 +74,17 @@ class _ClientesPageState extends ConsumerState<ClientesPage> {
 
     setState(() => _procesando = true);
     try {
-      final cliente = await ref.read(crearClienteProvider).call(
+      final cliente = await ref
+          .read(crearClienteProvider)
+          .call(
             Cliente(
               nombre: _nombreCtrl.text,
-              telefono:
-                  _telefonoCtrl.text.trim().isEmpty
-                      ? null
-                      : _telefonoCtrl.text.trim(),
-              direccion:
-                  _direccionCtrl.text.trim().isEmpty
-                      ? null
-                      : _direccionCtrl.text.trim(),
+              telefono: _telefonoCtrl.text.trim().isEmpty
+                  ? null
+                  : _telefonoCtrl.text.trim(),
+              direccion: _direccionCtrl.text.trim().isEmpty
+                  ? null
+                  : _direccionCtrl.text.trim(),
               creditoDisponible: credito,
             ),
           );
@@ -121,7 +119,9 @@ class _ClientesPageState extends ConsumerState<ClientesPage> {
 
     setState(() => _procesando = true);
     try {
-      final actualizado = await ref.read(registrarAbonoProvider).call(
+      final actualizado = await ref
+          .read(registrarAbonoProvider)
+          .call(
             fiadoId: fiadoId,
             monto: monto,
             metodoCodigo: _metodoAbono,
@@ -133,7 +133,7 @@ class _ClientesPageState extends ConsumerState<ClientesPage> {
         actualizado.estaPagado
             ? 'Fiado pagado por completo 🎉'
             : 'Abono registrado. Saldo restante: '
-              '${CurrencyUtils.format(actualizado.saldo)}',
+                  '${CurrencyUtils.format(actualizado.saldo)}',
       );
       _montoAbonoCtrl.clear();
       _referenciaAbonoCtrl.clear();
@@ -318,9 +318,7 @@ class _ClientesPageState extends ConsumerState<ClientesPage> {
                           clientesAsync.when(
                             loading: () => const Padding(
                               padding: EdgeInsets.symmetric(vertical: 16),
-                              child: Center(
-                                child: CircularProgressIndicator(),
-                              ),
+                              child: Center(child: CircularProgressIndicator()),
                             ),
                             error: (e, _) => Text(
                               'No se pudieron cargar los clientes: $e',
@@ -392,9 +390,7 @@ class _ClientesPageState extends ConsumerState<ClientesPage> {
                           fiadosAsync.when(
                             loading: () => const Padding(
                               padding: EdgeInsets.symmetric(vertical: 16),
-                              child: Center(
-                                child: CircularProgressIndicator(),
-                              ),
+                              child: Center(child: CircularProgressIndicator()),
                             ),
                             error: (e, _) => Text(
                               'No se pudieron cargar los fiados: $e',
@@ -410,8 +406,7 @@ class _ClientesPageState extends ConsumerState<ClientesPage> {
                                 );
                               }
                               return Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.stretch,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   DropdownButtonFormField<int>(
                                     initialValue: _fiadoSeleccionadoId,
@@ -421,7 +416,7 @@ class _ClientesPageState extends ConsumerState<ClientesPage> {
                                     items: fiados.map((f) {
                                       final nombre =
                                           nombrePorClienteId[f.clienteId] ??
-                                              'Cliente ${f.clienteId}';
+                                          'Cliente ${f.clienteId}';
                                       return DropdownMenuItem<int>(
                                         value: f.id,
                                         child: Text(
@@ -442,8 +437,8 @@ class _ClientesPageState extends ConsumerState<ClientesPage> {
                                           controller: _montoAbonoCtrl,
                                           keyboardType:
                                               const TextInputType.numberWithOptions(
-                                            decimal: true,
-                                          ),
+                                                decimal: true,
+                                              ),
                                           decoration: const InputDecoration(
                                             labelText: 'Monto S/',
                                           ),
@@ -480,9 +475,7 @@ class _ClientesPageState extends ConsumerState<ClientesPage> {
                                           ],
                                           onChanged: (v) {
                                             if (v != null) {
-                                              setState(
-                                                () => _metodoAbono = v,
-                                              );
+                                              setState(() => _metodoAbono = v);
                                             }
                                           },
                                         ),

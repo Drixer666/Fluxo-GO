@@ -67,10 +67,7 @@ class ClienteRepositoryImpl implements ClienteRepository {
     } on DatabaseException {
       rethrow;
     } catch (e, s) {
-      throw DatabaseException(
-        'Error obteniendo cliente por teléfono: $e',
-        s,
-      );
+      throw DatabaseException('Error obteniendo cliente por teléfono: $e', s);
     }
   }
 

@@ -13,9 +13,9 @@ class CajaLocalDatasource {
 
   /// Turno abierto actualmente, si existe.
   Future<TurnoCaja?> obtenerActiva() async {
-    final row = await (_database.select(_database.cajas)
-          ..where((t) => t.estado.equals('abierta')))
-        .getSingleOrNull();
+    final row = await (_database.select(
+      _database.cajas,
+    )..where((t) => t.estado.equals('abierta'))).getSingleOrNull();
     return row == null ? null : _toTurno(row);
   }
 
@@ -33,7 +33,9 @@ class CajaLocalDatasource {
     }
 
     final ahora = DateTime.now();
-    final id = await _database.into(_database.cajas).insert(
+    final id = await _database
+        .into(_database.cajas)
+        .insert(
           db.CajasCompanion(
             nombre: Value(nombre),
             estado: const Value('abierta'),
@@ -44,9 +46,9 @@ class CajaLocalDatasource {
           ),
         );
 
-    final row =
-        await (_database.select(_database.cajas)..where((t) => t.id.equals(id)))
-            .getSingleOrNull();
+    final row = await (_database.select(
+      _database.cajas,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
     if (row == null) {
       throw DatabaseException('No se pudo obtener el turno creado');
     }
@@ -67,10 +69,9 @@ class CajaLocalDatasource {
   }) async {
     late CorteCaja corte;
     await _database.transaction(() async {
-      final turnoRow =
-          await (_database.select(_database.cajas)
-                ..where((t) => t.id.equals(turnoId)))
-              .getSingleOrNull();
+      final turnoRow = await (_database.select(
+        _database.cajas,
+      )..where((t) => t.id.equals(turnoId))).getSingleOrNull();
       if (turnoRow == null) {
         throw DatabaseException('Turno de caja no encontrado: id=$turnoId');
       }
@@ -80,15 +81,15 @@ class CajaLocalDatasource {
         );
       }
 
-      final ventas = await (_database.select(_database.ventas)
-            ..where((t) => t.cajaId.equals(turnoId)))
-          .get();
+      final ventas = await (_database.select(
+        _database.ventas,
+      )..where((t) => t.cajaId.equals(turnoId))).get();
       final ventaIds = ventas.map((v) => v.id).toList();
       final pagos = ventaIds.isEmpty
           ? const []
-          : await (_database.select(_database.pagosVenta)
-                ..where((t) => t.ventaId.isIn(ventaIds)))
-              .get();
+          : await (_database.select(
+              _database.pagosVenta,
+            )..where((t) => t.ventaId.isIn(ventaIds))).get();
 
       final totales = <String, double>{};
       for (final pago in pagos) {
@@ -98,8 +99,10 @@ class CajaLocalDatasource {
           ifAbsent: () => pago.monto,
         );
       }
-      final idsMixtos =
-          ventas.where((v) => v.metodoPago == 'mixto').map((v) => v.id).toSet();
+      final idsMixtos = ventas
+          .where((v) => v.metodoPago == 'mixto')
+          .map((v) => v.id)
+          .toSet();
       final totalMixto = CurrencyUtils.round2(
         pagos
             .where((p) => idsMixtos.contains(p.ventaId))
@@ -112,9 +115,9 @@ class CajaLocalDatasource {
 
       // Egresos pagados en efectivo del turno (Fase 2): restan del
       // efectivo esperado y se reportan aparte del total de ventas.
-      final gastosTurno = await (_database.select(_database.gastosCaja)
-            ..where((t) => t.turnoCajaId.equals(turnoId)))
-          .get();
+      final gastosTurno = await (_database.select(
+        _database.gastosCaja,
+      )..where((t) => t.turnoCajaId.equals(turnoId))).get();
       final metodosRows = await _database.select(_database.metodosPago).get();
       final idsEfectivo = <int>{
         for (final m in metodosRows)
@@ -131,9 +134,9 @@ class CajaLocalDatasource {
       final diferencia = CurrencyUtils.round2(saldoReal - saldoEsperado);
       final ahora = DateTime.now();
 
-      await (_database.update(_database.cajas)
-            ..where((t) => t.id.equals(turnoId)))
-          .write(
+      await (_database.update(
+        _database.cajas,
+      )..where((t) => t.id.equals(turnoId))).write(
         db.CajasCompanion(
           estado: const Value('cerrada'),
           saldoActual: Value(saldoReal),
@@ -141,7 +144,9 @@ class CajaLocalDatasource {
         ),
       );
 
-      final corteId = await _database.into(_database.corteCaja).insert(
+      final corteId = await _database
+          .into(_database.corteCaja)
+          .insert(
             db.CorteCajaCompanion(
               cajaId: Value(turnoId),
               fecha: Value(ahora),
@@ -160,10 +165,9 @@ class CajaLocalDatasource {
             ),
           );
 
-      final corteRow =
-          await (_database.select(_database.corteCaja)
-                ..where((t) => t.id.equals(corteId)))
-              .getSingleOrNull();
+      final corteRow = await (_database.select(
+        _database.corteCaja,
+      )..where((t) => t.id.equals(corteId))).getSingleOrNull();
       if (corteRow == null) {
         throw DatabaseException('No se pudo obtener el corte generado');
       }
@@ -175,14 +179,14 @@ class CajaLocalDatasource {
   /// Desglose exacto por medio de pago del turno (suma de
   /// `pagos_venta.monto` por código; misma convención que el corte).
   Future<Map<String, double>> desglosePorMetodo(int turnoId) async {
-    final ventas = await (_database.select(_database.ventas)
-          ..where((t) => t.cajaId.equals(turnoId)))
-        .get();
+    final ventas = await (_database.select(
+      _database.ventas,
+    )..where((t) => t.cajaId.equals(turnoId))).get();
     if (ventas.isEmpty) return const {};
     final ventaIds = ventas.map((v) => v.id).toList();
-    final pagos = await (_database.select(_database.pagosVenta)
-          ..where((t) => t.ventaId.isIn(ventaIds)))
-        .get();
+    final pagos = await (_database.select(
+      _database.pagosVenta,
+    )..where((t) => t.ventaId.isIn(ventaIds))).get();
     final totales = <String, double>{};
     for (final pago in pagos) {
       totales.update(

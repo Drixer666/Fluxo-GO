@@ -34,15 +34,15 @@ class PagoVenta extends Equatable {
     this.comprobanteRuta,
     required this.estadoVerificacion,
     required this.fecha,
-  })  : assert(monto >= 0, 'monto no puede ser negativo'),
-        assert(montoRecibido >= 0, 'montoRecibido no puede ser negativo'),
-        assert(vuelto >= 0, 'vuelto no puede ser negativo'),
-        assert(
-          estadoVerificacion == 'pendiente' ||
-              estadoVerificacion == 'verificado' ||
-              estadoVerificacion == 'rechazado',
-          'estadoVerificacion inválido',
-        );
+  }) : assert(monto >= 0, 'monto no puede ser negativo'),
+       assert(montoRecibido >= 0, 'montoRecibido no puede ser negativo'),
+       assert(vuelto >= 0, 'vuelto no puede ser negativo'),
+       assert(
+         estadoVerificacion == 'pendiente' ||
+             estadoVerificacion == 'verificado' ||
+             estadoVerificacion == 'rechazado',
+         'estadoVerificacion inválido',
+       );
 
   /// Indica si este pago genera vuelto físico (efectivo recibido > monto abonado).
   bool get generaVuelto => montoRecibido > 0 && vuelto > 0;
@@ -84,15 +84,15 @@ class PagoVenta extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        ventaId,
-        metodoCodigo,
-        monto,
-        montoRecibido,
-        vuelto,
-        referencia,
-        comprobanteRuta,
-        estadoVerificacion,
-        fecha,
-      ];
+    id,
+    ventaId,
+    metodoCodigo,
+    monto,
+    montoRecibido,
+    vuelto,
+    referencia,
+    comprobanteRuta,
+    estadoVerificacion,
+    fecha,
+  ];
 }

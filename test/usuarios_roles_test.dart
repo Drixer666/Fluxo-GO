@@ -75,15 +75,17 @@ void main() {
     );
   });
 
-  test('username duplicado (case-insensitive) lanza ValidationException',
-      () async {
-    await crear.call(username: 'ana', rol: 'cajero', pin: '1234');
+  test(
+    'username duplicado (case-insensitive) lanza ValidationException',
+    () async {
+      await crear.call(username: 'ana', rol: 'cajero', pin: '1234');
 
-    expect(
-      () => crear.call(username: 'ANA', rol: 'cajero', pin: '5678'),
-      throwsA(isA<ValidationException>()),
-    );
-  });
+      expect(
+        () => crear.call(username: 'ANA', rol: 'cajero', pin: '5678'),
+        throwsA(isA<ValidationException>()),
+      );
+    },
+  );
 
   test('PIN inválido, rol inválido y username corto se rechazan', () async {
     expect(
@@ -100,10 +102,8 @@ void main() {
     );
   });
 
-  test('no se puede desactivar ni degradar al último admin activo',
-      () async {
-    final admin =
-        await crear.call(username: 'root', rol: 'admin', pin: '9999');
+  test('no se puede desactivar ni degradar al último admin activo', () async {
+    final admin = await crear.call(username: 'root', rol: 'admin', pin: '9999');
 
     expect(
       () => actualizar.call(admin.copyWith(activo: false)),

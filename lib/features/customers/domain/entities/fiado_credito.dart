@@ -34,14 +34,14 @@ class FiadoCredito extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        clienteId,
-        ventaId,
-        monto,
-        montoPagado,
-        saldo,
-        estado,
-        fechaVencimiento,
-        notas,
-      ];
+    id,
+    clienteId,
+    ventaId,
+    monto,
+    montoPagado,
+    saldo,
+    estado,
+    fechaVencimiento,
+    notas,
+  ];
 }

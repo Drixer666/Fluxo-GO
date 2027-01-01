@@ -25,9 +25,9 @@ class FiadoLocalDatasource {
 
   /// Fiado por id, si existe.
   Future<FiadoCredito?> obtenerPorId(int id) async {
-    final row = await (_database.select(_database.fiadosCreditos)
-          ..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
+    final row = await (_database.select(
+      _database.fiadosCreditos,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
     return row == null ? null : _toEntity(row);
   }
 
@@ -46,9 +46,9 @@ class FiadoLocalDatasource {
   }) async {
     late FiadoCredito actualizado;
     await _database.transaction(() async {
-      final row = await (_database.select(_database.fiadosCreditos)
-            ..where((t) => t.id.equals(fiadoId)))
-          .getSingleOrNull();
+      final row = await (_database.select(
+        _database.fiadosCreditos,
+      )..where((t) => t.id.equals(fiadoId))).getSingleOrNull();
       if (row == null) {
         throw DatabaseException('Fiado no encontrado: id=$fiadoId');
       }
@@ -67,15 +67,16 @@ class FiadoLocalDatasource {
         );
       }
 
-      final nuevoPagado =
-          CurrencyUtils.round2(row.montoPagado + montoRedondeado);
+      final nuevoPagado = CurrencyUtils.round2(
+        row.montoPagado + montoRedondeado,
+      );
       var nuevoSaldo = CurrencyUtils.round2(row.saldo - montoRedondeado);
       if (nuevoSaldo < 0) nuevoSaldo = 0;
       final nuevoEstado = nuevoSaldo <= 0 ? 'pagado' : 'parcial';
 
-      await (_database.update(_database.fiadosCreditos)
-            ..where((t) => t.id.equals(fiadoId)))
-          .write(
+      await (_database.update(
+        _database.fiadosCreditos,
+      )..where((t) => t.id.equals(fiadoId))).write(
         db.FiadosCreditosCompanion(
           montoPagado: Value(nuevoPagado),
           saldo: Value(nuevoSaldo),
@@ -83,10 +84,9 @@ class FiadoLocalDatasource {
         ),
       );
 
-      final clienteRow =
-          await (_database.select(_database.clientes)
-                ..where((t) => t.id.equals(row.clienteId)))
-              .getSingleOrNull();
+      final clienteRow = await (_database.select(
+        _database.clientes,
+      )..where((t) => t.id.equals(row.clienteId))).getSingleOrNull();
       if (clienteRow == null) {
         throw DatabaseException(
           'Cliente del fiado no encontrado: id=${row.clienteId}',
@@ -95,9 +95,9 @@ class FiadoLocalDatasource {
       final nuevaDeuda = CurrencyUtils.round2(
         clienteRow.deudaTotal - montoRedondeado,
       );
-      await (_database.update(_database.clientes)
-            ..where((t) => t.id.equals(row.clienteId)))
-          .write(
+      await (_database.update(
+        _database.clientes,
+      )..where((t) => t.id.equals(row.clienteId))).write(
         db.ClientesCompanion(
           deudaTotal: Value(nuevaDeuda < 0 ? 0 : nuevaDeuda),
         ),

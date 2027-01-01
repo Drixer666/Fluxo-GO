@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+
 import 'item_venta.dart';
 import 'pago_venta.dart';
 
@@ -134,27 +135,27 @@ class Venta extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        folio,
-        tipo,
-        clienteId,
-        cajaId,
-        usuarioId,
-        subtotal,
-        descuento,
-        impuesto,
-        total,
-        metodoPago,
-        montoPagado,
-        saldoPendiente,
-        vuelto,
-        estado,
-        sincronizado,
-        fecha,
-        motivoAnulacion,
-        fechaAnulacion,
-        anuladaPorId,
-        items,
-        pagos,
-      ];
+    id,
+    folio,
+    tipo,
+    clienteId,
+    cajaId,
+    usuarioId,
+    subtotal,
+    descuento,
+    impuesto,
+    total,
+    metodoPago,
+    montoPagado,
+    saldoPendiente,
+    vuelto,
+    estado,
+    sincronizado,
+    fecha,
+    motivoAnulacion,
+    fechaAnulacion,
+    anuladaPorId,
+    items,
+    pagos,
+  ];
 }

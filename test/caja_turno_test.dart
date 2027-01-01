@@ -19,7 +19,9 @@ void main() {
   setUp(() async {
     db = app_db.AppDatabase.forTesting(NativeDatabase.memory());
     repo = CajaRepositoryImpl(CajaLocalDatasource(db));
-    await db.into(db.usuarios).insert(
+    await db
+        .into(db.usuarios)
+        .insert(
           const app_db.UsuariosCompanion(
             username: Value('cajero'),
             pinHash: Value('x'),
@@ -70,7 +72,9 @@ void main() {
       required double total,
       required String metodoPago,
     }) async {
-      return db.into(db.ventas).insert(
+      return db
+          .into(db.ventas)
+          .insert(
             app_db.VentasCompanion(
               folio: Value(folio),
               tipo: const Value('venta'),
@@ -91,7 +95,9 @@ void main() {
       String metodoCodigo,
       double monto,
     ) async {
-      await db.into(db.pagosVenta).insert(
+      await db
+          .into(db.pagosVenta)
+          .insert(
             app_db.PagosVentaCompanion(
               ventaId: Value(ventaId),
               metodoCodigo: Value(metodoCodigo),
@@ -118,11 +124,7 @@ void main() {
 
       // Segundo intento de apertura con una abierta: rechazado.
       expect(
-        () => abrir.call(
-          nombre: 'Caja 2',
-          usuarioId: 1,
-          saldoInicial: 0,
-        ),
+        () => abrir.call(nombre: 'Caja 2', usuarioId: 1, saldoInicial: 0),
         throwsA(isA<ValidationException>()),
       );
 
@@ -139,15 +141,13 @@ void main() {
         folio: 'V-TEST-EFE',
         turnoId: turno.id!,
         total: 20,
-        metodoPago:  'efectivo',
+        metodoPago: 'efectivo',
       );
       await insertarPago(ventaEfectivo, 'efectivo', 20);
 
       // Esperado: 100 inicial + 50 en efectivo (30 mixto + 20 efectivo).
-      final corte = await CerrarCaja(repo).call(
-        turnoId: turno.id!,
-        saldoReal: 150,
-      );
+      final corte = await CerrarCaja(repo)
+          .call(turnoId: turno.id!, saldoReal: 150);
 
       expect(corte.totalEfectivo, 50);
       expect(corte.totalYape, 20);

@@ -48,8 +48,11 @@ void main() {
       agregarLineaBase();
       notifier().setMetodoPago('fiado');
 
-      final venta =
-          notifier().buildVenta(cajaId: 1, usuarioId: 1, clienteId: 7);
+      final venta = notifier().buildVenta(
+        cajaId: 1,
+        usuarioId: 1,
+        clienteId: 7,
+      );
 
       expect(venta.tipo, 'fiado');
       expect(venta.clienteId, 7);
@@ -78,8 +81,11 @@ void main() {
         throwsA(isA<ValidationException>()),
       );
 
-      final venta =
-          notifier().buildVenta(cajaId: 1, usuarioId: 1, clienteId: 3);
+      final venta = notifier().buildVenta(
+        cajaId: 1,
+        usuarioId: 1,
+        clienteId: 3,
+      );
 
       expect(venta.tipo, 'fiado');
       expect(venta.metodoPago, 'mixto');

@@ -75,8 +75,8 @@ class SyncService with WidgetsBindingObserver {
   }
 
   void _onRed(List<ConnectivityResult> resultados) {
-    final online = resultados.isNotEmpty &&
-        !resultados.contains(ConnectivityResult.none);
+    final online =
+        resultados.isNotEmpty && !resultados.contains(ConnectivityResult.none);
     if (online && _auth.userIdActual != null) unawaited(_trySync());
   }
 
@@ -103,8 +103,7 @@ class SyncService with WidgetsBindingObserver {
     if (_auth.userIdActual == null) return;
     try {
       final con = await Connectivity().checkConnectivity();
-      final online =
-          con.isNotEmpty && !con.contains(ConnectivityResult.none);
+      final online = con.isNotEmpty && !con.contains(ConnectivityResult.none);
       if (!online) {
         await _repo.marcarSinConexion();
         return;

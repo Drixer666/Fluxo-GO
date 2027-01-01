@@ -27,7 +27,9 @@ void main() {
     db = app_db.AppDatabase.forTesting(NativeDatabase.memory());
     productos = ProductoRepositoryImpl(ProductoLocalDatasource(db));
     movimientos = MovimientoRepositoryImpl(MovimientoLocalDatasource(db));
-    await db.into(db.usuarios).insert(
+    await db
+        .into(db.usuarios)
+        .insert(
           const app_db.UsuariosCompanion(
             username: Value('cajero'),
             pinHash: Value('x'),
@@ -52,8 +54,7 @@ void main() {
   }
 
   group('movimientos contra Drift en memoria', () {
-    test(
-        'entrada, salida, ajuste absoluto y devolución actualizan stock '
+    test('entrada, salida, ajuste absoluto y devolución actualizan stock '
         'y dejan historial ordenado', () async {
       final producto = await crearProducto();
       final id = producto.id!;
@@ -104,10 +105,12 @@ void main() {
       expect(actualizado?.version, 5);
 
       final historial = await ObtenerHistorialProducto(movimientos).call(id);
-      expect(
-        historial.map((m) => m.tipo),
-        ['devolucion', 'ajuste', 'salida', 'entrada'],
-      );
+      expect(historial.map((m) => m.tipo), [
+        'devolucion',
+        'ajuste',
+        'salida',
+        'entrada',
+      ]);
 
       final recientes = await movimientos.listarRecientes();
       expect(recientes, hasLength(4));
@@ -128,12 +131,8 @@ void main() {
       );
 
       expect(
-        RegistrarEntrada(movimientos).call(
-          productoId: 999,
-          cantidad: 1,
-          motivo: 'Compra',
-          usuarioId: 1,
-        ),
+        RegistrarEntrada(movimientos)
+            .call(productoId: 999, cantidad: 1, motivo: 'Compra', usuarioId: 1),
         throwsA(isA<DatabaseException>()),
       );
     });
@@ -142,42 +141,29 @@ void main() {
   group('validaciones de casos de uso', () {
     test('cantidad y motivo obligatorios', () {
       expect(
-        () => RegistrarEntrada(movimientos).call(
-          productoId: 1,
-          cantidad: 0,
-          motivo: 'Compra',
-          usuarioId: 1,
-        ),
+        () => RegistrarEntrada(movimientos)
+            .call(productoId: 1, cantidad: 0, motivo: 'Compra', usuarioId: 1),
         throwsA(isA<ValidationException>()),
       );
       expect(
-        () => RegistrarSalida(movimientos).call(
-          productoId: 1,
-          cantidad: 1,
-          motivo: '  ',
-          usuarioId: 1,
-        ),
+        () =>
+            RegistrarSalida(movimientos)
+                .call(productoId: 1, cantidad: 1, motivo: '  ', usuarioId: 1),
         throwsA(isA<ValidationException>()),
       );
       expect(
-        () => RegistrarDevolucion(movimientos).call(
-          productoId: 1,
-          cantidad: -1,
-          motivo: 'Devolución',
-          usuarioId: 1,
-        ),
+        () => RegistrarDevolucion(
+          movimientos,
+        ).call(productoId: 1, cantidad: -1, motivo: 'Devolución', usuarioId: 1),
         throwsA(isA<ValidationException>()),
       );
     });
 
     test('ajuste rechaza stock negativo e historial rechaza id inválido', () {
       expect(
-        () => RegistrarAjuste(movimientos).call(
-          productoId: 1,
-          nuevoStock: -1,
-          motivo: 'Conteo',
-          usuarioId: 1,
-        ),
+        () => RegistrarAjuste(
+          movimientos,
+        ).call(productoId: 1, nuevoStock: -1, motivo: 'Conteo', usuarioId: 1),
         throwsA(isA<ValidationException>()),
       );
       expect(

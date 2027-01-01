@@ -483,66 +483,98 @@ class AppDatabase extends _$AppDatabase {
       await _instalarEsquemaSync(m);
     },
     onUpgrade: (Migrator m, int oldVersion, int newVersion) async {
+      // TODAS las migraciones son idempotentes (fix 01-ene-2027): cada
+      // addColumn/createTable/rename verifica antes con PRAGMA table_info
+      // / sqlite_master si el objeto ya existe. Una instalación con el
+      // esquema adelantado (builds de desarrollo que crearon columnas
+      // nuevas con user_version viejo) reintentada por un APK oficial
+      // abre sin "duplicate column name" y sin perder datos.
+      //
       // v1 -> v2: traza de anulación en ventas (columnas nullable,
       // no destructivo: las ventas existentes quedan con null).
       if (oldVersion < 2) {
-        await m.addColumn(ventas, ventas.motivoAnulacion);
-        await m.addColumn(ventas, ventas.fechaAnulacion);
-        await m.addColumn(ventas, ventas.anuladaPorId);
+        await _addColumna(
+          'ventas',
+          'motivo_anulacion',
+          () => m.addColumn(ventas, ventas.motivoAnulacion),
+        );
+        await _addColumna(
+          'ventas',
+          'fecha_anulacion',
+          () => m.addColumn(ventas, ventas.fechaAnulacion),
+        );
+        await _addColumna(
+          'ventas',
+          'anulada_por_id',
+          () => m.addColumn(ventas, ventas.anuladaPorId),
+        );
       }
       // v2 -> v3: sincronización en la nube (Paso 28). No destructivo:
       // las columnas nuevas son nullable (las filas existentes quedan con
       // NULL en updatedAt/deletedAt hasta su primer cambio local, que el
       // trigger marca y sellar). Las tablas sync nacen vacías.
       if (oldVersion < 3) {
-        await m.createTable(syncQueue);
-        await m.createTable(syncMeta);
-        await m.addColumn(categorias, categorias.remoteId);
-        await m.addColumn(categorias, categorias.updatedAt);
-        await m.addColumn(categorias, categorias.deletedAt);
-        await m.addColumn(productos, productos.remoteId);
-        await m.addColumn(productos, productos.deletedAt);
-        await m.addColumn(configuracion, configuracion.remoteId);
-        await m.addColumn(configuracion, configuracion.updatedAt);
-        await m.addColumn(configuracion, configuracion.deletedAt);
-        await m.addColumn(cajas, cajas.remoteId);
-        await m.addColumn(cajas, cajas.updatedAt);
-        await m.addColumn(cajas, cajas.deletedAt);
-        await m.addColumn(clientes, clientes.remoteId);
-        await m.addColumn(clientes, clientes.updatedAt);
-        await m.addColumn(clientes, clientes.deletedAt);
-        await m.addColumn(ventas, ventas.remoteId);
-        await m.addColumn(ventas, ventas.updatedAt);
-        await m.addColumn(ventas, ventas.deletedAt);
-        await m.addColumn(itemsVenta, itemsVenta.remoteId);
-        await m.addColumn(itemsVenta, itemsVenta.updatedAt);
-        await m.addColumn(itemsVenta, itemsVenta.deletedAt);
-        await m.addColumn(pagosVenta, pagosVenta.remoteId);
-        await m.addColumn(pagosVenta, pagosVenta.updatedAt);
-        await m.addColumn(pagosVenta, pagosVenta.deletedAt);
-        await m.addColumn(fiadosCreditos, fiadosCreditos.remoteId);
-        await m.addColumn(fiadosCreditos, fiadosCreditos.updatedAt);
-        await m.addColumn(fiadosCreditos, fiadosCreditos.deletedAt);
-        await m.addColumn(movimientosStock, movimientosStock.remoteId);
-        await m.addColumn(movimientosStock, movimientosStock.updatedAt);
-        await m.addColumn(movimientosStock, movimientosStock.deletedAt);
-        await m.addColumn(corteCaja, corteCaja.remoteId);
-        await m.addColumn(corteCaja, corteCaja.updatedAt);
-        await m.addColumn(corteCaja, corteCaja.deletedAt);
+        await _crearTabla('sync_queue', () => m.createTable(syncQueue));
+        await _crearTabla('sync_meta', () => m.createTable(syncMeta));
+        for (final (tabla, cols) in [
+          ('categorias', ['remote_id', 'updated_at', 'deleted_at']),
+          ('productos', ['remote_id', 'deleted_at']),
+          ('configuracion', ['remote_id', 'updated_at', 'deleted_at']),
+          ('cajas', ['remote_id', 'updated_at', 'deleted_at']),
+          ('clientes', ['remote_id', 'updated_at', 'deleted_at']),
+          ('ventas', ['remote_id', 'updated_at', 'deleted_at']),
+          ('items_venta', ['remote_id', 'updated_at', 'deleted_at']),
+          ('pagos_venta', ['remote_id', 'updated_at', 'deleted_at']),
+          ('fiados_creditos', ['remote_id', 'updated_at', 'deleted_at']),
+          ('movimientos_stock', ['remote_id', 'updated_at', 'deleted_at']),
+          ('corte_caja', ['remote_id', 'updated_at', 'deleted_at']),
+        ]) {
+          for (final col in cols) {
+            await _addColumnaSimple(tabla, col);
+          }
+        }
         await _instalarEsquemaSync(m);
       }
       // v3 -> v4 (Fase 2): medios de pago configurables sincronizables,
       // vínculo pago→medio y tabla de egresos de caja. No destructivo:
       // columnas nuevas con default; gastos_caja nace vacía.
       if (oldVersion < 4) {
-        await m.addColumn(metodosPago, metodosPago.grupo);
-        await m.addColumn(metodosPago, metodosPago.orden);
-        await m.addColumn(metodosPago, metodosPago.esPredeterminado);
-        await m.addColumn(metodosPago, metodosPago.remoteId);
-        await m.addColumn(metodosPago, metodosPago.updatedAt);
-        await m.addColumn(metodosPago, metodosPago.deletedAt);
-        await m.addColumn(pagosVenta, pagosVenta.metodoPagoId);
-        await m.createTable(gastosCaja);
+        await _addColumna(
+          'metodos_pago',
+          'grupo',
+          () => m.addColumn(metodosPago, metodosPago.grupo),
+        );
+        await _addColumna(
+          'metodos_pago',
+          'orden',
+          () => m.addColumn(metodosPago, metodosPago.orden),
+        );
+        await _addColumna(
+          'metodos_pago',
+          'es_predeterminado',
+          () => m.addColumn(metodosPago, metodosPago.esPredeterminado),
+        );
+        await _addColumna(
+          'metodos_pago',
+          'remote_id',
+          () => m.addColumn(metodosPago, metodosPago.remoteId),
+        );
+        await _addColumna(
+          'metodos_pago',
+          'updated_at',
+          () => m.addColumn(metodosPago, metodosPago.updatedAt),
+        );
+        await _addColumna(
+          'metodos_pago',
+          'deleted_at',
+          () => m.addColumn(metodosPago, metodosPago.deletedAt),
+        );
+        await _addColumna(
+          'pagos_venta',
+          'metodo_pago_id',
+          () => m.addColumn(pagosVenta, pagosVenta.metodoPagoId),
+        );
+        await _crearTabla('gastos_caja', () => m.createTable(gastosCaja));
         await _instalarEsquemaSync(m);
       }
       // v4 -> v5 (Fase 3): decimales + unidad_medida + favoritos +
@@ -550,14 +582,28 @@ class AppDatabase extends _$AppDatabase {
       // datos), alterTable recrea con los nuevos tipos conservando las
       // filas, y las columnas nuevas nacen con su DEFAULT.
       if (oldVersion < 5) {
-        await m.database.customStatement(
-          'ALTER TABLE productos RENAME COLUMN unidad TO unidad_medida',
-        );
+        // Rename solo si falta unidad_medida y todavía existe 'unidad'
+        // (esquema adelantado: ya renombrado → no-op).
+        final faltaRenombrar =
+            await _columnaExiste('productos', 'unidad') &&
+            !await _columnaExiste('productos', 'unidad_medida');
+        if (faltaRenombrar) {
+          await m.database.customStatement(
+            'ALTER TABLE productos RENAME COLUMN unidad TO unidad_medida',
+          );
+        }
         await m.alterTable(TableMigration(productos));
         await m.alterTable(TableMigration(itemsVenta));
         await m.alterTable(TableMigration(movimientosStock));
-        await m.addColumn(categorias, categorias.orden);
-        await m.createTable(carritosPausados);
+        await _addColumna(
+          'categorias',
+          'orden',
+          () => m.addColumn(categorias, categorias.orden),
+        );
+        await _crearTabla(
+          'carritos_pausados',
+          () => m.createTable(carritosPausados),
+        );
         await _instalarEsquemaSync(m);
       }
       // v5 -> v6 (Fase 4): costo histórico en ítems, proveedores y
@@ -565,16 +611,40 @@ class AppDatabase extends _$AppDatabase {
       // ítems viejos se rellena con el precio_costo ACTUAL del producto
       // (valor seguro: reportes históricos conservan sentido).
       if (oldVersion < 6) {
-        await m.addColumn(itemsVenta, itemsVenta.costoUnitario);
-        await m.addColumn(productos, productos.proveedorId);
-        await m.addColumn(productos, productos.controlaVencimiento);
-        await m.addColumn(productos, productos.fechaVencimiento);
-        await m.createTable(proveedores);
-        await m.database.customStatement(
-          'UPDATE items_venta SET costo_unitario = COALESCE('
-          '(SELECT precio_costo FROM productos '
-          'WHERE productos.id = items_venta.producto_id), 0)',
+        final costoNueva = !await _columnaExiste(
+          'items_venta',
+          'costo_unitario',
         );
+        await _addColumna(
+          'items_venta',
+          'costo_unitario',
+          () => m.addColumn(itemsVenta, itemsVenta.costoUnitario),
+        );
+        await _addColumna(
+          'productos',
+          'proveedor_id',
+          () => m.addColumn(productos, productos.proveedorId),
+        );
+        await _addColumna(
+          'productos',
+          'controla_vencimiento',
+          () => m.addColumn(productos, productos.controlaVencimiento),
+        );
+        await _addColumna(
+          'productos',
+          'fecha_vencimiento',
+          () => m.addColumn(productos, productos.fechaVencimiento),
+        );
+        await _crearTabla('proveedores', () => m.createTable(proveedores));
+        // Backfill SOLO si la columna se agregó en esta ejecución: nunca
+        // pisar costos congelados de ventas reales (histórico inmutable).
+        if (costoNueva) {
+          await m.database.customStatement(
+            'UPDATE items_venta SET costo_unitario = COALESCE('
+            '(SELECT precio_costo FROM productos '
+            'WHERE productos.id = items_venta.producto_id), 0)',
+          );
+        }
         await _instalarEsquemaSync(m);
       }
       // v6 -> v7 (Fase 5): historial local del Asistente IA. No
@@ -582,10 +652,81 @@ class AppDatabase extends _$AppDatabase {
       // sincroniza (sin columnas de sync ni triggers), así que no se
       // llama a _instalarEsquemaSync para ella.
       if (oldVersion < 7) {
-        await m.createTable(aiMessages);
+        await _crearTabla('ai_messages', () => m.createTable(aiMessages));
       }
     },
   );
+
+  // =========================================================================
+  // Helpers de migración idempotente (fix 01-ene-2027)
+  // =========================================================================
+
+  /// ¿Existe la columna [columna] en la tabla [tabla]? Fuente de verdad:
+  /// `PRAGMA table_info` leído vía [customSelect] (tabla inexistente →
+  /// sin filas → false). OJO: `customStatement` devuelve `Future<void>`
+  /// (no expone filas), por eso aquí se usa `customSelect`.
+  Future<bool> _columnaExiste(String tabla, String columna) async {
+    final rows = await customSelect('PRAGMA table_info($tabla)').get();
+    for (final row in rows) {
+      if (row.data['name']?.toString() == columna) return true;
+    }
+    return false;
+  }
+
+  /// ¿Existe la tabla [tabla]?
+  Future<bool> _tablaExiste(String tabla) async {
+    final rows = await customSelect(
+      "SELECT name FROM sqlite_master "
+      "WHERE type = 'table' AND name = ?",
+      variables: [Variable.withString(tabla)],
+    ).get();
+    return rows.isNotEmpty;
+  }
+
+  /// Agrega la columna (DDL de drift vía [agregar]) solo si todavía no
+  /// existe. [tabla]/[columna] son los nombres SQL reales (snake_case),
+  /// no los getters de Dart. Red de seguridad adicional: si a pesar del
+  /// PRAGMA el ALTER chocara con una columna existente, se ignora.
+  Future<void> _addColumna(
+    String tabla,
+    String columna,
+    Future<void> Function() agregar,
+  ) async {
+    if (await _columnaExiste(tabla, columna)) return;
+    try {
+      await agregar();
+    } catch (e) {
+      if (e.toString().contains('duplicate column name')) return;
+      rethrow;
+    }
+  }
+
+  /// Columnas de sync (remote_id/updated_at/deleted_at) con tipos
+  /// idénticos a los que genera drift (`text()` → TEXT,
+  /// `dateTime()` → DATETIME): se agrega solo si falta. Nullable sin
+  /// default (las filas existentes quedan en NULL hasta su primer cambio
+  /// local).
+  Future<void> _addColumnaSimple(String tabla, String columna) async {
+    if (await _columnaExiste(tabla, columna)) return;
+    final tipo = columna == 'updated_at' ? 'DATETIME' : 'TEXT';
+    try {
+      await customStatement('ALTER TABLE $tabla ADD COLUMN $columna $tipo');
+    } catch (e) {
+      if (e.toString().contains('duplicate column name')) return;
+      rethrow;
+    }
+  }
+
+  /// Crea la tabla (DDL de drift vía [crear]) solo si no existe.
+  Future<void> _crearTabla(String tabla, Future<void> Function() crear) async {
+    if (await _tablaExiste(tabla)) return;
+    try {
+      await crear();
+    } catch (e) {
+      if (e.toString().contains('already exists')) return;
+      rethrow;
+    }
+  }
 
   /// Índices unique de remote_id + triggers de cola (13 tablas × 3 + 13).
   ///

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+
 import 'motion_prefs.dart';
 
 /// Transición fluida de ruta para las rutas full-screen de Fluxo GO.

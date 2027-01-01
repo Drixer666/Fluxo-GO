@@ -1,4 +1,5 @@
 import 'package:fluxo_go/core/errors/app_exception.dart';
+
 import '../entities/cliente.dart';
 import '../repositories/cliente_repository.dart';
 
@@ -43,9 +44,7 @@ class CrearCliente {
       throw ValidationException('El nombre no puede superar 200 caracteres');
     }
     if (cliente.creditoDisponible < 0) {
-      throw ValidationException(
-        'El crédito disponible no puede ser negativo',
-      );
+      throw ValidationException('El crédito disponible no puede ser negativo');
     }
     if (cliente.deudaTotal < 0) {
       throw ValidationException('La deuda total no puede ser negativa');

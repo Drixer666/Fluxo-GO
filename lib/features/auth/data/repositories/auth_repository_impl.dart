@@ -135,19 +135,14 @@ class AuthRepositoryImpl implements AuthRepository {
       throw AuthException('Escribe un correo válido.');
     }
     _emailPendiente = correo;
-    _emitir(
-      EstadoSesion(estado: EstadoSesionEnum.cargando, email: correo),
-    );
+    _emitir(EstadoSesion(estado: EstadoSesionEnum.cargando, email: correo));
     try {
       await Supabase.instance.client.auth.signInWithOtp(
         email: correo,
         shouldCreateUser: true,
       );
       _emitir(
-        EstadoSesion(
-          estado: EstadoSesionEnum.codigoEnviado,
-          email: correo,
-        ),
+        EstadoSesion(estado: EstadoSesionEnum.codigoEnviado, email: correo),
       );
     } on AuthException {
       rethrow;
@@ -155,21 +150,14 @@ class AuthRepositoryImpl implements AuthRepository {
       _emailPendiente = null;
       final msg = _mensajeAmigable(e, esEnvio: true);
       _emitir(
-        EstadoSesion(
-          estado: EstadoSesionEnum.error,
-          email: correo,
-          error: msg,
-        ),
+        EstadoSesion(estado: EstadoSesionEnum.error, email: correo, error: msg),
       );
       throw AuthException(msg);
     }
   }
 
   @override
-  Future<EstadoSesion> verificarCodigoLogin(
-    String email,
-    String codigo,
-  ) async {
+  Future<EstadoSesion> verificarCodigoLogin(String email, String codigo) async {
     if (!SupabaseConfig.isConfigured) {
       throw AuthException(
         'La sincronización no está configurada en esta build '

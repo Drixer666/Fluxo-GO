@@ -90,7 +90,9 @@ class ImpresoraTermicaService {
     } catch (e) {
       if (e is HardwareException) rethrow;
       debugPrint('ImpresoraTermicaService.imprimir falló: $e');
-      throw HardwareException('Error al imprimir: no se pudo contactar la impresora.');
+      throw HardwareException(
+        'Error al imprimir: no se pudo contactar la impresora.',
+      );
     } finally {
       if (conectado) {
         try {

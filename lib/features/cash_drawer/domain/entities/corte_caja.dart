@@ -51,21 +51,21 @@ class CorteCaja extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        cajaId,
-        fecha,
-        totalEfectivo,
-        totalYape,
-        totalPlin,
-        totalTarjeta,
-        totalTransferencia,
-        totalFiado,
-        totalMixto,
-        saldoEsperado,
-        totalEgresosEfectivo,
-        saldoReal,
-        diferencia,
-        estado,
-        usuarioId,
-      ];
+    id,
+    cajaId,
+    fecha,
+    totalEfectivo,
+    totalYape,
+    totalPlin,
+    totalTarjeta,
+    totalTransferencia,
+    totalFiado,
+    totalMixto,
+    saldoEsperado,
+    totalEgresosEfectivo,
+    saldoReal,
+    diferencia,
+    estado,
+    usuarioId,
+  ];
 }

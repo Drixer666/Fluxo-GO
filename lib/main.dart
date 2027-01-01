@@ -25,9 +25,5 @@ Future<void> main() async {
     );
   }
   // Contenedor de Riverpod como único sistema DI / estado de la app.
-  runApp(
-    const ProviderScope(
-      child: FluxoGoApp(),
-    ),
-  );
+  runApp(const ProviderScope(child: FluxoGoApp()));
 }

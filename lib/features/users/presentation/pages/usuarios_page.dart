@@ -4,9 +4,11 @@ import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart'
     show soundFeedbackProvider;
+
 import '../../domain/entities/usuario.dart';
 import '../providers/usuario_providers.dart';
 import '../widgets/pin_dialog.dart';
+
 import 'package:fluxo_go/core/animation/app_background.dart';
 
 /// Gestión de usuarios y roles (ruta full-screen `/usuarios`).
@@ -36,9 +38,8 @@ class _UsuariosPageState extends ConsumerState<UsuariosPage> {
   }
 
   void _snack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _mostrarError(String message) async {
@@ -74,11 +75,9 @@ class _UsuariosPageState extends ConsumerState<UsuariosPage> {
     if (datos == null || !mounted) return;
 
     try {
-      final creado = await ref.read(crearUsuarioProvider).call(
-            username: datos.username,
-            rol: datos.rol,
-            pin: datos.pin,
-          );
+      final creado = await ref
+          .read(crearUsuarioProvider)
+          .call(username: datos.username, rol: datos.rol, pin: datos.pin);
       if (!mounted) return;
       if (bootstrap) {
         // El primer usuario queda logueado como admin.
@@ -96,9 +95,9 @@ class _UsuariosPageState extends ConsumerState<UsuariosPage> {
 
   Future<void> _alternarActivo(Usuario u) async {
     try {
-      await ref.read(actualizarUsuarioProvider).call(
-            u.copyWith(activo: !u.activo),
-          );
+      await ref
+          .read(actualizarUsuarioProvider)
+          .call(u.copyWith(activo: !u.activo));
       await ref.read(soundFeedbackProvider).success();
       _snack(u.activo ? 'Usuario desactivado' : 'Usuario reactivado');
       await _cargar();
@@ -112,9 +111,7 @@ class _UsuariosPageState extends ConsumerState<UsuariosPage> {
   Future<void> _cambiarRol(Usuario u) async {
     final nuevoRol = u.esAdmin ? 'cajero' : 'admin';
     try {
-      await ref.read(actualizarUsuarioProvider).call(
-            u.copyWith(rol: nuevoRol),
-          );
+      await ref.read(actualizarUsuarioProvider).call(u.copyWith(rol: nuevoRol));
       await ref.read(soundFeedbackProvider).success();
       _snack('${u.username} ahora es $nuevoRol');
       await _cargar();
@@ -487,15 +484,16 @@ class _UsuarioFormDialogState extends State<_UsuarioFormDialog> {
       return;
     }
 
-    Navigator.of(context).pop(
-      _DatosUsuario(username: username, rol: _rol, pin: pin),
-    );
+    Navigator.of(context)
+        .pop(_DatosUsuario(username: username, rol: _rol, pin: pin));
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.bootstrap ? 'Primer usuario (admin)' : 'Nuevo usuario'),
+      title: Text(
+        widget.bootstrap ? 'Primer usuario (admin)' : 'Nuevo usuario',
+      ),
       content: SizedBox(
         width: 340,
         child: SingleChildScrollView(
@@ -560,10 +558,7 @@ class _UsuarioFormDialogState extends State<_UsuarioFormDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancelar'),
         ),
-        TextButton(
-          onPressed: _guardar,
-          child: const Text('Crear'),
-        ),
+        TextButton(onPressed: _guardar, child: const Text('Crear')),
       ],
     );
   }

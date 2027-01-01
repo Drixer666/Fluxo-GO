@@ -34,7 +34,9 @@ void main() {
         dbFileProvider: () async => dbArchivo,
       ),
     );
-    await db.into(db.usuarios).insert(
+    await db
+        .into(db.usuarios)
+        .insert(
           const app_db.UsuariosCompanion(
             username: Value('cajero'),
             pinHash: Value('x'),
@@ -50,9 +52,7 @@ void main() {
   });
 
   test('exportar genera ZIP con manifiesto SHA-256 y lo registra', () async {
-    final info = await ExportarBackup(repo).call(
-      directorioDestino: tmp.path,
-    );
+    final info = await ExportarBackup(repo).call(directorioDestino: tmp.path);
 
     expect(info.nombreArchivo, startsWith('fluxo_go_backup_'));
     expect(File(info.ruta).existsSync(), isTrue);
@@ -68,9 +68,8 @@ void main() {
     await ExportarBackup(repo).call(directorioDestino: tmp.path);
     final info = await repo.listar();
 
-    final restaurado = await RestaurarBackup(repo).call(
-      rutaZip: info.first.ruta,
-    );
+    final restaurado = await RestaurarBackup(repo)
+        .call(rutaZip: info.first.ruta);
 
     expect(restaurado.checksum, info.first.checksum);
     expect(restaurado.tipo, 'restaurar');
@@ -81,10 +80,7 @@ void main() {
     final antes = await repo.listar();
 
     final corrupto = File('${tmp.path}/corrupto.zip');
-    await corrupto.writeAsBytes(
-      utf8.encode('esto no es un zip'),
-      flush: true,
-    );
+    await corrupto.writeAsBytes(utf8.encode('esto no es un zip'), flush: true);
 
     expect(
       () => RestaurarBackup(repo).call(rutaZip: corrupto.path),
@@ -93,58 +89,62 @@ void main() {
     expect(await repo.listar(), antes);
   });
 
-  test('restaurar rechaza ZIP sin manifiesto (verificación imposible)',
-      () async {
-    await ExportarBackup(repo).call(directorioDestino: tmp.path);
-    final antes = await repo.listar();
+  test(
+    'restaurar rechaza ZIP sin manifiesto (verificación imposible)',
+    () async {
+      await ExportarBackup(repo).call(directorioDestino: tmp.path);
+      final antes = await repo.listar();
 
-    // ZIP válido pero con solo la BD (sin manifest.json).
-    final soloDb = File('${tmp.path}/solo_db.zip');
-    final archivoDb = File('${tmp.path}/solo_db.bin')
-      ..writeAsBytesSync(utf8.encode('datos'));
-    final archive = Archive()
-      ..addFile(
-        ArchiveFile(
-          'fluxo_go.db',
-          archivoDb.lengthSync(),
-          archivoDb.readAsBytesSync(),
-        ),
+      // ZIP válido pero con solo la BD (sin manifest.json).
+      final soloDb = File('${tmp.path}/solo_db.zip');
+      final archivoDb = File('${tmp.path}/solo_db.bin')
+        ..writeAsBytesSync(utf8.encode('datos'));
+      final archive = Archive()
+        ..addFile(
+          ArchiveFile(
+            'fluxo_go.db',
+            archivoDb.lengthSync(),
+            archivoDb.readAsBytesSync(),
+          ),
+        );
+      await soloDb.writeAsBytes(ZipEncoder().encode(archive)!, flush: true);
+
+      expect(
+        () => RestaurarBackup(repo).call(rutaZip: soloDb.path),
+        throwsA(isA<DatabaseException>()),
       );
-    await soloDb.writeAsBytes(ZipEncoder().encode(archive)!, flush: true);
+      expect(await repo.listar(), antes);
+    },
+  );
 
-    expect(
-      () => RestaurarBackup(repo).call(rutaZip: soloDb.path),
-      throwsA(isA<DatabaseException>()),
-    );
-    expect(await repo.listar(), antes);
-  });
+  test(
+    'restaurar rechaza ZIP cuyo checksum no coincide (manifiesto falso)',
+    () async {
+      await ExportarBackup(repo).call(directorioDestino: tmp.path);
+      final antes = await repo.listar();
 
-  test('restaurar rechaza ZIP cuyo checksum no coincide (manifiesto falso)',
-      () async {
-    await ExportarBackup(repo).call(directorioDestino: tmp.path);
-    final antes = await repo.listar();
+      // ZIP válido con manifiesto, pero con SHA-256 falso.
+      final archivoDb = utf8.encode('base distinta');
+      final manifest = utf8.encode(
+        jsonEncode({
+          'app': 'Fluxo GO',
+          'creadoEn': DateTime.now().toIso8601String(),
+          'archivoDb': 'fluxo_go.db',
+          'tamanoDb': archivoDb.length,
+          'sha256Db': sha256.convert(utf8.encode('OTRA COSA')).toString(),
+        }),
+      );
+      final archive = Archive()
+        ..addFile(ArchiveFile('fluxo_go.db', archivoDb.length, archivoDb))
+        ..addFile(ArchiveFile('manifest.json', manifest.length, manifest));
+      final falso = File('${tmp.path}/falso.zip')
+        ..writeAsBytes(ZipEncoder().encode(archive)!, flush: true);
 
-    // ZIP válido con manifiesto, pero con SHA-256 falso.
-    final archivoDb = utf8.encode('base distinta');
-    final manifest = utf8.encode(
-      jsonEncode({
-        'app': 'Fluxo GO',
-        'creadoEn': DateTime.now().toIso8601String(),
-        'archivoDb': 'fluxo_go.db',
-        'tamanoDb': archivoDb.length,
-        'sha256Db': sha256.convert(utf8.encode('OTRA COSA')).toString(),
-      }),
-    );
-    final archive = Archive()
-      ..addFile(ArchiveFile('fluxo_go.db', archivoDb.length, archivoDb))
-      ..addFile(ArchiveFile('manifest.json', manifest.length, manifest));
-    final falso = File('${tmp.path}/falso.zip')
-      ..writeAsBytes(ZipEncoder().encode(archive)!, flush: true);
-
-    expect(
-      () => RestaurarBackup(repo).call(rutaZip: falso.path),
-      throwsA(isA<ValidationException>()),
-    );
-    expect(await repo.listar(), antes);
-  });
+      expect(
+        () => RestaurarBackup(repo).call(rutaZip: falso.path),
+        throwsA(isA<ValidationException>()),
+      );
+      expect(await repo.listar(), antes);
+    },
+  );
 }

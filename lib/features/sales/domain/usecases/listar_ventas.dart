@@ -1,4 +1,5 @@
 import 'package:fluxo_go/core/errors/app_exception.dart';
+
 import '../repositories/venta_repository.dart';
 
 /// Caso de uso: listado ligero de ventas (resumen, sin ítems ni pagos).

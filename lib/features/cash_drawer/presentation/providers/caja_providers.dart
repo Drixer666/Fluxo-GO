@@ -63,8 +63,10 @@ final gastoDatasourceProvider = Provider<GastoLocalDatasource>((ref) {
 });
 
 /// Egresos de un turno (del más reciente al más antiguo).
-final gastosTurnoProvider =
-    FutureProvider.family<List<GastoCaja>, int>((ref, turnoId) {
+final gastosTurnoProvider = FutureProvider.family<List<GastoCaja>, int>((
+  ref,
+  turnoId,
+) {
   return ref.watch(gastoDatasourceProvider).listarPorTurno(turnoId);
 });
 
@@ -72,5 +74,5 @@ final gastosTurnoProvider =
 /// `pagos_venta.monto` por código, misma convención que el corte).
 final desgloseMetodosTurnoProvider =
     FutureProvider.family<Map<String, double>, int>((ref, turnoId) {
-  return ref.watch(cajaDatasourceProvider).desglosePorMetodo(turnoId);
-});
+      return ref.watch(cajaDatasourceProvider).desglosePorMetodo(turnoId);
+    });

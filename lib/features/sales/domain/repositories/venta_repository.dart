@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+
 import '../entities/venta.dart';
 import '../entities/item_venta.dart';
 import '../entities/pago_venta.dart';
@@ -42,21 +43,21 @@ class VentaResumen extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        folio,
-        tipo,
-        clienteId,
-        cajaId,
-        usuarioId,
-        total,
-        metodoPago,
-        montoPagado,
-        saldoPendiente,
-        vuelto,
-        estado,
-        sincronizado,
-        fecha,
-      ];
+    id,
+    folio,
+    tipo,
+    clienteId,
+    cajaId,
+    usuarioId,
+    total,
+    metodoPago,
+    montoPagado,
+    saldoPendiente,
+    vuelto,
+    estado,
+    sincronizado,
+    fecha,
+  ];
 }
 
 /// Contrato de persistencia y consulta de ventas (capa domain).

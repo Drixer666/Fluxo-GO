@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart'
     show appDatabaseProvider;
+
 import '../../data/datasources/usuario_local_datasource.dart';
 import '../../data/repositories/usuario_repository_impl.dart';
 import '../../domain/entities/usuario.dart';
@@ -71,5 +72,5 @@ class UsuarioSesionNotifier extends Notifier<UsuarioSesion?> {
 
 final usuarioSesionProvider =
     NotifierProvider<UsuarioSesionNotifier, UsuarioSesion?>(
-  UsuarioSesionNotifier.new,
-);
+      UsuarioSesionNotifier.new,
+    );

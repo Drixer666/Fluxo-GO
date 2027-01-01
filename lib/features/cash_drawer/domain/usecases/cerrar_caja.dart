@@ -1,4 +1,5 @@
 import 'package:fluxo_go/core/errors/app_exception.dart';
+
 import '../entities/corte_caja.dart';
 import '../repositories/caja_repository.dart';
 
