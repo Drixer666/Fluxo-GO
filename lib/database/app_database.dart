@@ -58,6 +58,12 @@ class Productos extends Table {
   BoolColumn get permiteDecimales =>
       boolean().withDefault(const Constant(false))();
   BoolColumn get esFavorito => boolean().withDefault(const Constant(false))();
+  // === Fase 4: proveedor y vencimiento ===
+  IntColumn? get proveedorId =>
+      integer().nullable().references(Proveedores, #id)();
+  BoolColumn get controlaVencimiento =>
+      boolean().withDefault(const Constant(false))();
+  DateTimeColumn? get fechaVencimiento => dateTime().nullable()();
   BoolColumn get activo => boolean().withDefault(const Constant(true))();
   IntColumn get version => integer().withDefault(const Constant(1))();
   DateTimeColumn get createdAt =>
@@ -203,6 +209,9 @@ class ItemsVenta extends Table {
   BoolColumn get stockNegativo => boolean().withDefault(
     const Constant(false),
   )(); // alerta visual, no bloquea
+
+  // === Fase 4.1: costo capturado al vender (histórico inmutable) ===
+  RealColumn get costoUnitario => real().withDefault(const Constant(0))();
 
   // === Sync (esquema v3) ===
   TextColumn? get remoteId => text().nullable()();

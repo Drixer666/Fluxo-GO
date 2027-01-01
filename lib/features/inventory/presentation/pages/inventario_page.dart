@@ -257,7 +257,7 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
                   size: 20,
                 ),
                 const SizedBox(width: 8),
-                const Expanded(child: _titulo('Qué falta reponer')),
+                Expanded(child: _titulo('Qué falta reponer')),
                 FilledButton.tonalIcon(
                   onPressed: async.hasValue && async.value!.isNotEmpty
                       ? _mostrarPedido
@@ -601,7 +601,7 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
                   size: 20,
                 ),
                 const SizedBox(width: 8),
-                const Expanded(child: _titulo('Vencimientos')),
+                Expanded(child: _titulo('Vencimientos')),
               ],
             ),
             Row(

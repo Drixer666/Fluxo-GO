@@ -10,6 +10,7 @@ void main() {
   final desde = DateTime(hoy.year, hoy.month, hoy.day);
   final hasta = DateTime(hoy.year, hoy.month, hoy.day, 23, 59, 59);
 
+  /// Semilla: venta de 2×5=10 con costo unitario parametrizable.
   Future<app_db.AppDatabase> sembrarVentaConCosto({
     required double costoUnitario,
   }) async {
@@ -17,59 +18,63 @@ void main() {
     final usuarioId = await db
         .into(db.usuarios)
         .insert(
-          const app_db.UsuariosCompanion.insert(
-            username: 'admin',
-            pinHash: 'x',
+          app_db.UsuariosCompanion(
+            username: const Value('admin'),
+            rol: const Value('admin'),
+            pinHash: const Value('x'),
           ),
         );
     final cajaId = await db
         .into(db.cajas)
         .insert(
-          app_db.CajasCompanion.insert(nombre: 'Caja 1', usuarioId: usuarioId),
+          app_db.CajasCompanion(
+            nombre: const Value('Caja 1'),
+            usuarioId: Value(usuarioId),
+          ),
         );
     final productoId = await db
         .into(db.productos)
         .insert(
-          app_db.ProductosCompanion.insert(
-            codigoBarras: 'p1',
-            nombre: 'Arroz',
-            precioVenta: 5,
+          app_db.ProductosCompanion(
+            codigoBarras: const Value('p1'),
+            nombre: const Value('Arroz'),
+            precioVenta: const Value(5),
           ),
         );
     final ventaId = await db
         .into(db.ventas)
         .insert(
-          app_db.VentasCompanion.insert(
-            folio: 'F-1',
-            tipo: 'venta',
-            cajaId: cajaId,
-            usuarioId: usuarioId,
-            metodoPago: 'efectivo',
-            total: 10,
-            subtotal: 10,
+          app_db.VentasCompanion(
+            folio: const Value('F-1'),
+            tipo: const Value('venta'),
+            cajaId: Value(cajaId),
+            usuarioId: Value(usuarioId),
+            metodoPago: const Value('efectivo'),
+            total: const Value(10),
+            subtotal: const Value(10),
           ),
         );
     await db
         .into(db.itemsVenta)
         .insert(
-          app_db.ItemsVentaCompanion.insert(
-            ventaId: ventaId,
-            productoId: productoId,
-            codigoBarrasSnapshot: 'p1',
-            nombreSnapshot: 'Arroz',
-            precioUnitario: 5,
-            cantidad: 2,
-            subtotal: 10,
-            costoUnitario: costoUnitario,
+          app_db.ItemsVentaCompanion(
+            ventaId: Value(ventaId),
+            productoId: Value(productoId),
+            codigoBarrasSnapshot: const Value('p1'),
+            nombreSnapshot: const Value('Arroz'),
+            precioUnitario: const Value(5),
+            cantidad: const Value(2),
+            subtotal: const Value(10),
+            costoUnitario: Value(costoUnitario),
           ),
         );
     await db
         .into(db.pagosVenta)
         .insert(
-          app_db.PagosVentaCompanion.insert(
-            ventaId: ventaId,
-            metodoCodigo: 'efectivo',
-            monto: 10,
+          app_db.PagosVentaCompanion(
+            ventaId: Value(ventaId),
+            metodoCodigo: const Value('efectivo'),
+            monto: const Value(10),
           ),
         );
     return db;
@@ -79,19 +84,16 @@ void main() {
     test('COGS, utilidad bruta, gastos y ganancia neta', () async {
       final db = await sembrarVentaConCosto(costoUnitario: 3);
       addTearDown(db.close);
-      final usuarioId = await (db.select(
-        db.usuarios,
-      )..limit(1)).getValue((u) => u.id);
       final cajaId = await (db.select(
         db.cajas,
-      )..limit(1)).getValue((c) => c.id);
+      )..limit(1)).getSingle().then((c) => c.id);
       await db
           .into(db.gastosCaja)
           .insert(
-            app_db.GastosCajaCompanion.insert(
-              turnoCajaId: cajaId,
-              monto: 1.5,
-              concepto: 'Pasajes al mayorista',
+            app_db.GastosCajaCompanion(
+              turnoCajaId: Value(cajaId),
+              monto: const Value(1.5),
+              concepto: const Value('Pasajes al mayorista'),
             ),
           );
 
@@ -115,9 +117,7 @@ void main() {
       final porHora = await ds.ventasPorHora(desde, hasta);
       expect(porHora[hoy.hour], 10);
       expect(porHora.fold<double>(0, (a, b) => a + b), 10);
-      // Sin venta anulada: el contador queda en 0.
       expect(r.numAnuladas, 0);
-      expect(usuarioId, greaterThan(0));
     });
 
     test('ítem histórico sin costo: COGS 0 y utilidad = ventas', () async {
@@ -146,7 +146,7 @@ void main() {
       await ds.crear(nombre: 'Otro');
       final lista = await ds.listar();
       expect(lista, hasLength(2));
-      expect(lista.first.nombre, 'Distribuidora El Sur'); // orden alfabético
+      expect(lista.first.nombre, 'Distribuidora El Sur'); // alfabético
       await ds.actualizar(p.id!, nombre: 'El Sur SAC');
       final actualizado = (await ds.listar()).firstWhere((x) => x.id == p.id);
       expect(actualizado.nombre, 'El Sur SAC');
