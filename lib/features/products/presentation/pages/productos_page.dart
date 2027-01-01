@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
+import 'package:file_picker/file_picker.dart';
+
+import 'package:fluxo_go/features/backup/data/services/datos_exchange_service.dart';
+import 'package:fluxo_go/features/products/domain/entities/categoria.dart';
 import 'package:fluxo_go/features/products/domain/entities/producto.dart';
 import 'package:fluxo_go/features/products/presentation/providers/producto_providers.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
@@ -31,9 +35,8 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
   }
 
   void _snack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _mostrarError(String message) async {
@@ -72,9 +75,9 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
 
   Future<void> _alternarActivo(Producto p) async {
     try {
-      await ref.read(actualizarProductoProvider).call(
-            p.copyWith(activo: !p.activo),
-          );
+      await ref
+          .read(actualizarProductoProvider)
+          .call(p.copyWith(activo: !p.activo));
       await ref.read(soundFeedbackProvider).success();
       _snack(p.activo ? 'Producto desactivado' : 'Producto reactivado');
       _invalidarCatalogo();
@@ -83,6 +86,245 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
     } catch (e) {
       if (mounted) await _mostrarError('Error actualizando el producto: $e');
     }
+  }
+
+  /// Gestión básica de categorías (Fase 3.2): crear, renombrar,
+  /// activar/desactivar y reordenar (orden de los chips en el POS).
+  Future<void> _mostrarCategorias() async {
+    final ds = ref.read(productoDatasourceProvider);
+    var futuro = ds.listarCategorias();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Categorías'),
+          content: SizedBox(
+            width: 340,
+            child: FutureBuilder<List<Categoria>>(
+              future: futuro,
+              builder: (ctx2, snap) {
+                if (snap.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                final cats = snap.data ?? const <Categoria>[];
+                if (cats.isEmpty) {
+                  return const Text(
+                    'Sin categorías todavía. Crea la primera con el botón '
+                    'de abajo.',
+                  );
+                }
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < cats.length; i++)
+                      Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: () async {
+                                final renombre = await _preguntarTexto(
+                                  ctx,
+                                  'Renombrar categoría',
+                                  cats[i].nombre,
+                                );
+                                if (renombre == null ||
+                                    renombre.isEmpty ||
+                                    cats[i].id == null) {
+                                  return;
+                                }
+                                await ds.actualizarCategoria(
+                                  cats[i].id!,
+                                  nombre: renombre,
+                                );
+                                setLocal(() => futuro = ds.listarCategorias());
+                              },
+                              child: Text(
+                                cats[i].nombre,
+                                style: TextStyle(
+                                  color: cats[i].activo
+                                      ? Colors.white
+                                      : Colors.white38,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Subir',
+                            icon: const Icon(
+                              Icons.arrow_upward_rounded,
+                              size: 18,
+                            ),
+                            onPressed: (i == 0 || cats[i].id == null)
+                                ? null
+                                : () async {
+                                    await ds.moverCategoria(cats[i].id!, -1);
+                                    setLocal(
+                                      () => futuro = ds.listarCategorias(),
+                                    );
+                                  },
+                          ),
+                          IconButton(
+                            tooltip: 'Bajar',
+                            icon: const Icon(
+                              Icons.arrow_downward_rounded,
+                              size: 18,
+                            ),
+                            onPressed:
+                                (i == cats.length - 1 || cats[i].id == null)
+                                ? null
+                                : () async {
+                                    await ds.moverCategoria(cats[i].id!, 1);
+                                    setLocal(
+                                      () => futuro = ds.listarCategorias(),
+                                    );
+                                  },
+                          ),
+                          Switch(
+                            value: cats[i].activo,
+                            onChanged: cats[i].id == null
+                                ? null
+                                : (v) async {
+                                    await ds.actualizarCategoria(
+                                      cats[i].id!,
+                                      activo: v,
+                                    );
+                                    setLocal(
+                                      () => futuro = ds.listarCategorias(),
+                                    );
+                                  },
+                          ),
+                        ],
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                final nombre = await _preguntarTexto(
+                  ctx,
+                  'Nueva categoría',
+                  '',
+                );
+                if (nombre == null || nombre.isEmpty) return;
+                await ds.crearCategoria(nombre);
+                setLocal(() => futuro = ds.listarCategorias());
+              },
+              child: const Text('Nueva categoría'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cerrar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    ref.invalidate(categoriasProvider);
+  }
+
+  Future<String?> _preguntarTexto(
+    BuildContext context,
+    String titulo,
+    String inicial,
+  ) async {
+    final ctrl = TextEditingController(text: inicial);
+    final valor = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(titulo),
+        content: TextField(controller: ctrl, autofocus: true),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    return valor;
+  }
+
+  /// Importación masiva de productos desde CSV/XLSX (Fase 3.4):
+  /// previsualiza (nuevos/actualizar/errores) y recién ahí aplica.
+  Future<void> _importarProductos() async {
+    final pick = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['csv', 'xlsx'],
+    );
+    final ruta = pick?.files.single.path;
+    if (ruta == null || !mounted) return;
+    final servicio = DatosExchangeService(ref.read(appDatabaseProvider));
+    ImportPreview preview;
+    try {
+      preview = await servicio.leerArchivoProductos(ruta);
+    } catch (e) {
+      if (mounted) _mostrarError('No se pudo leer el archivo: $e');
+      return;
+    }
+    if (!mounted) return;
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Importar productos'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Nuevos: ${preview.nuevos}'),
+            Text('Se actualizarán: ${preview.actualizar}'),
+            Text('Errores: ${preview.errores.length}'),
+            if (preview.errores.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              for (final e in preview.errores.take(10))
+                Text(
+                  'Fila ${e.fila}: ${e.motivo}',
+                  style: const TextStyle(
+                    color: AppTheme.accentDanger,
+                    fontSize: 12,
+                  ),
+                ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: preview.validos.isEmpty
+                ? null
+                : () => Navigator.pop(ctx, true),
+            child: const Text('Importar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmado != true || !mounted) return;
+    final resumen = await servicio.importarProductos(preview.validos);
+    ref.invalidate(catalogoProductosProvider);
+    ref.invalidate(categoriasProvider);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Importación completa: ${resumen.nuevos} nuevo(s), '
+          '${resumen.actualizados} actualizado(s).',
+        ),
+      ),
+    );
   }
 
   List<Producto> _filtrar(List<Producto> productos) {
@@ -124,8 +366,7 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
                               SizedBox(width: 12),
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       'Catálogo de productos',
@@ -174,6 +415,21 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
                             'Mostrar inactivos',
                             style: TextStyle(color: Colors.white70),
                           ),
+                          const Spacer(),
+                          OutlinedButton.icon(
+                            onPressed: _mostrarCategorias,
+                            icon: const Icon(Icons.category_rounded, size: 18),
+                            label: const Text('Categorías'),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton.icon(
+                            onPressed: _importarProductos,
+                            icon: const Icon(
+                              Icons.upload_file_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('Importar'),
+                          ),
                         ],
                       ),
                     ],
@@ -181,17 +437,14 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
                 ),
                 Expanded(
                   child: catalogo.when(
-                    loading: () => const Center(
-                      child: CircularProgressIndicator(),
-                    ),
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
                     error: (e, _) => Center(
                       child: Padding(
                         padding: const EdgeInsets.all(24),
                         child: Text(
                           'No se pudo cargar el catálogo: $e',
-                          style: const TextStyle(
-                            color: AppTheme.accentDanger,
-                          ),
+                          style: const TextStyle(color: AppTheme.accentDanger),
                         ),
                       ),
                     ),
@@ -220,8 +473,8 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
                                   color: !p.activo
                                       ? Colors.white38
                                       : (p.stockBajo
-                                          ? AppTheme.accentDanger
-                                          : AppTheme.accentGreen),
+                                            ? AppTheme.accentDanger
+                                            : AppTheme.accentGreen),
                                 ),
                                 title: Text(
                                   p.nombre,
@@ -235,7 +488,7 @@ class _ProductosPageState extends ConsumerState<ProductosPage> {
                                 subtitle: Text(
                                   '${p.codigoBarras} · '
                                   '${CurrencyUtils.format(p.precioVenta)} · '
-                                  'Stock ${p.stockActual} · '
+                                  'Stock ${CurrencyUtils.cantidad(p.stockActual)} · '
                                   '${p.activo ? 'Activo' : 'Inactivo'}',
                                   style: TextStyle(
                                     color: p.activo
@@ -320,6 +573,8 @@ class _ProductoFormDialogState extends State<_ProductoFormDialog> {
   late final TextEditingController _stock;
   late final TextEditingController _minimo;
   String _unidad = 'und';
+  bool _permiteDecimales = false;
+  bool _esFavorito = false;
   String? _error;
 
   @override
@@ -334,6 +589,8 @@ class _ProductoFormDialogState extends State<_ProductoFormDialog> {
     _stock = TextEditingController(text: p?.stockActual.toString() ?? '0');
     _minimo = TextEditingController(text: p?.stockMinimo.toString() ?? '0');
     _unidad = p?.unidad ?? 'und';
+    _permiteDecimales = p?.permiteDecimales ?? false;
+    _esFavorito = p?.esFavorito ?? false;
   }
 
   @override
@@ -359,8 +616,8 @@ class _ProductoFormDialogState extends State<_ProductoFormDialog> {
     final descripcion = _descripcion.text.trim();
     final costo = _num(_costo);
     final precio = _num(_precio);
-    final stock = _int(_stock);
-    final minimo = _int(_minimo);
+    final stock = _num(_stock);
+    final minimo = _num(_minimo);
 
     if (codigo.isEmpty || nombre.isEmpty) {
       setState(() => _error = 'Código y nombre son obligatorios');
@@ -382,7 +639,9 @@ class _ProductoFormDialogState extends State<_ProductoFormDialog> {
       stockActual: stock,
       stockMinimo: minimo,
       categoriaId: existente?.categoriaId,
-      unidad: _unidad,
+      unidadMedida: _unidad,
+      permiteDecimales: _permiteDecimales,
+      esFavorito: _esFavorito,
       activo: existente?.activo ?? true,
       version: existente?.version ?? 1,
       createdAt: existente?.createdAt,
@@ -393,7 +652,9 @@ class _ProductoFormDialogState extends State<_ProductoFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.existente == null ? 'Nuevo producto' : 'Editar producto'),
+      title: Text(
+        widget.existente == null ? 'Nuevo producto' : 'Editar producto',
+      ),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
@@ -427,9 +688,7 @@ class _ProductoFormDialogState extends State<_ProductoFormDialog> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'Costo S/',
-                      ),
+                      decoration: const InputDecoration(labelText: 'Costo S/'),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -439,9 +698,7 @@ class _ProductoFormDialogState extends State<_ProductoFormDialog> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'Precio S/',
-                      ),
+                      decoration: const InputDecoration(labelText: 'Precio S/'),
                     ),
                   ),
                 ],
@@ -472,19 +729,44 @@ class _ProductoFormDialogState extends State<_ProductoFormDialog> {
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                initialValue: _unidad,
-                decoration: const InputDecoration(labelText: 'Unidad'),
+                initialValue:
+                    const [
+                      'und',
+                      'kg',
+                      'g',
+                      'L',
+                      'm',
+                      'paquete',
+                    ].contains(_unidad)
+                    ? _unidad
+                    : null,
+                decoration: const InputDecoration(
+                  labelText: 'Unidad de medida',
+                ),
                 items: const [
                   DropdownMenuItem(value: 'und', child: Text('Unidad')),
-                  DropdownMenuItem(value: 'lt', child: Text('Litro')),
-                  DropdownMenuItem(value: 'kg', child: Text('Kilo')),
-                  DropdownMenuItem(value: 'gr', child: Text('Gramo')),
-                  DropdownMenuItem(value: 'paq', child: Text('Paquete')),
-                  DropdownMenuItem(value: 'cj', child: Text('Caja')),
+                  DropdownMenuItem(value: 'kg', child: Text('Kilogramo (kg)')),
+                  DropdownMenuItem(value: 'g', child: Text('Gramo (g)')),
+                  DropdownMenuItem(value: 'L', child: Text('Litro (L)')),
+                  DropdownMenuItem(value: 'm', child: Text('Metro (m)')),
+                  DropdownMenuItem(value: 'paquete', child: Text('Paquete')),
                 ],
                 onChanged: (v) {
                   if (v != null) setState(() => _unidad = v);
                 },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Permite decimales (venta fraccionada)'),
+                subtitle: const Text('Ej. vender 0.5 kg o 1.25 L exactos.'),
+                value: _permiteDecimales,
+                onChanged: (v) => setState(() => _permiteDecimales = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Favorito (chip en el POS)'),
+                value: _esFavorito,
+                onChanged: (v) => setState(() => _esFavorito = v),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 10),
@@ -502,10 +784,7 @@ class _ProductoFormDialogState extends State<_ProductoFormDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancelar'),
         ),
-        TextButton(
-          onPressed: _guardar,
-          child: const Text('Guardar'),
-        ),
+        TextButton(onPressed: _guardar, child: const Text('Guardar')),
       ],
     );
   }

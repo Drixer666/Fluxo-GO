@@ -18,7 +18,7 @@ class ItemVenta extends Equatable {
   final String? codigoBarrasSnapshot;
   final String nombreSnapshot;
   final double precioUnitario;
-  final int cantidad;
+  final double cantidad;
   final double subtotal;
   final double descuentoLinea;
   final bool stockNegativo;
@@ -32,10 +32,10 @@ class ItemVenta extends Equatable {
     required this.subtotal,
     required this.descuentoLinea,
     this.stockNegativo = false,
-  })  : assert(precioUnitario >= 0, 'precioUnitario no puede ser negativo'),
-        assert(subtotal >= 0, 'subtotal no puede ser negativo'),
-        assert(descuentoLinea >= 0, 'descuentoLinea no puede ser negativo'),
-        assert(cantidad > 0, 'cantidad debe ser mayor a 0');
+  }) : assert(precioUnitario >= 0, 'precioUnitario no puede ser negativo'),
+       assert(subtotal >= 0, 'subtotal no puede ser negativo'),
+       assert(descuentoLinea >= 0, 'descuentoLinea no puede ser negativo'),
+       assert(cantidad > 0, 'cantidad debe ser mayor a 0');
 
   double get totalLinea => subtotal - descuentoLinea;
 
@@ -44,7 +44,7 @@ class ItemVenta extends Equatable {
     String? codigoBarrasSnapshot,
     String? nombreSnapshot,
     double? precioUnitario,
-    int? cantidad,
+    double? cantidad,
     double? subtotal,
     double? descuentoLinea,
     bool? stockNegativo,
@@ -63,13 +63,13 @@ class ItemVenta extends Equatable {
 
   @override
   List<Object?> get props => [
-        productoId,
-        codigoBarrasSnapshot,
-        nombreSnapshot,
-        precioUnitario,
-        cantidad,
-        subtotal,
-        descuentoLinea,
-        stockNegativo,
-      ];
+    productoId,
+    codigoBarrasSnapshot,
+    nombreSnapshot,
+    precioUnitario,
+    cantidad,
+    subtotal,
+    descuentoLinea,
+    stockNegativo,
+  ];
 }

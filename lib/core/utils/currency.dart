@@ -30,6 +30,17 @@ class CurrencyUtils {
 
   static String format(double amount) => _currencyFormat.format(amount);
 
+  /// Cantidad sin ceros innecesarios: 2.0 -> '2', 1.50 -> '1.5',
+  /// 1.25 -> '1.25' (unidades fraccionadas, Fase 3).
+  static String cantidad(double valor) {
+    if (valor == valor.roundToDouble()) return valor.toInt().toString();
+    var texto = valor.toStringAsFixed(4);
+    while (texto.endsWith('0')) {
+      texto = texto.substring(0, texto.length - 1);
+    }
+    return texto;
+  }
+
   static String formatRaw(double amount) =>
       NumberFormat('#,##0.00', 'es_PE').format(amount);
 

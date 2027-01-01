@@ -6,7 +6,9 @@ import 'package:fluxo_go/core/audio/sound_feedback.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
 import 'package:fluxo_go/database/app_database.dart' as db;
+import 'package:fluxo_go/features/sales/data/datasources/carrito_pausado_datasource.dart';
 import 'package:fluxo_go/features/sales/data/datasources/venta_local_datasource.dart';
+import 'package:fluxo_go/features/sales/domain/entities/carrito_pausado.dart';
 import 'package:fluxo_go/features/sales/data/repositories/venta_repository_impl.dart';
 import 'package:fluxo_go/features/sales/domain/entities/item_venta.dart';
 import 'package:fluxo_go/features/sales/domain/entities/pago_venta.dart';
@@ -76,8 +78,10 @@ class CartLine extends Equatable {
   final String? codigoBarras;
   final String nombre;
   final double precioUnitario;
-  final int cantidad;
-  final int? stockDisponible;
+  final double cantidad;
+  final double? stockDisponible;
+  final String unidadMedida;
+  final bool permiteDecimales;
 
   const CartLine({
     required this.productoId,
@@ -86,6 +90,8 @@ class CartLine extends Equatable {
     required this.precioUnitario,
     this.cantidad = 1,
     this.stockDisponible,
+    this.unidadMedida = 'und',
+    this.permiteDecimales = false,
   });
 
   double get subtotal => precioUnitario * cantidad;
@@ -94,7 +100,7 @@ class CartLine extends Equatable {
   bool get excedeStock =>
       stockDisponible != null && cantidad > stockDisponible!;
 
-  CartLine copyWith({int? cantidad, int? stockDisponible}) {
+  CartLine copyWith({double? cantidad, double? stockDisponible}) {
     return CartLine(
       productoId: productoId,
       codigoBarras: codigoBarras,
@@ -102,6 +108,8 @@ class CartLine extends Equatable {
       precioUnitario: precioUnitario,
       cantidad: cantidad ?? this.cantidad,
       stockDisponible: stockDisponible ?? this.stockDisponible,
+      unidadMedida: unidadMedida,
+      permiteDecimales: permiteDecimales,
     );
   }
 
@@ -120,13 +128,15 @@ class CartLine extends Equatable {
 
   @override
   List<Object?> get props => [
-        productoId,
-        codigoBarras,
-        nombre,
-        precioUnitario,
-        cantidad,
-        stockDisponible,
-      ];
+    productoId,
+    codigoBarras,
+    nombre,
+    precioUnitario,
+    cantidad,
+    stockDisponible,
+    unidadMedida,
+    permiteDecimales,
+  ];
 }
 
 /// Estado del cobro en el POS.
@@ -197,16 +207,16 @@ class PosState extends Equatable {
 
   @override
   List<Object?> get props => [
-        lines,
-        descuento,
-        metodoPago,
-        montoRecibidoEfectivo,
-        referencia,
-        pagoInicialFiado,
-        mixtoEfectivo,
-        mixtoDigital,
-        isSubmitting,
-      ];
+    lines,
+    descuento,
+    metodoPago,
+    montoRecibidoEfectivo,
+    referencia,
+    pagoInicialFiado,
+    mixtoEfectivo,
+    mixtoDigital,
+    isSubmitting,
+  ];
 }
 
 /// Notifier del carrito y del cobro del POS.
@@ -235,16 +245,28 @@ class PosCartNotifier extends Notifier<PosState> {
     );
   }
 
-  void setCantidad(int productoId, int cantidad) {
-    if (cantidad <= 0) {
+  void setCantidad(int productoId, double cantidad) {
+    CartLine? linea;
+    for (final l in state.lines) {
+      if (l.productoId == productoId) {
+        linea = l;
+        break;
+      }
+    }
+    var valor = cantidad;
+    // Productos sin decimales: cantidad siempre entera (Fase 3).
+    if (linea != null && !linea.permiteDecimales) {
+      valor = cantidad.roundToDouble();
+    }
+    if (valor <= 0) {
       removeLine(productoId);
       return;
     }
     state = state.copyWith(
       lines: state.lines
-          .map((l) => l.productoId == productoId
-              ? l.copyWith(cantidad: cantidad)
-              : l)
+          .map(
+            (l) => l.productoId == productoId ? l.copyWith(cantidad: valor) : l,
+          )
           .toList(),
     );
   }
@@ -258,8 +280,7 @@ class PosCartNotifier extends Notifier<PosState> {
   void setMontoRecibidoEfectivo(double value) =>
       state = state.copyWith(montoRecibidoEfectivo: value < 0 ? 0 : value);
 
-  void setReferencia(String value) =>
-      state = state.copyWith(referencia: value);
+  void setReferencia(String value) => state = state.copyWith(referencia: value);
 
   void setPagoInicialFiado(double value) =>
       state = state.copyWith(pagoInicialFiado: value < 0 ? 0 : value);
@@ -270,8 +291,7 @@ class PosCartNotifier extends Notifier<PosState> {
   void setMixtoDigital(double value) =>
       state = state.copyWith(mixtoDigital: value < 0 ? 0 : value);
 
-  void setSubmitting(bool value) =>
-      state = state.copyWith(isSubmitting: value);
+  void setSubmitting(bool value) => state = state.copyWith(isSubmitting: value);
 
   void clearCart() => state = const PosState();
 
@@ -335,9 +355,7 @@ class PosCartNotifier extends Notifier<PosState> {
 
     int clienteRequerido() {
       if (clienteId == null || clienteId <= 0) {
-        throw ValidationException(
-          'Selecciona un cliente válido para el fiado',
-        );
+        throw ValidationException('Selecciona un cliente válido para el fiado');
       }
       return clienteId;
     }
@@ -437,3 +455,15 @@ class PosCartNotifier extends Notifier<PosState> {
 final posCartProvider = NotifierProvider<PosCartNotifier, PosState>(
   PosCartNotifier.new,
 );
+
+/// Datasource de carritos pausados (Fase 3.3) sobre la misma conexión.
+final carritoPausadoDatasourceProvider = Provider<CarritoPausadoDatasource>((
+  ref,
+) {
+  return CarritoPausadoDatasource(ref.watch(appDatabaseProvider));
+});
+
+/// Carritos pausados (badge del POS + panel retomar/eliminar).
+final carritosPausadosProvider = FutureProvider<List<CarritoPausado>>((ref) {
+  return ref.watch(carritoPausadoDatasourceProvider).listar();
+});

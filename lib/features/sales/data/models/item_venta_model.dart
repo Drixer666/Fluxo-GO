@@ -18,7 +18,7 @@ class ItemVentaModel {
   final String codigoBarrasSnapshot;
   final String nombreSnapshot;
   final double precioUnitario;
-  final int cantidad;
+  final double cantidad;
   final double subtotal;
   final double descuentoLinea;
   final bool stockNegativo;
@@ -61,8 +61,9 @@ class ItemVentaModel {
   ItemVenta toEntity() {
     return ItemVenta(
       productoId: productoId,
-      codigoBarrasSnapshot:
-          codigoBarrasSnapshot.isEmpty ? null : codigoBarrasSnapshot,
+      codigoBarrasSnapshot: codigoBarrasSnapshot.isEmpty
+          ? null
+          : codigoBarrasSnapshot,
       nombreSnapshot: nombreSnapshot,
       precioUnitario: precioUnitario,
       cantidad: cantidad,
@@ -86,7 +87,7 @@ class ItemVentaModel {
       codigoBarrasSnapshot: (row['codigo_barras_snapshot'] as String? ?? ''),
       nombreSnapshot: row['nombre_snapshot'] as String,
       precioUnitario: (row['precio_unitario'] as num).toDouble(),
-      cantidad: row['cantidad'] as int,
+      cantidad: (row['cantidad'] as num).toDouble(),
       subtotal: (row['subtotal'] as num).toDouble(),
       descuentoLinea: (row['descuento_linea'] as num).toDouble(),
       stockNegativo: (row['stock_negativo'] as int) == 1,
@@ -139,7 +140,7 @@ class ItemVentaModel {
       codigoBarrasSnapshot: (json['codigo_barras_snapshot'] as String? ?? ''),
       nombreSnapshot: json['nombre_snapshot'] as String,
       precioUnitario: (json['precio_unitario'] as num).toDouble(),
-      cantidad: json['cantidad'] as int,
+      cantidad: (json['cantidad'] as num).toDouble(),
       subtotal: (json['subtotal'] as num).toDouble(),
       descuentoLinea: (json['descuento_linea'] as num).toDouble(),
       stockNegativo: (json['stock_negativo'] as num?)?.toInt() == 1,

@@ -10,7 +10,7 @@ class RegistrarEntrada {
 
   Future<MovimientoStock> call({
     required int productoId,
-    required int cantidad,
+    required double cantidad,
     required String motivo,
     required int usuarioId,
   }) async {
@@ -25,7 +25,7 @@ class RegistrarEntrada {
 
   static void _validarComun(
     int productoId,
-    int cantidad,
+    double cantidad,
     String motivo,
     int usuarioId,
   ) {

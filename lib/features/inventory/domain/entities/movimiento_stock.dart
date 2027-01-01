@@ -9,9 +9,9 @@ class MovimientoStock extends Equatable {
   final int? id;
   final int productoId;
   final String tipo; // 'entrada' | 'salida' | 'ajuste' | 'venta' | 'devolucion'
-  final int cantidad;
-  final int stockAnterior;
-  final int stockNuevo;
+  final double cantidad;
+  final double stockAnterior;
+  final double stockNuevo;
   final String motivo;
   final int? referenciaId;
   final int usuarioId;
@@ -32,15 +32,15 @@ class MovimientoStock extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        productoId,
-        tipo,
-        cantidad,
-        stockAnterior,
-        stockNuevo,
-        motivo,
-        referenciaId,
-        usuarioId,
-        fecha,
-      ];
+    id,
+    productoId,
+    tipo,
+    cantidad,
+    stockAnterior,
+    stockNuevo,
+    motivo,
+    referenciaId,
+    usuarioId,
+    fecha,
+  ];
 }

@@ -13,7 +13,7 @@ class RegistrarSalida {
 
   Future<MovimientoStock> call({
     required int productoId,
-    required int cantidad,
+    required double cantidad,
     required String motivo,
     required int usuarioId,
   }) async {

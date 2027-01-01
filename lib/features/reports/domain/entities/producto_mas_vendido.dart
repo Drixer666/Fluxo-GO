@@ -9,7 +9,7 @@ import 'package:equatable/equatable.dart';
 class ProductoMasVendido extends Equatable {
   final int productoId;
   final String nombre;
-  final int cantidad;
+  final double cantidad;
   final double total;
 
   const ProductoMasVendido({

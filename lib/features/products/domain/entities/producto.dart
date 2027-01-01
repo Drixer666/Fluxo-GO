@@ -15,10 +15,12 @@ class Producto extends Equatable {
   final String? descripcion;
   final double precioCosto;
   final double precioVenta;
-  final int stockActual;
-  final int stockMinimo;
+  final double stockActual;
+  final double stockMinimo;
   final int? categoriaId;
-  final String unidad;
+  final String unidadMedida;
+  final bool permiteDecimales;
+  final bool esFavorito;
   final bool activo;
   final int version;
   final DateTime? createdAt;
@@ -34,7 +36,9 @@ class Producto extends Equatable {
     this.stockActual = 0,
     this.stockMinimo = 0,
     this.categoriaId,
-    this.unidad = 'und',
+    this.unidadMedida = 'und',
+    this.permiteDecimales = false,
+    this.esFavorito = false,
     this.activo = true,
     this.version = 1,
     this.createdAt,
@@ -44,6 +48,9 @@ class Producto extends Equatable {
   /// Stock bajo mínimo (alerta visual en catálogo/POS, no bloqueante).
   bool get stockBajo => stockActual <= stockMinimo;
 
+  /// Alias histórico de [unidadMedida] (compat. de lecturas existentes).
+  String get unidad => unidadMedida;
+
   Producto copyWith({
     int? id,
     String? codigoBarras,
@@ -51,10 +58,12 @@ class Producto extends Equatable {
     String? descripcion,
     double? precioCosto,
     double? precioVenta,
-    int? stockActual,
-    int? stockMinimo,
+    double? stockActual,
+    double? stockMinimo,
     int? categoriaId,
-    String? unidad,
+    String? unidadMedida,
+    bool? permiteDecimales,
+    bool? esFavorito,
     bool? activo,
     int? version,
     DateTime? createdAt,
@@ -70,7 +79,9 @@ class Producto extends Equatable {
       stockActual: stockActual ?? this.stockActual,
       stockMinimo: stockMinimo ?? this.stockMinimo,
       categoriaId: categoriaId ?? this.categoriaId,
-      unidad: unidad ?? this.unidad,
+      unidadMedida: unidadMedida ?? this.unidadMedida,
+      permiteDecimales: permiteDecimales ?? this.permiteDecimales,
+      esFavorito: esFavorito ?? this.esFavorito,
       activo: activo ?? this.activo,
       version: version ?? this.version,
       createdAt: createdAt ?? this.createdAt,
@@ -80,19 +91,21 @@ class Producto extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        codigoBarras,
-        nombre,
-        descripcion,
-        precioCosto,
-        precioVenta,
-        stockActual,
-        stockMinimo,
-        categoriaId,
-        unidad,
-        activo,
-        version,
-        createdAt,
-        updatedAt,
-      ];
+    id,
+    codigoBarras,
+    nombre,
+    descripcion,
+    precioCosto,
+    precioVenta,
+    stockActual,
+    stockMinimo,
+    categoriaId,
+    unidadMedida,
+    permiteDecimales,
+    esFavorito,
+    activo,
+    version,
+    createdAt,
+    updatedAt,
+  ];
 }

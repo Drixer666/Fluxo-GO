@@ -68,9 +68,8 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
   }
 
   void _snack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _mostrarError(String message) async {
@@ -90,17 +89,21 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
   Future<void> _crearProducto() async {
     final precioVenta = _parseDouble(_precioAltaCtrl.text);
     final precioCosto = _parseDouble(_costoCtrl.text);
-    final stockInicial = _parseInt(_stockIniCtrl.text);
-    final stockMinimo = _parseInt(_stockMinAltaCtrl.text);
-    if (precioVenta == null || precioCosto == null ||
-        stockInicial == null || stockMinimo == null) {
+    final stockInicial = _parseDouble(_stockIniCtrl.text);
+    final stockMinimo = _parseDouble(_stockMinAltaCtrl.text);
+    if (precioVenta == null ||
+        precioCosto == null ||
+        stockInicial == null ||
+        stockMinimo == null) {
       await _mostrarError('Revisa precios y stocks del alta (números válidos)');
       return;
     }
 
     setState(() => _procesando = true);
     try {
-      final creado = await ref.read(crearProductoProvider).call(
+      final creado = await ref
+          .read(crearProductoProvider)
+          .call(
             Producto(
               codigoBarras: _codigoCtrl.text,
               nombre: _nombreAltaCtrl.text,
@@ -133,7 +136,7 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
       await _mostrarError('Selecciona primero un producto del catálogo');
       return;
     }
-    final cantidad = _parseInt(_cantidadCtrl.text);
+    final cantidad = _parseDouble(_cantidadCtrl.text);
     if (cantidad == null) {
       await _mostrarError('Ingresa una cantidad/nuevo stock válido');
       return;
@@ -160,14 +163,18 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
       final MovimientoStock movimiento;
       switch (_tipoMovimiento) {
         case 'salida':
-          movimiento = await ref.read(registrarSalidaProvider).call(
+          movimiento = await ref
+              .read(registrarSalidaProvider)
+              .call(
                 productoId: producto.id!,
                 cantidad: cantidad,
                 motivo: _motivoCtrl.text,
                 usuarioId: usuarioId,
               );
         case 'ajuste':
-          movimiento = await ref.read(registrarAjusteProvider).call(
+          movimiento = await ref
+              .read(registrarAjusteProvider)
+              .call(
                 productoId: producto.id!,
                 nuevoStock: cantidad,
                 motivo: _motivoCtrl.text,
@@ -175,16 +182,19 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
               );
         case 'devolucion':
           final refTexto = _referenciaCtrl.text.trim();
-          movimiento = await ref.read(registrarDevolucionProvider).call(
+          movimiento = await ref
+              .read(registrarDevolucionProvider)
+              .call(
                 productoId: producto.id!,
                 cantidad: cantidad,
                 motivo: _motivoCtrl.text,
                 usuarioId: usuarioId,
-                referenciaId:
-                    refTexto.isEmpty ? null : _parseInt(refTexto),
+                referenciaId: refTexto.isEmpty ? null : _parseInt(refTexto),
               );
         default:
-          movimiento = await ref.read(registrarEntradaProvider).call(
+          movimiento = await ref
+              .read(registrarEntradaProvider)
+              .call(
                 productoId: producto.id!,
                 cantidad: cantidad,
                 motivo: _motivoCtrl.text,
@@ -201,15 +211,16 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
       }
       _snack(
         '${movimiento.tipo}: ${movimiento.stockAnterior} → '
-        '${movimiento.stockNuevo} (Δ ${movimiento.cantidad})',
+        '${CurrencyUtils.cantidad(movimiento.stockNuevo)} (Δ ${CurrencyUtils.cantidad(movimiento.cantidad)})',
       );
       _cantidadCtrl.clear();
       _motivoCtrl.clear();
       _referenciaCtrl.clear();
       _invalidarCatalogoEHistorial(producto.id);
 
-      final refrescado =
-          await ref.read(productoRepositoryProvider).obtenerPorId(producto.id!);
+      final refrescado = await ref
+          .read(productoRepositoryProvider)
+          .obtenerPorId(producto.id!);
       if (mounted && refrescado != null) {
         setState(() => _producto = refrescado);
       }
@@ -280,11 +291,9 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
                 ),
               ),
               subtitle: Text(
-                '${p.codigoBarras} · Stock: ${p.stockActual}',
+                '${p.codigoBarras} · Stock: ${CurrencyUtils.cantidad(p.stockActual)}',
                 style: TextStyle(
-                  color: p.stockBajo
-                      ? AppTheme.accentDanger
-                      : Colors.white70,
+                  color: p.stockBajo ? AppTheme.accentDanger : Colors.white70,
                   fontSize: 12,
                 ),
               ),
@@ -335,7 +344,7 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
                     : AppTheme.accentCyan,
               ),
               title: Text(
-                '${m.tipo} · Δ ${m.cantidad}',
+                '${m.tipo} · Δ ${CurrencyUtils.cantidad(m.cantidad)}',
                 style: const TextStyle(color: Colors.white),
               ),
               subtitle: Text(
@@ -433,8 +442,8 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
                                   controller: _costoCtrl,
                                   keyboardType:
                                       const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
+                                        decimal: true,
+                                      ),
                                   decoration: const InputDecoration(
                                     labelText: 'Costo S/',
                                   ),
@@ -446,8 +455,8 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
                                   controller: _precioAltaCtrl,
                                   keyboardType:
                                       const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
+                                        decimal: true,
+                                      ),
                                   decoration: const InputDecoration(
                                     labelText: 'Precio venta S/',
                                   ),
@@ -563,7 +572,7 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
                             Text(
                               '${producto.codigoBarras} · '
                               '${CurrencyUtils.format(producto.precioVenta)} · '
-                              'Stock actual: ${producto.stockActual}'
+                              'Stock actual: ${CurrencyUtils.cantidad(producto.stockActual)}'
                               '${producto.stockBajo ? ' ⚠ bajo mínimo (${producto.stockMinimo})' : ''}',
                               style: TextStyle(
                                 color: producto.stockBajo
@@ -633,8 +642,9 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
                             SizedBox(
                               height: 50,
                               child: GlassButton(
-                                onPressed:
-                                    _procesando ? null : _registrarMovimiento,
+                                onPressed: _procesando
+                                    ? null
+                                    : _registrarMovimiento,
                                 child: const Text(
                                   'Registrar movimiento',
                                   style: TextStyle(
@@ -678,9 +688,7 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
                           recientes.when(
                             loading: () => const Padding(
                               padding: EdgeInsets.symmetric(vertical: 16),
-                              child: Center(
-                                child: CircularProgressIndicator(),
-                              ),
+                              child: Center(child: CircularProgressIndicator()),
                             ),
                             error: (e, _) => Text(
                               'No se pudieron cargar los movimientos: $e',
@@ -706,7 +714,7 @@ class _InventarioPageState extends ConsumerState<InventarioPage> {
                                     ),
                                     title: Text(
                                       'Producto #${m.productoId} · ${m.tipo} · '
-                                      'Δ ${m.cantidad}',
+                                      'Δ ${CurrencyUtils.cantidad(m.cantidad)}',
                                       style: const TextStyle(
                                         color: Colors.white,
                                       ),

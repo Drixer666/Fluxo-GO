@@ -13,7 +13,7 @@ class RegistrarAjuste {
 
   Future<MovimientoStock> call({
     required int productoId,
-    required int nuevoStock,
+    required double nuevoStock,
     required String motivo,
     required int usuarioId,
   }) async {

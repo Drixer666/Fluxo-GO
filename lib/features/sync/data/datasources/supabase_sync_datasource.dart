@@ -34,6 +34,7 @@ class SupabaseSyncDatasource {
     'metodos_pago': 'metodos_pago',
     'cajas': 'cajas',
     'gastos_caja': 'gastos_caja',
+    'carritos_pausados': 'carritos_pausados',
     'ventas': 'ventas',
     'items_venta': 'items_venta',
     'pagos_venta': 'pagos_venta',
@@ -54,6 +55,7 @@ class SupabaseSyncDatasource {
     'cajas',
     'gastos_caja',
     'ventas',
+    'carritos_pausados',
     'items_venta',
     'pagos_venta',
     'fiados_creditos',
@@ -85,6 +87,7 @@ class SupabaseSyncDatasource {
     ('nombre', 'nombre', 's', null),
     ('color_hex', 'color_hex', 's', null),
     ('activo', 'activo', 'b', null),
+    ('orden', 'orden', 'i', null),
     ('created_at', 'created_at', 't', null),
   ];
 
@@ -94,10 +97,12 @@ class SupabaseSyncDatasource {
     ('descripcion', 'descripcion', 's', null),
     ('precio_costo', 'precio_costo', 'd', null),
     ('precio_venta', 'precio_venta', 'd', null),
-    ('stock_actual', 'stock_actual', 'i', null),
-    ('stock_minimo', 'stock_minimo', 'i', null),
+    ('stock_actual', 'stock_actual', 'd', null),
+    ('stock_minimo', 'stock_minimo', 'd', null),
     ('categoria_id', 'categoria_id', 'k', 'categorias'),
-    ('unidad', 'unidad', 's', null),
+    ('unidad_medida', 'unidad_medida', 's', null),
+    ('permite_decimales', 'permite_decimales', 'b', null),
+    ('es_favorito', 'es_favorito', 'b', null),
     ('activo', 'activo', 'b', null),
     ('version', 'version', 'i', null),
     ('created_at', 'created_at', 't', null),
@@ -150,7 +155,7 @@ class SupabaseSyncDatasource {
     ('codigo_barras_snapshot', 'codigo_barras_snapshot', 's', null),
     ('nombre_snapshot', 'nombre_snapshot', 's', null),
     ('precio_unitario', 'precio_unitario', 'd', null),
-    ('cantidad', 'cantidad', 'i', null),
+    ('cantidad', 'cantidad', 'd', null),
     ('subtotal', 'subtotal', 'd', null),
     ('descuento_linea', 'descuento_linea', 'd', null),
     ('stock_negativo', 'stock_negativo', 'b', null),
@@ -174,6 +179,12 @@ class SupabaseSyncDatasource {
     ('categoria', 'categoria', 's', null),
     ('metodo_pago_id', 'metodo_pago_id', 'k', 'metodos_pago'),
     ('fecha', 'fecha', 't', null),
+  ];
+
+  static const List<(String, String, String, String?)> _specCarritos = [
+    ('etiqueta', 'etiqueta', 's', null),
+    ('fecha', 'fecha', 't', null),
+    ('items_json', 'items_json', 's', null),
   ];
 
   static const List<(String, String, String, String?)> _specPagosVenta = [
@@ -203,9 +214,9 @@ class SupabaseSyncDatasource {
   static const List<(String, String, String, String?)> _specMovimientos = [
     ('producto_id', 'producto_id', 'k', 'productos'),
     ('tipo', 'tipo', 's', null),
-    ('cantidad', 'cantidad', 'i', null),
-    ('stock_anterior', 'stock_anterior', 'i', null),
-    ('stock_nuevo', 'stock_nuevo', 'i', null),
+    ('cantidad', 'cantidad', 'd', null),
+    ('stock_anterior', 'stock_anterior', 'd', null),
+    ('stock_nuevo', 'stock_nuevo', 'd', null),
     ('motivo', 'motivo', 's', null),
     ('referencia_id', 'referencia_id', 'n', null),
     ('usuario_id', 'usuario_id', 'n', null),
@@ -243,6 +254,7 @@ class SupabaseSyncDatasource {
     'fiados_creditos': _specFiados,
     'movimientos_stock': _specMovimientos,
     'corte_caja': _specCorteCaja,
+    'carritos_pausados': _specCarritos,
   };
 
   // =========================================================================
@@ -251,10 +263,10 @@ class SupabaseSyncDatasource {
 
   /// Upsert por lote (conflicto por id; configuracion por user_id+clave).
   Future<void> upsertLote(String tabla, List<Map<String, Object?>> filas) {
-    final onConflict =
-        tabla == 'configuracion' ? 'user_id,clave' : 'id';
-    return _client.from(tablaRemota[tabla]!).upsert(filas,
-        onConflict: onConflict);
+    final onConflict = tabla == 'configuracion' ? 'user_id,clave' : 'id';
+    return _client
+        .from(tablaRemota[tabla]!)
+        .upsert(filas, onConflict: onConflict);
   }
 
   /// Tombstone remoto (UPDATE de deleted_at; nunca DELETE físico — las

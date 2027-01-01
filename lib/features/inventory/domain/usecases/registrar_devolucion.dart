@@ -10,7 +10,7 @@ class RegistrarDevolucion {
 
   Future<MovimientoStock> call({
     required int productoId,
-    required int cantidad,
+    required double cantidad,
     required String motivo,
     required int usuarioId,
     int? referenciaId,

@@ -1,3 +1,5 @@
+import 'package:fluxo_go/core/utils/currency.dart';
+
 import '../../../sales/domain/services/ticket_generator.dart';
 import '../entities/resumen_caja_dia.dart';
 import '../entities/resumen_dia.dart';
@@ -33,15 +35,11 @@ class ResumenDiaFormatter {
 
     linea('TOTALES POR MÉTODO DE PAGO');
     for (final m in r.totalesPorMetodo) {
-      linea(_dosColumnas(
-        TicketGenerator.etiquetaMetodo(m.codigo),
-        _monto(m.monto),
-      ));
+      linea(
+        _dosColumnas(TicketGenerator.etiquetaMetodo(m.codigo), _monto(m.monto)),
+      );
     }
-    linea(_dosColumnas(
-      'Mixto (informativo)',
-      _monto(r.totalMixtoInformativo),
-    ));
+    linea(_dosColumnas('Mixto (informativo)', _monto(r.totalMixtoInformativo)));
     fino();
 
     linea('CAJAS DEL DÍA');
@@ -60,8 +58,9 @@ class ResumenDiaFormatter {
     } else {
       var i = 1;
       for (final p in r.topProductos) {
-        final izq = '${i.toString().padLeft(2)}. '
-            '${_truncar(p.nombre, 18)} x${p.cantidad}';
+        final izq =
+            '${i.toString().padLeft(2)}. '
+            '${_truncar(p.nombre, 18)} x${CurrencyUtils.cantidad(p.cantidad)}';
         linea(_dosColumnas(izq, _monto(p.total)));
         i++;
       }
@@ -97,24 +96,23 @@ class ResumenDiaFormatter {
     final sb = StringBuffer();
     sb.writeln('  ${c.nombre} [$etiqueta]');
     sb.writeln(_dosColumnas('    Apertura', _monto(c.saldoInicial)));
-    sb.writeln(_dosColumnas(
-      '    Efectivo ventas',
-      _monto(c.ventasEfectivo),
-    ));
+    sb.writeln(_dosColumnas('    Efectivo ventas', _monto(c.ventasEfectivo)));
     sb.writeln(_dosColumnas('    Esperado', _monto(c.saldoEsperado)));
-    sb.writeln(_dosColumnas(
-      '    Real',
-      c.saldoReal != null ? _monto(c.saldoReal!) : '— (turno abierto)',
-    ));
-    sb.writeln(_dosColumnas(
-      '    Diferencia',
-      c.diferencia != null ? _monto(c.diferencia!) : '—',
-    ));
+    sb.writeln(
+      _dosColumnas(
+        '    Real',
+        c.saldoReal != null ? _monto(c.saldoReal!) : '— (turno abierto)',
+      ),
+    );
+    sb.writeln(
+      _dosColumnas(
+        '    Diferencia',
+        c.diferencia != null ? _monto(c.diferencia!) : '—',
+      ),
+    );
     // writeln anterior ya agregó el salto; eliminamos el doble al final.
     final texto = sb.toString();
-    return texto.endsWith('\n')
-        ? texto.substring(0, texto.length - 1)
-        : texto;
+    return texto.endsWith('\n') ? texto.substring(0, texto.length - 1) : texto;
   }
 
   static String _monto(double valor) => valor.toStringAsFixed(2);

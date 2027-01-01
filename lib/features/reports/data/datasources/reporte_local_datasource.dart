@@ -4,6 +4,7 @@
 // por el que venta_local_datasource.dart lo incluye).
 import 'package:drift/drift.dart';
 import 'package:fluxo_go/database/app_database.dart' as db;
+
 import '../../domain/entities/producto_mas_vendido.dart';
 import '../../domain/entities/resumen_caja_dia.dart';
 import '../../domain/entities/resumen_dia.dart';
@@ -43,18 +44,16 @@ class ReporteLocalDatasource {
     final vigentesIds = vigentes.map((v) => v.id).toList();
 
     final numVentas = vigentes.length;
-    final totalVentas =
-        vigentes.fold<double>(0, (acc, v) => acc + v.total);
+    final totalVentas = vigentes.fold<double>(0, (acc, v) => acc + v.total);
     final numAnuladas = anuladas.length;
-    final totalAnulado =
-        anuladas.fold<double>(0, (acc, v) => acc + v.total);
+    final totalAnulado = anuladas.fold<double>(0, (acc, v) => acc + v.total);
 
     // --- 2. Pagos de ventas vigentes → totales por método ---
     final pagos = vigentesIds.isEmpty
         ? const []
-        : await (_database.select(_database.pagosVenta)
-              ..where((t) => t.ventaId.isIn(vigentesIds)))
-            .get();
+        : await (_database.select(
+            _database.pagosVenta,
+          )..where((t) => t.ventaId.isIn(vigentesIds))).get();
 
     final sumaPorMetodo = <String, double>{};
     for (final pago in pagos) {
@@ -81,11 +80,11 @@ class ReporteLocalDatasource {
     // --- 3. Ítems de ventas vigentes → top + stock negativo ---
     final items = vigentesIds.isEmpty
         ? const []
-        : await (_database.select(_database.itemsVenta)
-              ..where((t) => t.ventaId.isIn(vigentesIds)))
-            .get();
+        : await (_database.select(
+            _database.itemsVenta,
+          )..where((t) => t.ventaId.isIn(vigentesIds))).get();
 
-    final cantidadPorProducto = <int, int>{};
+    final cantidadPorProducto = <int, double>{};
     final totalPorProducto = <int, double>{};
     final nombrePorProducto = <int, String>{};
     final nombresStockNegativo = <String>{};
@@ -94,7 +93,7 @@ class ReporteLocalDatasource {
     for (final item in items) {
       // `item` viene de una rama `const []` (dynamic): el cast explícito
       // evita que `int + dynamic` se infiera como `num`.
-      final cant = item.cantidad as int;
+      final cant = (item.cantidad as num).toDouble();
       cantidadPorProducto.update(
         item.productoId,
         (a) => a + cant,
@@ -105,10 +104,7 @@ class ReporteLocalDatasource {
         (a) => a + item.subtotal,
         ifAbsent: () => item.subtotal,
       );
-      nombrePorProducto.putIfAbsent(
-        item.productoId,
-        () => item.nombreSnapshot,
-      );
+      nombrePorProducto.putIfAbsent(item.productoId, () => item.nombreSnapshot);
       if (item.stockNegativo) {
         avisosStockNegativo++;
         nombresStockNegativo.add(item.nombreSnapshot);
@@ -123,28 +119,28 @@ class ReporteLocalDatasource {
       });
     final topProductos = idsOrdenados
         .take(_topN)
-        .map((id) => ProductoMasVendido(
-              productoId: id,
-              nombre: nombrePorProducto[id]!,
-              cantidad: cantidadPorProducto[id]!,
-              total: totalPorProducto[id]!,
-            ))
+        .map(
+          (id) => ProductoMasVendido(
+            productoId: id,
+            nombre: nombrePorProducto[id]!,
+            cantidad: cantidadPorProducto[id]!,
+            total: totalPorProducto[id]!,
+          ),
+        )
         .toList();
 
     // --- 4. Traza de fiados del día (ventas vigentes tipo fiado) ---
     final fiadosVentas = vigentes.where((v) => v.tipo == 'fiado').toList();
     final numFiados = fiadosVentas.length;
-    final totalFiado =
-        fiadosVentas.fold<double>(0, (acc, v) => acc + v.total);
+    final totalFiado = fiadosVentas.fold<double>(0, (acc, v) => acc + v.total);
 
     var saldoPendienteFiados = 0.0;
     if (fiadosVentas.isNotEmpty) {
       final fiadoVentaIds = fiadosVentas.map((v) => v.id).toList();
-      final fiados = await (_database.select(_database.fiadosCreditos)
-            ..where((t) => t.ventaId.isIn(fiadoVentaIds)))
-          .get();
-      saldoPendienteFiados =
-          fiados.fold<double>(0, (acc, f) => acc + f.saldo);
+      final fiados = await (_database.select(
+        _database.fiadosCreditos,
+      )..where((t) => t.ventaId.isIn(fiadoVentaIds))).get();
+      saldoPendienteFiados = fiados.fold<double>(0, (acc, f) => acc + f.saldo);
     }
 
     // --- 5. Cajas del día + comparativa (efectivo sin anuladas) ---
@@ -157,9 +153,7 @@ class ReporteLocalDatasource {
     }).toList();
 
     // ventaId -> cajaId (ventas vigentes) para atribuir pagos.
-    final cajaPorVenta = <int, int>{
-      for (final v in vigentes) v.id: v.cajaId,
-    };
+    final cajaPorVenta = <int, int>{for (final v in vigentes) v.id: v.cajaId};
     final efectivoPorCaja = <int, double>{};
     for (final pago in pagos) {
       if (pago.metodoCodigo != 'efectivo') continue;
@@ -175,29 +169,30 @@ class ReporteLocalDatasource {
 
     final cajasResumen = <ResumenCajaDia>[];
     for (final caja in cajas) {
-      final corte = await (_database.select(_database.corteCaja)
-            ..where((t) => t.cajaId.equals(caja.id)))
-          .getSingleOrNull();
+      final corte = await (_database.select(
+        _database.corteCaja,
+      )..where((t) => t.cajaId.equals(caja.id))).getSingleOrNull();
 
       final ventasEfectivo = efectivoPorCaja[caja.id] ?? 0;
       final saldoEsperado = caja.saldoInicial + ventasEfectivo;
 
-      cajasResumen.add(ResumenCajaDia(
-        cajaId: caja.id,
-        nombre: caja.nombre,
-        estado: caja.estado,
-        saldoInicial: caja.saldoInicial,
-        ventasEfectivo: ventasEfectivo,
-        saldoEsperado: saldoEsperado,
-        saldoReal: corte?.saldoReal,
-        // Diferencia recalculada sobre el esperado ajustado por
-        // anulaciones (vista honesta del día; el corte histórico
-        // conserva su propia diferencia).
-        diferencia:
-            corte != null ? corte.saldoReal - saldoEsperado : null,
-        corteEstado: corte?.estado,
-        fechaCierre: corte?.fecha,
-      ));
+      cajasResumen.add(
+        ResumenCajaDia(
+          cajaId: caja.id,
+          nombre: caja.nombre,
+          estado: caja.estado,
+          saldoInicial: caja.saldoInicial,
+          ventasEfectivo: ventasEfectivo,
+          saldoEsperado: saldoEsperado,
+          saldoReal: corte?.saldoReal,
+          // Diferencia recalculada sobre el esperado ajustado por
+          // anulaciones (vista honesta del día; el corte histórico
+          // conserva su propia diferencia).
+          diferencia: corte != null ? corte.saldoReal - saldoEsperado : null,
+          corteEstado: corte?.estado,
+          fechaCierre: corte?.fecha,
+        ),
+      );
     }
 
     return ResumenDia(

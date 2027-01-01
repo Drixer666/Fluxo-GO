@@ -8,7 +8,7 @@ abstract class MovimientoRepository {
   /// Entrada de stock: `stockNuevo = stockActual + cantidad`.
   Future<MovimientoStock> registrarEntrada({
     required int productoId,
-    required int cantidad,
+    required double cantidad,
     required String motivo,
     required int usuarioId,
   });
@@ -19,7 +19,7 @@ abstract class MovimientoRepository {
   /// negativo no bloqueante de Ventas); queda trazado en el movimiento.
   Future<MovimientoStock> registrarSalida({
     required int productoId,
-    required int cantidad,
+    required double cantidad,
     required String motivo,
     required int usuarioId,
   });
@@ -28,7 +28,7 @@ abstract class MovimientoRepository {
   /// `cantidad` del movimiento es el delta (nuevo − anterior).
   Future<MovimientoStock> registrarAjuste({
     required int productoId,
-    required int nuevoStock,
+    required double nuevoStock,
     required String motivo,
     required int usuarioId,
   });
@@ -37,7 +37,7 @@ abstract class MovimientoRepository {
   /// opcional a la venta/devolución de origen.
   Future<MovimientoStock> registrarDevolucion({
     required int productoId,
-    required int cantidad,
+    required double cantidad,
     required String motivo,
     required int usuarioId,
     int? referenciaId,

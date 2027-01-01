@@ -1,3 +1,5 @@
+import 'package:fluxo_go/core/utils/currency.dart';
+
 import '../entities/venta.dart';
 
 /// Genera el comprobante/ticket de venta en texto plano monoespaciado.
@@ -44,7 +46,11 @@ class TicketGenerator {
     if (_noVacio(telefonoNegocio)) {
       linea(_centro('Tel.: ${telefonoNegocio!.trim()}'));
     }
-    linea(_centro(venta.tipo == 'fiado' ? 'Comprobante de fiado' : 'Comprobante de venta'));
+    linea(
+      _centro(
+        venta.tipo == 'fiado' ? 'Comprobante de fiado' : 'Comprobante de venta',
+      ),
+    );
     if (venta.estaAnulada) {
       linea(_centro('** VENTA ANULADA **'));
       final motivo = venta.motivoAnulacion;
@@ -61,8 +67,12 @@ class TicketGenerator {
     fino();
 
     for (final item in venta.items) {
-      linea(_dosColumnas('${item.cantidad} x ${item.nombreSnapshot}',
-          _monto(item.subtotal)));
+      linea(
+        _dosColumnas(
+          '${CurrencyUtils.cantidad(item.cantidad)} x ${item.nombreSnapshot}',
+          _monto(item.subtotal),
+        ),
+      );
     }
 
     fino();
@@ -73,11 +83,15 @@ class TicketGenerator {
     linea(_dosColumnas('TOTAL', _monto(venta.total)));
     fino();
 
-    linea('Pago: ${etiquetaMetodo(venta.metodoPago, etiquetas: etiquetasMetodo)}');
+    linea(
+      'Pago: ${etiquetaMetodo(venta.metodoPago, etiquetas: etiquetasMetodo)}',
+    );
     if (venta.pagos.length > 1) {
       for (final pago in venta.pagos) {
-        linea('  ${etiquetaMetodo(pago.metodoCodigo, etiquetas: etiquetasMetodo)}: '
-            '${_monto(pago.monto)}');
+        linea(
+          '  ${etiquetaMetodo(pago.metodoCodigo, etiquetas: etiquetasMetodo)}: '
+          '${_monto(pago.monto)}',
+        );
       }
     } else if (venta.pagos.length == 1) {
       linea('Monto: ${_monto(venta.pagos.single.monto)}');
@@ -86,8 +100,10 @@ class TicketGenerator {
       linea('Vuelto: ${_monto(venta.vuelto)}');
     }
     if (venta.tieneSaldoPendiente) {
-      linea('Saldo fiado pendiente: '
-          '${_monto(venta.saldoPendiente)}');
+      linea(
+        'Saldo fiado pendiente: '
+        '${_monto(venta.saldoPendiente)}',
+      );
     }
 
     fino();
@@ -97,7 +113,8 @@ class TicketGenerator {
     return b.toString();
   }
 
-  static bool _noVacio(String? texto) => texto != null && texto.trim().isNotEmpty;
+  static bool _noVacio(String? texto) =>
+      texto != null && texto.trim().isNotEmpty;
 
   static String _centro(String txt) {
     if (txt.length >= ancho) return txt;
@@ -126,7 +143,10 @@ class TicketGenerator {
   /// Etiqueta de un método: nombre configurado si viene en
   /// [etiquetas] (medios custom de Fase 2); si no, la clásica por código
   /// (capitalizada para códigos nuevos sin etiqueta).
-  static String etiquetaMetodo(String codigo, {Map<String, String>? etiquetas}) {
+  static String etiquetaMetodo(
+    String codigo, {
+    Map<String, String>? etiquetas,
+  }) {
     final custom = etiquetas?[codigo]?.trim();
     if (custom != null && custom.isNotEmpty) return custom;
     switch (codigo) {

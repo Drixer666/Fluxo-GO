@@ -47,9 +47,8 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
   }
 
   void _snack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _mostrarError(String message) async {
@@ -63,8 +62,9 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
       _error = null;
     });
     try {
-      final venta =
-          await ref.read(obtenerVentaPorFolioProvider).call(widget.folio);
+      final venta = await ref
+          .read(obtenerVentaPorFolioProvider)
+          .call(widget.folio);
       if (!mounted) return;
       if (venta == null) {
         setState(() {
@@ -77,8 +77,9 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
       // Nombres tolerantes: datos viejos pueden referenciar ids inexistentes.
       String? cajero;
       try {
-        final u =
-            await ref.read(obtenerUsuarioPorIdProvider).call(venta.usuarioId);
+        final u = await ref
+            .read(obtenerUsuarioPorIdProvider)
+            .call(venta.usuarioId);
         cajero = u?.username;
       } on Exception {
         cajero = null;
@@ -113,7 +114,8 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
         _venta = venta;
         _nombreCajero = cajero ?? 'ID ${venta.usuarioId}';
         _nombreCliente = cliente;
-        _nombreAnulador = anulador ??
+        _nombreAnulador =
+            anulador ??
             (venta.anuladaPorId != null ? 'ID ${venta.anuladaPorId}' : null);
         _cargando = false;
       });
@@ -139,8 +141,7 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
     final negocio = ref.read(negocioConfigProvider).valueOrNull;
     try {
       HapticFeedback.lightImpact();
-      final bytes =
-          await EscPosTicketBuilder(anchoMm: cfg.anchoMm).buildVenta(
+      final bytes = await EscPosTicketBuilder(anchoMm: cfg.anchoMm).buildVenta(
         venta: venta,
         nombreNegocio: negocio?.nombre,
         telefonoNegocio: negocio?.telefono,
@@ -206,11 +207,9 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
       return;
     }
     try {
-      await ref.read(anularVentaProvider).call(
-            ventaId: venta.id!,
-            motivo: motivo,
-            usuarioId: adminId,
-          );
+      await ref
+          .read(anularVentaProvider)
+          .call(ventaId: venta.id!, motivo: motivo, usuarioId: adminId);
       await ref.read(soundFeedbackProvider).success();
       HapticFeedback.mediumImpact();
       ref.read(historialRefreshProvider.notifier).state++;
@@ -246,12 +245,13 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          Expanded(child: Text(izq, style: const TextStyle(color: Colors.white70))),
+          Expanded(
+            child: Text(izq, style: const TextStyle(color: Colors.white70)),
+          ),
           Text(
             der,
-            style: TextStyle(
-              color: colorDer ?? Colors.white,
-            ).merge(AppTheme.money),
+            style: TextStyle(color: colorDer ?? Colors.white)
+                .merge(AppTheme.money),
           ),
         ],
       ),
@@ -321,341 +321,349 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
                   child: _cargando
                       ? const Center(child: CircularProgressIndicator())
                       : _error != null
-                          ? Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(24),
-                                child: Text(
-                                  _error!,
-                                  style: const TextStyle(
-                                    color: AppTheme.accentDanger,
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              _error!,
+                              style: const TextStyle(
+                                color: AppTheme.accentDanger,
+                              ),
+                            ),
+                          ),
+                        )
+                      : venta == null
+                      ? const SizedBox.shrink()
+                      : SingleChildScrollView(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // --- Traza de anulación ---
+                              if (venta.estaAnulada) ...[
+                                GlassCard(
+                                  color: const Color(0x33FF5252),
+                                  borderColor: AppTheme.borderDanger,
+                                  borderWidth: 1.5,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(14),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _titulo('Venta anulada'),
+                                        _fila(
+                                          'Motivo',
+                                          venta.motivoAnulacion ?? '—',
+                                        ),
+                                        _fila(
+                                          'Fecha',
+                                          venta.fechaAnulacion != null
+                                              ? '${venta.fechaAnulacion!.day}/'
+                                                    '${venta.fechaAnulacion!.month}/'
+                                                    '${venta.fechaAnulacion!.year} '
+                                                    '${venta.fechaAnulacion!.hour.toString().padLeft(2, '0')}:'
+                                                    '${venta.fechaAnulacion!.minute.toString().padLeft(2, '0')}'
+                                              : '—',
+                                        ),
+                                        _fila('Anuló', _nombreAnulador ?? '—'),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            )
-                          : venta == null
-                              ? const SizedBox.shrink()
-                              : SingleChildScrollView(
-                                  padding: const EdgeInsets.all(20),
+                                const SizedBox(height: 14),
+                              ],
+
+                              // --- Ítems ---
+                              GlassCard(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
                                     children: [
-                                      // --- Traza de anulación ---
-                                      if (venta.estaAnulada) ...[
-                                        GlassCard(
-                                          color: const Color(0x33FF5252),
-                                          borderColor:
-                                              AppTheme.borderDanger,
-                                          borderWidth: 1.5,
-                                          child: Padding(
-                                            padding: const EdgeInsets.all(14),
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                _titulo('Venta anulada'),
-                                                _fila(
-                                                  'Motivo',
-                                                  venta.motivoAnulacion ??
-                                                      '—',
-                                                ),
-                                                _fila(
-                                                  'Fecha',
-                                                  venta.fechaAnulacion != null
-                                                      ? '${venta.fechaAnulacion!.day}/'
-                                                          '${venta.fechaAnulacion!.month}/'
-                                                          '${venta.fechaAnulacion!.year} '
-                                                          '${venta.fechaAnulacion!.hour.toString().padLeft(2, '0')}:'
-                                                          '${venta.fechaAnulacion!.minute.toString().padLeft(2, '0')}'
-                                                      : '—',
-                                                ),
-                                                _fila(
-                                                  'Anuló',
-                                                  _nombreAnulador ?? '—',
-                                                ),
-                                              ],
-                                            ),
+                                      _titulo(
+                                        'Productos (${venta.items.length})',
+                                      ),
+                                      ...venta.items.map(
+                                        (item) => Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 3,
                                           ),
-                                        ),
-                                        const SizedBox(height: 14),
-                                      ],
-
-                                      // --- Ítems ---
-                                      GlassCard(
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(14),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
+                                          child: Row(
                                             children: [
-                                              _titulo(
-                                                'Productos (${venta.items.length})',
-                                              ),
-                                              ...venta.items.map(
-                                                (item) => Padding(
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                          vertical: 3),
-                                                  child: Row(
-                                                    children: [
-                                                      Expanded(
-                                                        child: Text(
-                                                          '${item.cantidad} x '
-                                                          '${item.nombreSnapshot}'
-                                                          '${item.stockNegativo ? '  ⚠' : ''}',
-                                                          style: TextStyle(
-                                                            color: item.stockNegativo
-                                                                ? AppTheme.accentDanger
-                                                                : Colors.white70,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                      Text(
-                                                        CurrencyUtils.format(
-                                                            item.subtotal),
-                                                        style:
-                                                            const TextStyle(
-                                                          color: Colors.white,
-                                                          fontWeight:
-                                                              FontWeight.w700,
-                                                        ),
-                                                      ),
-                                                    ],
+                                              Expanded(
+                                                child: Text(
+                                                  '${item.cantidad} x '
+                                                  '${item.nombreSnapshot}'
+                                                  '${item.stockNegativo ? '  ⚠' : ''}',
+                                                  style: TextStyle(
+                                                    color: item.stockNegativo
+                                                        ? AppTheme.accentDanger
+                                                        : Colors.white70,
                                                   ),
                                                 ),
                                               ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 14),
-
-                                      // --- Pagos ---
-                                      GlassCard(
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(14),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            children: [
-                                              _titulo('Pagos'),
-                                              if (venta.pagos.isEmpty)
-                                                const Text(
-                                                  'Sin pagos registrados '
-                                                  '(fiado 100%).',
-                                                  style: TextStyle(
-                                                      color: Colors.white70),
-                                                )
-                                              else
-                                                ...venta.pagos.map((pago) {
-                                                  final esDigital = const [
-                                                    'yape',
-                                                    'plin',
-                                                    'tarjeta',
-                                                    'transferencia',
-                                                  ].contains(pago.metodoCodigo);
-                                                  return Padding(
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                            vertical: 3),
-                                                    child: Row(
-                                                      children: [
-                                                        Expanded(
-                                                          child: Text(
-                                                            TicketGenerator
-                                                                .etiquetaMetodo(
-                                                              pago.metodoCodigo,
-                                                            ) +
-                                                                (pago.referencia !=
-                                                                        null &&
-                                                                    pago.referencia!
-                                                                        .isNotEmpty
-                                                                ? ' · ${pago.referencia}'
-                                                                : ''),
-                                                            style: const TextStyle(
-                                                                color: Colors
-                                                                    .white70),
-                                                          ),
-                                                        ),
-                                                        if (esDigital)
-                                                          Container(
-                                                            margin:
-                                                                const EdgeInsets.only(
-                                                                    right: 8),
-                                                            padding:
-                                                                const EdgeInsets
-                                                                        .symmetric(
-                                                                    horizontal:
-                                                                        8,
-                                                                    vertical:
-                                                                        2),
-                                                            decoration:
-                                                                BoxDecoration(
-                                                              color: pago.estadoVerificacion ==
-                                                                          'verificado'
-                                                                  ? AppTheme.accentGreen
-                                                                      .withValues(alpha: 0.2)
-                                                                  : pago.estadoVerificacion ==
-                                                                          'rechazado'
-                                                                  ? AppTheme.accentDanger
-                                                                      .withValues(alpha: 0.2)
-                                                                  : Colors
-                                                                      .white12,
-                                                              borderRadius:
-                                                                  BorderRadius.circular(
-                                                                      12),
-                                                            ),
-                                                            child: Text(
-                                                              pago.estadoVerificacion,
-                                                              style: TextStyle(
-                                                                fontSize: 11,
-                                                                color: pago.estadoVerificacion ==
-                                                                            'verificado'
-                                                                    ? AppTheme.accentGreen
-                                                                    : pago.estadoVerificacion ==
-                                                                            'rechazado'
-                                                                    ? AppTheme.accentDanger
-                                                                    : Colors.white70,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w700,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        Text(
-                                                          CurrencyUtils.format(
-                                                              pago.monto),
-                                                          style: const TextStyle(
-                                                            color: Colors.white,
-                                                            fontWeight:
-                                                                FontWeight.w700,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  );
-                                                }),
-                                              if (venta.vuelto > 0)
-                                                _fila(
-                                                  'Vuelto',
-                                                  CurrencyUtils.format(
-                                                      venta.vuelto),
+                                              Text(
+                                                CurrencyUtils.format(
+                                                  item.subtotal,
                                                 ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 14),
-
-                                      // --- Totales ---
-                                      GlassCard(
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(14),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            children: [
-                                              _titulo('Totales'),
-                                              _fila('Subtotal',
-                                                  CurrencyUtils.format(venta.subtotal)),
-                                              if (venta.descuento > 0)
-                                                _fila('Descuento',
-                                                    '-${CurrencyUtils.format(venta.descuento)}'),
-                                              _fila(
-                                                'TOTAL',
-                                                CurrencyUtils.format(venta.total),
-                                                colorDer: AppTheme.accentGreen,
-                                              ),
-                                              _fila('Pagado',
-                                                  CurrencyUtils.format(venta.montoPagado)),
-                                              if (venta.tieneSaldoPendiente)
-                                                _fila(
-                                                  'Saldo pendiente',
-                                                  CurrencyUtils.format(
-                                                      venta.saldoPendiente),
-                                                  colorDer: AppTheme.accentDanger,
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.w700,
                                                 ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 14),
-
-                                      // --- Información ---
-                                      GlassCard(
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(14),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            children: [
-                                              _titulo('Información'),
-                                              _fila('Fecha',
-                                                  '${venta.fecha.day}/${venta.fecha.month}/${venta.fecha.year} '
-                                                  '${venta.fecha.hour.toString().padLeft(2, '0')}:'
-                                                  '${venta.fecha.minute.toString().padLeft(2, '0')}'),
-                                              _fila('Tipo', venta.tipo),
-                                              if (_nombreCliente != null)
-                                                _fila('Cliente', _nombreCliente!),
-                                              _fila('Registró', _nombreCajero ?? '—'),
-                                              _fila('Caja', 'ID ${venta.cajaId}'),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 18),
-
-                                      // --- Acciones ---
-                                      SizedBox(
-                                        height: 48,
-                                        child: GlassButton(
-                                          onPressed: _imprimirTermico,
-                                          color: AppTheme.accentGreen,
-                                          child: const Text(
-                                            'Imprimir ticket',
-                                            style: TextStyle(
-                                              color: Colors.black,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 10),
-                                      SizedBox(
-                                        height: 48,
-                                        child: GlassButton(
-                                          onPressed: _compartir,
-                                          color: AppTheme.accentCyan,
-                                          child: const Text(
-                                            'Compartir ticket',
-                                            style: TextStyle(
-                                              color: Colors.black,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      if (!venta.estaAnulada) ...[
-                                        const SizedBox(height: 10),
-                                        SizedBox(
-                                          height: 48,
-                                          child: GlassButton(
-                                            onPressed: _anular,
-                                            color: AppTheme.accentDanger,
-                                            child: const Text(
-                                              'Anular venta (admin)',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.w800,
                                               ),
-                                            ),
+                                            ],
                                           ),
                                         ),
-                                      ],
-                                      const SizedBox(height: 24),
+                                      ),
                                     ],
                                   ),
                                 ),
+                              ),
+                              const SizedBox(height: 14),
+
+                              // --- Pagos ---
+                              GlassCard(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      _titulo('Pagos'),
+                                      if (venta.pagos.isEmpty)
+                                        const Text(
+                                          'Sin pagos registrados '
+                                          '(fiado 100%).',
+                                          style: TextStyle(
+                                            color: Colors.white70,
+                                          ),
+                                        )
+                                      else
+                                        ...venta.pagos.map((pago) {
+                                          final esDigital = const [
+                                            'yape',
+                                            'plin',
+                                            'tarjeta',
+                                            'transferencia',
+                                          ].contains(pago.metodoCodigo);
+                                          return Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 3,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    TicketGenerator.etiquetaMetodo(
+                                                          pago.metodoCodigo,
+                                                        ) +
+                                                        (pago.referencia !=
+                                                                    null &&
+                                                                pago
+                                                                    .referencia!
+                                                                    .isNotEmpty
+                                                            ? ' · ${pago.referencia}'
+                                                            : ''),
+                                                    style: const TextStyle(
+                                                      color: Colors.white70,
+                                                    ),
+                                                  ),
+                                                ),
+                                                if (esDigital)
+                                                  Container(
+                                                    margin:
+                                                        const EdgeInsets.only(
+                                                          right: 8,
+                                                        ),
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 8,
+                                                          vertical: 2,
+                                                        ),
+                                                    decoration: BoxDecoration(
+                                                      color:
+                                                          pago.estadoVerificacion ==
+                                                              'verificado'
+                                                          ? AppTheme.accentGreen
+                                                                .withValues(
+                                                                  alpha: 0.2,
+                                                                )
+                                                          : pago.estadoVerificacion ==
+                                                                'rechazado'
+                                                          ? AppTheme
+                                                                .accentDanger
+                                                                .withValues(
+                                                                  alpha: 0.2,
+                                                                )
+                                                          : Colors.white12,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            12,
+                                                          ),
+                                                    ),
+                                                    child: Text(
+                                                      pago.estadoVerificacion,
+                                                      style: TextStyle(
+                                                        fontSize: 11,
+                                                        color:
+                                                            pago.estadoVerificacion ==
+                                                                'verificado'
+                                                            ? AppTheme
+                                                                  .accentGreen
+                                                            : pago.estadoVerificacion ==
+                                                                  'rechazado'
+                                                            ? AppTheme
+                                                                  .accentDanger
+                                                            : Colors.white70,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                Text(
+                                                  CurrencyUtils.format(
+                                                    pago.monto,
+                                                  ),
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        }),
+                                      if (venta.vuelto > 0)
+                                        _fila(
+                                          'Vuelto',
+                                          CurrencyUtils.format(venta.vuelto),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+
+                              // --- Totales ---
+                              GlassCard(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      _titulo('Totales'),
+                                      _fila(
+                                        'Subtotal',
+                                        CurrencyUtils.format(venta.subtotal),
+                                      ),
+                                      if (venta.descuento > 0)
+                                        _fila(
+                                          'Descuento',
+                                          '-${CurrencyUtils.format(venta.descuento)}',
+                                        ),
+                                      _fila(
+                                        'TOTAL',
+                                        CurrencyUtils.format(venta.total),
+                                        colorDer: AppTheme.accentGreen,
+                                      ),
+                                      _fila(
+                                        'Pagado',
+                                        CurrencyUtils.format(venta.montoPagado),
+                                      ),
+                                      if (venta.tieneSaldoPendiente)
+                                        _fila(
+                                          'Saldo pendiente',
+                                          CurrencyUtils.format(
+                                            venta.saldoPendiente,
+                                          ),
+                                          colorDer: AppTheme.accentDanger,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+
+                              // --- Información ---
+                              GlassCard(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      _titulo('Información'),
+                                      _fila(
+                                        'Fecha',
+                                        '${venta.fecha.day}/${venta.fecha.month}/${venta.fecha.year} '
+                                            '${venta.fecha.hour.toString().padLeft(2, '0')}:'
+                                            '${venta.fecha.minute.toString().padLeft(2, '0')}',
+                                      ),
+                                      _fila('Tipo', venta.tipo),
+                                      if (_nombreCliente != null)
+                                        _fila('Cliente', _nombreCliente!),
+                                      _fila('Registró', _nombreCajero ?? '—'),
+                                      _fila('Caja', 'ID ${venta.cajaId}'),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+
+                              // --- Acciones ---
+                              SizedBox(
+                                height: 48,
+                                child: GlassButton(
+                                  onPressed: _imprimirTermico,
+                                  color: AppTheme.accentGreen,
+                                  child: const Text(
+                                    'Imprimir ticket',
+                                    style: TextStyle(
+                                      color: Colors.black,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              SizedBox(
+                                height: 48,
+                                child: GlassButton(
+                                  onPressed: _compartir,
+                                  color: AppTheme.accentCyan,
+                                  child: const Text(
+                                    'Compartir ticket',
+                                    style: TextStyle(
+                                      color: Colors.black,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (!venta.estaAnulada) ...[
+                                const SizedBox(height: 10),
+                                SizedBox(
+                                  height: 48,
+                                  child: GlassButton(
+                                    onPressed: _anular,
+                                    color: AppTheme.accentDanger,
+                                    child: const Text(
+                                      'Anular venta (admin)',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 24),
+                            ],
+                          ),
+                        ),
                 ),
               ],
             ),
@@ -671,8 +679,7 @@ class _MotivoAnulacionDialog extends StatefulWidget {
   const _MotivoAnulacionDialog();
 
   @override
-  State<_MotivoAnulacionDialog> createState() =>
-      _MotivoAnulacionDialogState();
+  State<_MotivoAnulacionDialog> createState() => _MotivoAnulacionDialogState();
 }
 
 class _MotivoAnulacionDialogState extends State<_MotivoAnulacionDialog> {

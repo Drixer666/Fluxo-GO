@@ -43,15 +43,28 @@ class EscPosTicketBuilder {
     out.addAll(await _logo(logoRuta));
     out.addAll(_centro);
     out.addAll(_negritaOn);
-    out.addAll(_texto(_centrar((nombreNegocio?.trim().isNotEmpty ?? false)
-        ? nombreNegocio!.trim()
-        : 'FLUXO GO')));
+    out.addAll(
+      _texto(
+        _centrar(
+          (nombreNegocio?.trim().isNotEmpty ?? false)
+              ? nombreNegocio!.trim()
+              : 'FLUXO GO',
+        ),
+      ),
+    );
     out.addAll(_negritaOff);
     if (telefonoNegocio != null && telefonoNegocio.trim().isNotEmpty) {
       out.addAll(_texto(_centrar('Tel.: ${telefonoNegocio.trim()}')));
     }
-    out.addAll(_texto(_centrar(
-        venta.tipo == 'fiado' ? 'Comprobante de fiado' : 'Comprobante de venta')));
+    out.addAll(
+      _texto(
+        _centrar(
+          venta.tipo == 'fiado'
+              ? 'Comprobante de fiado'
+              : 'Comprobante de venta',
+        ),
+      ),
+    );
     if (venta.estaAnulada) {
       out.addAll(_texto(_centrar('** VENTA ANULADA **')));
     }
@@ -64,31 +77,45 @@ class EscPosTicketBuilder {
       final cant = item.cantidad == item.cantidad.roundToDouble()
           ? '${item.cantidad.toInt()}'
           : item.cantidad.toString();
-      out.addAll(_texto(_dosColumnas(
-          '$cant x ${item.nombreSnapshot}', _monto(item.subtotal))));
+      out.addAll(
+        _texto(
+          _dosColumnas('$cant x ${item.nombreSnapshot}', _monto(item.subtotal)),
+        ),
+      );
     }
     out.addAll(_texto('${'-' * columnas}\n'));
     out.addAll(_texto(_dosColumnas('Subtotal', _monto(venta.subtotal))));
     if (venta.descuento > 0) {
-      out.addAll(_texto(_dosColumnas('Descuento', '-${_monto(venta.descuento)}')));
+      out.addAll(
+        _texto(_dosColumnas('Descuento', '-${_monto(venta.descuento)}')),
+      );
     }
     out.addAll(_negritaOn);
     out.addAll(_texto(_dosColumnas('TOTAL', _monto(venta.total))));
     out.addAll(_negritaOff);
     out.addAll(_texto('${'-' * columnas}\n'));
-    out.addAll(_texto(
-        'Pago: ${TicketGenerator.etiquetaMetodo(venta.metodoPago, etiquetas: etiquetasMetodo)}\n'));
+    out.addAll(
+      _texto(
+        'Pago: ${TicketGenerator.etiquetaMetodo(venta.metodoPago, etiquetas: etiquetasMetodo)}\n',
+      ),
+    );
     for (final pago in venta.pagos) {
-      out.addAll(_texto(_dosColumnas(
-          '  ${TicketGenerator.etiquetaMetodo(pago.metodoCodigo, etiquetas: etiquetasMetodo)}',
-          _monto(pago.monto))));
+      out.addAll(
+        _texto(
+          _dosColumnas(
+            '  ${TicketGenerator.etiquetaMetodo(pago.metodoCodigo, etiquetas: etiquetasMetodo)}',
+            _monto(pago.monto),
+          ),
+        ),
+      );
     }
     if (venta.vuelto > 0) {
       out.addAll(_texto(_dosColumnas('Vuelto', _monto(venta.vuelto))));
     }
     if (venta.tieneSaldoPendiente) {
-      out.addAll(_texto(
-          _dosColumnas('Saldo fiado', _monto(venta.saldoPendiente))));
+      out.addAll(
+        _texto(_dosColumnas('Saldo fiado', _monto(venta.saldoPendiente))),
+      );
     }
     out.addAll(_cierre());
     return out;
@@ -105,9 +132,15 @@ class EscPosTicketBuilder {
     out.addAll(await _logo(logoRuta));
     out.addAll(_centro);
     out.addAll(_negritaOn);
-    out.addAll(_texto(_centrar((nombreNegocio?.trim().isNotEmpty ?? false)
-        ? nombreNegocio!.trim()
-        : 'FLUXO GO')));
+    out.addAll(
+      _texto(
+        _centrar(
+          (nombreNegocio?.trim().isNotEmpty ?? false)
+              ? nombreNegocio!.trim()
+              : 'FLUXO GO',
+        ),
+      ),
+    );
     out.addAll(_negritaOff);
     out.addAll(_texto(_centrar('Corte de caja')));
     out.addAll(_izquierda);
@@ -119,12 +152,19 @@ class EscPosTicketBuilder {
     out.addAll(_texto(_dosColumnas('Yape', _monto(corte.totalYape))));
     out.addAll(_texto(_dosColumnas('Plin', _monto(corte.totalPlin))));
     out.addAll(_texto(_dosColumnas('Tarjeta', _monto(corte.totalTarjeta))));
-    out.addAll(_texto(
-        _dosColumnas('Transferencia', _monto(corte.totalTransferencia))));
+    out.addAll(
+      _texto(_dosColumnas('Transferencia', _monto(corte.totalTransferencia))),
+    );
     out.addAll(_texto(_dosColumnas('Fiado', _monto(corte.totalFiado))));
     if (corte.totalEgresosEfectivo > 0) {
-      out.addAll(_texto(_dosColumnas(
-          'Egresos efectivo', '-${_monto(corte.totalEgresosEfectivo)}')));
+      out.addAll(
+        _texto(
+          _dosColumnas(
+            'Egresos efectivo',
+            '-${_monto(corte.totalEgresosEfectivo)}',
+          ),
+        ),
+      );
     }
     out.addAll(_texto('${'-' * columnas}\n'));
     out.addAll(_negritaOn);
@@ -139,14 +179,23 @@ class EscPosTicketBuilder {
   }
 
   /// Ticket de prueba (botón en Ajustes).
-  Future<List<int>> buildPrueba({String? nombreNegocio, String? logoRuta}) async {
+  Future<List<int>> buildPrueba({
+    String? nombreNegocio,
+    String? logoRuta,
+  }) async {
     final out = <int>[..._init];
     out.addAll(await _logo(logoRuta));
     out.addAll(_centro);
     out.addAll(_negritaOn);
-    out.addAll(_texto(_centrar((nombreNegocio?.trim().isNotEmpty ?? false)
-        ? nombreNegocio!.trim()
-        : 'FLUXO GO')));
+    out.addAll(
+      _texto(
+        _centrar(
+          (nombreNegocio?.trim().isNotEmpty ?? false)
+              ? nombreNegocio!.trim()
+              : 'FLUXO GO',
+        ),
+      ),
+    );
     out.addAll(_negritaOff);
     out.addAll(_texto(_centrar('Impresora térmica OK')));
     out.addAll(_izquierda);
@@ -161,7 +210,9 @@ class EscPosTicketBuilder {
   List<int> _cierre() => [...List.filled(3, 0x0A), ..._corte];
 
   String _centrar(String texto) {
-    final limpio = texto.length > columnas ? texto.substring(0, columnas) : texto;
+    final limpio = texto.length > columnas
+        ? texto.substring(0, columnas)
+        : texto;
     final total = columnas - limpio.length;
     final izq = total ~/ 2;
     return '${' ' * izq}$limpio${' ' * (total - izq)}\n';
@@ -187,9 +238,21 @@ class EscPosTicketBuilder {
   /// para el español usual; lo demás se reemplaza por '?'.
   List<int> _texto(String texto) {
     const mapa = <String, int>{
-      'á': 0xA0, 'é': 0x82, 'í': 0xA1, 'ó': 0xA2, 'ú': 0xA3, 'ñ': 0xA4,
-      'ü': 0x81, '¡': 0xAD, '¿': 0xA8,
-      'Á': 0xB5, 'É': 0x90, 'Í': 0xD6, 'Ó': 0xE0, 'Ú': 0xE9, 'Ñ': 0xA5,
+      'á': 0xA0,
+      'é': 0x82,
+      'í': 0xA1,
+      'ó': 0xA2,
+      'ú': 0xA3,
+      'ñ': 0xA4,
+      'ü': 0x81,
+      '¡': 0xAD,
+      '¿': 0xA8,
+      'Á': 0xB5,
+      'É': 0x90,
+      'Í': 0xD6,
+      'Ó': 0xE0,
+      'Ú': 0xE9,
+      'Ñ': 0xA5,
       'Ü': 0x9A,
     };
     final out = <int>[];
@@ -233,9 +296,14 @@ class EscPosTicketBuilder {
         }
       }
       return [
-        0x1D, 0x76, 0x30, 0x00,
-        anchoBytes & 0xFF, (anchoBytes >> 8) & 0xFF,
-        gris.height & 0xFF, (gris.height >> 8) & 0xFF,
+        0x1D,
+        0x76,
+        0x30,
+        0x00,
+        anchoBytes & 0xFF,
+        (anchoBytes >> 8) & 0xFF,
+        gris.height & 0xFF,
+        (gris.height >> 8) & 0xFF,
         ...datos,
         0x0A,
       ];

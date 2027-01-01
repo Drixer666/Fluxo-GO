@@ -44,9 +44,8 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
   }
 
   void _snack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _cargar() async {
@@ -55,8 +54,9 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
       _error = null;
     });
     try {
-      final resumen =
-          await ref.read(obtenerResumenDiaProvider).call(fecha: _fecha);
+      final resumen = await ref
+          .read(obtenerResumenDiaProvider)
+          .call(fecha: _fecha);
       if (!mounted) return;
       setState(() {
         _resumen = resumen;
@@ -108,8 +108,7 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
     }
   }
 
-  String _fmtFecha(DateTime f) =>
-      '${f.day}/${f.month}/${f.year}';
+  String _fmtFecha(DateTime f) => '${f.day}/${f.month}/${f.year}';
 
   bool _esMismoDia(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
@@ -139,9 +138,8 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
           ),
           Text(
             der,
-            style: TextStyle(
-              color: colorDer ?? Colors.white,
-            ).merge(AppTheme.money),
+            style: TextStyle(color: colorDer ?? Colors.white)
+                .merge(AppTheme.money),
           ),
         ],
       ),
@@ -239,7 +237,7 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
                 ...List.generate(r.topProductos.length, (i) {
                   final p = r.topProductos[i];
                   return _fila(
-                    '${i + 1}. ${p.nombre} x${p.cantidad}',
+                    '${i + 1}. ${p.nombre} x${CurrencyUtils.cantidad(p.cantidad)}',
                     CurrencyUtils.format(p.total),
                   );
                 }),
@@ -274,9 +272,7 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
 
       // --- Avisos de stock negativo ---
       GlassCard(
-        color: r.avisosStockNegativo > 0
-            ? const Color(0x33FFB300)
-            : null,
+        color: r.avisosStockNegativo > 0 ? const Color(0x33FFB300) : null,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -316,8 +312,8 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
     final badgeColor = c.corteEstado == 'cuadrado'
         ? AppTheme.accentGreen
         : c.corteEstado == 'desajustado'
-            ? AppTheme.accentDanger
-            : AppTheme.accentCyan;
+        ? AppTheme.accentDanger
+        : AppTheme.accentCyan;
     final etiqueta = c.tieneCorte
         ? 'cerrada · ${c.corteEstado ?? 'corte'}'
         : 'abierta';
@@ -332,9 +328,7 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
             children: [
               Row(
                 children: [
-                  Expanded(
-                    child: _titulo('Caja ${c.nombre}'),
-                  ),
+                  Expanded(child: _titulo('Caja ${c.nombre}')),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -379,8 +373,8 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
                 colorDer: c.diferencia == null
                     ? Colors.white38
                     : (c.diferencia == 0
-                        ? AppTheme.accentGreen
-                        : AppTheme.accentDanger),
+                          ? AppTheme.accentGreen
+                          : AppTheme.accentDanger),
               ),
             ],
           ),
@@ -444,8 +438,9 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
                       ChoiceChip(
                         label: const Text('Hoy'),
                         selected: _esMismoDia(_fecha, hoy),
-                        selectedColor:
-                            AppTheme.accentGreen.withValues(alpha: 0.3),
+                        selectedColor: AppTheme.accentGreen.withValues(
+                          alpha: 0.3,
+                        ),
                         labelStyle: TextStyle(
                           color: _esMismoDia(_fecha, hoy)
                               ? Colors.white
@@ -457,8 +452,9 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
                       ChoiceChip(
                         label: const Text('Ayer'),
                         selected: _esMismoDia(_fecha, ayer),
-                        selectedColor:
-                            AppTheme.accentGreen.withValues(alpha: 0.3),
+                        selectedColor: AppTheme.accentGreen.withValues(
+                          alpha: 0.3,
+                        ),
                         labelStyle: TextStyle(
                           color: _esMismoDia(_fecha, ayer)
                               ? Colors.white
@@ -483,39 +479,33 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
                   child: _cargando
                       ? const Center(child: CircularProgressIndicator())
                       : _error != null
-                          ? Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(24),
-                                child: Text(
-                                  _error!,
-                                  style: const TextStyle(
-                                    color: AppTheme.accentDanger,
-                                  ),
-                                ),
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              _error!,
+                              style: const TextStyle(
+                                color: AppTheme.accentDanger,
                               ),
-                            )
-                          : r == null
-                              ? const SizedBox.shrink()
-                              : RefreshIndicator(
-                                  onRefresh: _cargar,
-                                  color: AppTheme.accentGreen,
-                                  child: SingleChildScrollView(
-                                    physics:
-                                        const AlwaysScrollableScrollPhysics(),
-                                    padding: const EdgeInsets.fromLTRB(
-                                      20,
-                                      0,
-                                      20,
-                                      10,
-                                    ),
-                                    child: StaggeredEntrance(
-                                      // Entrada escalonada sutil de las secciones (Paso 14);
-                                      // se reinicia al cambiar de fecha.
-                                      reloadToken: _fecha,
-                                      children: _secciones(r),
-                                    ),
-                                  ),
-                                ),
+                            ),
+                          ),
+                        )
+                      : r == null
+                      ? const SizedBox.shrink()
+                      : RefreshIndicator(
+                          onRefresh: _cargar,
+                          color: AppTheme.accentGreen,
+                          child: SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                            child: StaggeredEntrance(
+                              // Entrada escalonada sutil de las secciones (Paso 14);
+                              // se reinicia al cambiar de fecha.
+                              reloadToken: _fecha,
+                              children: _secciones(r),
+                            ),
+                          ),
+                        ),
                 ),
 
                 // --- Exportar ---

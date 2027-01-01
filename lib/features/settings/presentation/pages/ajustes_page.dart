@@ -11,6 +11,8 @@ import 'package:fluxo_go/features/auth/presentation/providers/auth_providers.dar
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
 import 'package:fluxo_go/features/sales/domain/services/esc_pos_ticket.dart';
+import 'package:fluxo_go/features/backup/data/services/datos_exchange_service.dart';
+import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
 import 'package:fluxo_go/features/settings/data/services/impresora_termica_service.dart';
 import 'package:fluxo_go/features/settings/domain/entities/metodo_pago.dart';
 import 'package:fluxo_go/features/settings/presentation/providers/impresora_providers.dart';
@@ -117,7 +119,8 @@ class AjustesPage extends ConsumerWidget {
                                       context,
                                       ref,
                                       titulo: 'Iniciar sesión',
-                                      motivo: 'Identifícate con tu usuario '
+                                      motivo:
+                                          'Identifícate con tu usuario '
                                           'y PIN',
                                     ),
                                     color: AppTheme.accentGreen,
@@ -163,7 +166,8 @@ class AjustesPage extends ConsumerWidget {
                                 ),
                                 TextButton(
                                   onPressed: () {
-                                    ref.read(usuarioSesionProvider.notifier)
+                                    ref
+                                        .read(usuarioSesionProvider.notifier)
                                         .cerrarSesion();
                                   },
                                   child: const Text('Cerrar sesión'),
@@ -180,6 +184,8 @@ class AjustesPage extends ConsumerWidget {
                   const _MetodosPagoCard(),
                   const SizedBox(height: 16),
                   const _ImpresoraCard(),
+                  const SizedBox(height: 16),
+                  const _ExportarCard(),
                   const SizedBox(height: 16),
                   const _ThemeModeCard(),
                   const SizedBox(height: 10),
@@ -224,8 +230,7 @@ class AjustesPage extends ConsumerWidget {
                     context,
                     icon: Icons.summarize_rounded,
                     titulo: 'Reportes del día',
-                    subtitulo:
-                        'Totales por método, top productos y caja',
+                    subtitulo: 'Totales por método, top productos y caja',
                     ruta: '/reportes',
                   ),
                   _tile(
@@ -263,7 +268,10 @@ class AjustesPage extends ConsumerWidget {
                             'presiona Enter: si el código existe, se agrega '
                             'al carrito al instante. La cámara (ícono en el '
                             'buscador) es el respaldo con barcode_scan2.',
-                            style: TextStyle(color: Colors.white70, height: 1.4),
+                            style: TextStyle(
+                              color: Colors.white70,
+                              height: 1.4,
+                            ),
                           ),
                         ],
                       ),
@@ -294,10 +302,7 @@ class AjustesPage extends ConsumerWidget {
           leading: Icon(icon, color: cs.primary),
           title: Text(
             titulo,
-            style: TextStyle(
-              color: cs.onSurface,
-              fontWeight: FontWeight.w700,
-            ),
+            style: TextStyle(color: cs.onSurface, fontWeight: FontWeight.w700),
           ),
           subtitle: Text(
             subtitulo,
@@ -337,7 +342,9 @@ class _ThemeModeCard extends StatelessWidget {
                 color: cs.secondary,
               ),
               title: Text(
-                isDark ? 'Modo Noche (Grafito & Cobre)' : 'Modo Día (Papel & Tinta)',
+                isDark
+                    ? 'Modo Noche (Grafito & Cobre)'
+                    : 'Modo Día (Papel & Tinta)',
                 style: TextStyle(
                   color: cs.onSurface,
                   fontWeight: FontWeight.w700,
@@ -382,10 +389,7 @@ class _ReduceMotionCardState extends State<_ReduceMotionCard> {
             child: SwitchListTile(
               value: reduce,
               activeThumbColor: cs.primary,
-              secondary: Icon(
-                Icons.speed_rounded,
-                color: cs.secondary,
-              ),
+              secondary: Icon(Icons.speed_rounded, color: cs.secondary),
               title: Text(
                 'Reducir movimiento',
                 style: TextStyle(
@@ -537,10 +541,12 @@ class _MetodosPagoCard extends ConsumerWidget {
               child: const Text('Cancelar'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(
-                ctx,
-                (nombreCtrl.text.trim(), grupo, requiere, afecta),
-              ),
+              onPressed: () => Navigator.pop(ctx, (
+                nombreCtrl.text.trim(),
+                grupo,
+                requiere,
+                afecta,
+              )),
               child: const Text('Crear'),
             ),
           ],
@@ -549,7 +555,9 @@ class _MetodosPagoCard extends ConsumerWidget {
     );
     nombreCtrl.dispose();
     if (datos == null || datos.$1.isEmpty) return;
-    await ref.read(metodosPagoDatasourceProvider).crear(
+    await ref
+        .read(metodosPagoDatasourceProvider)
+        .crear(
           nombre: datos.$1,
           grupo: datos.$2,
           requiereReferencia: datos.$3,
@@ -656,7 +664,10 @@ class _MetodosPagoCard extends ConsumerWidget {
                         ),
                         IconButton(
                           tooltip: 'Subir',
-                          icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                          icon: const Icon(
+                            Icons.arrow_upward_rounded,
+                            size: 18,
+                          ),
                           onPressed: (i == 0 || metodos[i].id == null)
                               ? null
                               : () async {
@@ -668,16 +679,19 @@ class _MetodosPagoCard extends ConsumerWidget {
                         ),
                         IconButton(
                           tooltip: 'Bajar',
-                          icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                          icon: const Icon(
+                            Icons.arrow_downward_rounded,
+                            size: 18,
+                          ),
                           onPressed:
                               (i == metodos.length - 1 || metodos[i].id == null)
-                                  ? null
-                                  : () async {
-                                      await ref
-                                          .read(metodosPagoDatasourceProvider)
-                                          .mover(metodos[i].id!, 1);
-                                      _invalidar(ref);
-                                    },
+                              ? null
+                              : () async {
+                                  await ref
+                                      .read(metodosPagoDatasourceProvider)
+                                      .mover(metodos[i].id!, 1);
+                                  _invalidar(ref);
+                                },
                         ),
                         Switch(
                           value: metodos[i].activo,
@@ -833,8 +847,7 @@ class _ImpresoraCard extends ConsumerWidget {
     }
     final negocio = ref.read(negocioConfigProvider).valueOrNull;
     try {
-      final bytes = await EscPosTicketBuilder(anchoMm: cfg.anchoMm)
-          .buildPrueba(
+      final bytes = await EscPosTicketBuilder(anchoMm: cfg.anchoMm).buildPrueba(
         nombreNegocio: negocio?.nombre,
         logoRuta: negocio?.logoRuta,
       );
@@ -845,9 +858,8 @@ class _ImpresoraCard extends ConsumerWidget {
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo imprimir: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('No se pudo imprimir: $e')));
     }
   }
 
@@ -880,9 +892,9 @@ class _ImpresoraCard extends ConsumerWidget {
               asyncCfg.isLoading
                   ? 'Cargando configuración…'
                   : cfg == null
-                      ? 'Sin impresora configurada. Empareja tu impresora '
-                          'Bluetooth (58/80 mm) desde Android y elígela aquí.'
-                      : '${cfg.nombre} · ${cfg.anchoMm} mm · ${cfg.mac}',
+                  ? 'Sin impresora configurada. Empareja tu impresora '
+                        'Bluetooth (58/80 mm) desde Android y elígela aquí.'
+                  : '${cfg.nombre} · ${cfg.anchoMm} mm · ${cfg.mac}',
               style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
             ),
             const SizedBox(height: 12),
@@ -903,13 +915,260 @@ class _ImpresoraCard extends ConsumerWidget {
                   child: SizedBox(
                     height: 42,
                     child: OutlinedButton.icon(
-                      onPressed: cfg == null ? null : () => _prueba(context, ref),
+                      onPressed: cfg == null
+                          ? null
+                          : () => _prueba(context, ref),
                       icon: const Icon(Icons.print_rounded, size: 18),
                       label: const Text('Prueba'),
                     ),
                   ),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tarjeta de exportación de datos (Fase 3.4): datasets en CSV/XLSX
+/// compartibles con share_plus. Ventas pide rango de fechas.
+class _ExportarCard extends ConsumerWidget {
+  const _ExportarCard();
+
+  Future<(DateTime, DateTime)?> _elegirRango(BuildContext context) async {
+    final ahora = DateTime.now();
+    var desde = DateTime(ahora.year, ahora.month, 1);
+    var hasta = DateTime(ahora.year, ahora.month, ahora.day);
+    return showDialog<(DateTime, DateTime)>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Rango de fechas'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.calendar_month_rounded),
+                title: const Text('Desde'),
+                subtitle: Text(
+                  '${desde.day.toString().padLeft(2, '0')}/'
+                  '${desde.month.toString().padLeft(2, '0')}/${desde.year}',
+                ),
+                onTap: () async {
+                  final f = await showDatePicker(
+                    context: ctx,
+                    initialDate: desde,
+                    firstDate: DateTime(2020),
+                    lastDate: hasta,
+                  );
+                  if (f != null) setLocal(() => desde = f);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.calendar_month_rounded),
+                title: const Text('Hasta'),
+                subtitle: Text(
+                  '${hasta.day.toString().padLeft(2, '0')}/'
+                  '${hasta.month.toString().padLeft(2, '0')}/${hasta.year}',
+                ),
+                onTap: () async {
+                  final f = await showDatePicker(
+                    context: ctx,
+                    initialDate: hasta,
+                    firstDate: desde,
+                    lastDate: DateTime(2100),
+                  );
+                  if (f != null) setLocal(() => hasta = f);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, (desde, hasta)),
+              child: const Text('Exportar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _exportar(
+    BuildContext context,
+    WidgetRef ref,
+    String titulo,
+    String clave,
+  ) async {
+    final servicio = DatosExchangeService(ref.read(appDatabaseProvider));
+    final List<List<Object?>> filas;
+    final String base;
+    try {
+      switch (clave) {
+        case 'productos':
+          filas = await servicio.filasProductos();
+          base = 'productos';
+        case 'ventas':
+          final rango = await _elegirRango(context);
+          if (rango == null || !context.mounted) return;
+          filas = await servicio.filasVentas(desde: rango.$1, hasta: rango.$2);
+          base = 'ventas';
+        case 'movimientos':
+          filas = await servicio.filasMovimientos();
+          base = 'movimientos';
+        case 'clientes':
+          filas = await servicio.filasClientesFiados();
+          base = 'clientes_fiados';
+        case 'gastos':
+          filas = await servicio.filasGastos();
+          base = 'gastos';
+        default:
+          filas = await servicio.filasCortes();
+          base = 'cortes';
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo preparar la exportación: $e')),
+        );
+      }
+      return;
+    }
+    if (!context.mounted) return;
+    final esXlsx = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Exportar $titulo'),
+        content: const Text('Elige el formato del archivo:'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('CSV'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Excel (.xlsx)'),
+          ),
+        ],
+      ),
+    );
+    if (esXlsx == null || !context.mounted) return;
+    try {
+      await servicio.exportarYCompartir(
+        nombreBase: base,
+        filas: filas,
+        esXlsx: esXlsx,
+      );
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('No se pudo exportar: $e')));
+      }
+    }
+  }
+
+  Widget _boton(
+    BuildContext context,
+    WidgetRef ref,
+    IconData icono,
+    String etiqueta,
+    String clave,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: SizedBox(
+        width: double.infinity,
+        height: 44,
+        child: FilledButton.tonalIcon(
+          onPressed: () => _exportar(context, ref, etiqueta, clave),
+          icon: Icon(icono, size: 18),
+          label: Text(etiqueta),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    return GlassCard(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.upload_file_rounded, color: cs.primary, size: 22),
+                const SizedBox(width: 8),
+                Text(
+                  'Exportar datos',
+                  style: TextStyle(
+                    color: cs.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Descarga tus datos en CSV o Excel para revisarlos fuera '
+              'de la app. Los productos también se importan desde el '
+              'catálogo.',
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            _boton(
+              context,
+              ref,
+              Icons.inventory_2_rounded,
+              'Productos',
+              'productos',
+            ),
+            _boton(
+              context,
+              ref,
+              Icons.receipt_long_rounded,
+              'Ventas por fechas',
+              'ventas',
+            ),
+            _boton(
+              context,
+              ref,
+              Icons.swap_horiz_rounded,
+              'Movimientos de inventario',
+              'movimientos',
+            ),
+            _boton(
+              context,
+              ref,
+              Icons.people_rounded,
+              'Clientes y fiados',
+              'clientes',
+            ),
+            _boton(
+              context,
+              ref,
+              Icons.money_off_rounded,
+              'Gastos de caja',
+              'gastos',
+            ),
+            _boton(
+              context,
+              ref,
+              Icons.summarize_rounded,
+              'Cortes de caja',
+              'cortes',
             ),
           ],
         ),
@@ -1077,7 +1336,11 @@ class _SyncCardState extends ConsumerState<_SyncCard> {
                 ),
                 Text(
                   texto,
-                  style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
             ),
@@ -1145,12 +1408,12 @@ class _SyncCardState extends ConsumerState<_SyncCard> {
                     child: SizedBox(
                       height: 42,
                       child: FilledButton.tonalIcon(
-                        onPressed: syncEstado.estado == EstadoSyncEnum
-                                .sincronizando
+                        onPressed:
+                            syncEstado.estado == EstadoSyncEnum.sincronizando
                             ? null
                             : () => ref
-                                .read(syncServiceProvider)
-                                .sincronizarAhora(),
+                                  .read(syncServiceProvider)
+                                  .sincronizarAhora(),
                         icon: const Icon(Icons.sync_rounded, size: 18),
                         label: const Text('Sincronizar ahora'),
                       ),
@@ -1200,10 +1463,7 @@ class _SyncCardState extends ConsumerState<_SyncCard> {
   Future<void> _verificarCodigo(EstadoSesion sesion) async {
     final ok = await ref
         .read(authStateProvider.notifier)
-        .verificarCodigo(
-          _correoParaVerificar(sesion),
-          _codigoCtrl.text.trim(),
-        );
+        .verificarCodigo(_correoParaVerificar(sesion), _codigoCtrl.text.trim());
     if (!mounted) return;
     if (ok) {
       setState(() {

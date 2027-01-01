@@ -58,9 +58,8 @@ class _CajaPageState extends ConsumerState<CajaPage> {
   }
 
   void _snack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _mostrarError(String message) async {
@@ -115,7 +114,9 @@ class _CajaPageState extends ConsumerState<CajaPage> {
 
     setState(() => _procesando = true);
     try {
-      final turno = await ref.read(abrirCajaProvider).call(
+      final turno = await ref
+          .read(abrirCajaProvider)
+          .call(
             nombre: _nombreCtrl.text,
             usuarioId: usuarioId,
             saldoInicial: saldoInicial,
@@ -156,10 +157,9 @@ class _CajaPageState extends ConsumerState<CajaPage> {
 
     setState(() => _procesando = true);
     try {
-      final corte = await ref.read(cerrarCajaProvider).call(
-            turnoId: turno.id!,
-            saldoReal: saldoReal,
-          );
+      final corte = await ref
+          .read(cerrarCajaProvider)
+          .call(turnoId: turno.id!, saldoReal: saldoReal);
       if (!mounted) return;
 
       final sound = ref.read(soundFeedbackProvider);
@@ -223,8 +223,7 @@ class _CajaPageState extends ConsumerState<CajaPage> {
       );
       return;
     }
-    final metodos =
-        ref.read(metodosActivosProvider).valueOrNull ?? const [];
+    final metodos = ref.read(metodosActivosProvider).valueOrNull ?? const [];
     final conceptoCtrl = TextEditingController(text: gasto?.concepto ?? '');
     final montoCtrl = TextEditingController(
       text: gasto == null ? '' : gasto.monto.toStringAsFixed(2),
@@ -256,8 +255,9 @@ class _CajaPageState extends ConsumerState<CajaPage> {
               const SizedBox(height: 10),
               TextField(
                 controller: montoCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: InputDecoration(
                   labelText: 'Monto ${CurrencyUtils.simbolo}',
                 ),
@@ -280,18 +280,14 @@ class _CajaPageState extends ConsumerState<CajaPage> {
               const SizedBox(height: 10),
               DropdownButtonFormField<int?>(
                 initialValue: metodoId,
-                decoration:
-                    const InputDecoration(labelText: 'Pagado con'),
+                decoration: const InputDecoration(labelText: 'Pagado con'),
                 items: [
                   const DropdownMenuItem<int?>(
                     value: null,
                     child: Text('Sin clasificar'),
                   ),
                   for (final m in metodos)
-                    DropdownMenuItem<int?>(
-                      value: m.id,
-                      child: Text(m.nombre),
-                    ),
+                    DropdownMenuItem<int?>(value: m.id, child: Text(m.nombre)),
                 ],
                 onChanged: (v) => setLocal(() => metodoId = v),
               ),
@@ -303,15 +299,12 @@ class _CajaPageState extends ConsumerState<CajaPage> {
               child: const Text('Cancelar'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(
-                ctx,
-                (
-                  conceptoCtrl.text.trim(),
-                  montoCtrl.text.trim(),
-                  categoria,
-                  metodoId,
-                ),
-              ),
+              onPressed: () => Navigator.pop(ctx, (
+                conceptoCtrl.text.trim(),
+                montoCtrl.text.trim(),
+                categoria,
+                metodoId,
+              )),
               child: const Text('Guardar'),
             ),
           ],
@@ -323,9 +316,7 @@ class _CajaPageState extends ConsumerState<CajaPage> {
     if (datos == null || !mounted) return;
     final monto = double.tryParse(datos.$2.replaceAll(',', '.'));
     if (datos.$1.isEmpty || monto == null || monto <= 0) {
-      await _mostrarError(
-        'Escribe el concepto y un monto mayor a 0.',
-      );
+      await _mostrarError('Escribe el concepto y un monto mayor a 0.');
       return;
     }
     try {
@@ -397,8 +388,7 @@ class _CajaPageState extends ConsumerState<CajaPage> {
     }
     final negocio = ref.read(negocioConfigProvider).valueOrNull;
     try {
-      final bytes =
-          await EscPosTicketBuilder(anchoMm: cfg.anchoMm).buildCorte(
+      final bytes = await EscPosTicketBuilder(anchoMm: cfg.anchoMm).buildCorte(
         corte: corte,
         cajaNombre: cajaNombre,
         nombreNegocio: negocio?.nombre,
@@ -412,15 +402,13 @@ class _CajaPageState extends ConsumerState<CajaPage> {
       }
     } on AppException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo imprimir: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('No se pudo imprimir: $e')));
       }
     }
   }
@@ -447,10 +435,7 @@ class _CajaPageState extends ConsumerState<CajaPage> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: const TextStyle(color: Colors.white70)),
-          Text(
-            valor,
-            style: const TextStyle(color: Colors.white),
-          ),
+          Text(valor, style: const TextStyle(color: Colors.white)),
         ],
       ),
     );
@@ -534,10 +519,7 @@ class _CajaPageState extends ConsumerState<CajaPage> {
                               'Saldo actual',
                               CurrencyUtils.format(turno.saldoActual),
                             ),
-                            _fila(
-                              'Apertura',
-                              _fmtFecha(turno.fechaApertura),
-                            ),
+                            _fila('Apertura', _fmtFecha(turno.fechaApertura)),
                             if (turno.id != null) ...[
                               const SizedBox(height: 8),
                               const Text(
@@ -560,14 +542,15 @@ class _CajaPageState extends ConsumerState<CajaPage> {
                                       _fila('Sin desglose disponible', ''),
                                     ],
                                     data: (totales) {
-                                      final etiquetas = ref
+                                      final etiquetas =
+                                          ref
                                               .watch(etiquetasMetodoProvider)
                                               .valueOrNull ??
                                           const <String, String>{};
-                                      final entradas =
-                                          totales.entries.toList()
-                                            ..sort((a, b) =>
-                                                b.value.compareTo(a.value));
+                                      final entradas = totales.entries.toList()
+                                        ..sort(
+                                          (a, b) => b.value.compareTo(a.value),
+                                        );
                                       return [
                                         for (final e in entradas)
                                           _fila(
@@ -638,12 +621,14 @@ class _CajaPageState extends ConsumerState<CajaPage> {
                                       return [
                                         const Text(
                                           'Sin egresos en este turno.',
-                                          style:
-                                              TextStyle(color: Colors.white70),
+                                          style: TextStyle(
+                                            color: Colors.white70,
+                                          ),
                                         ),
                                       ];
                                     }
-                                    final metodos = ref
+                                    final metodos =
+                                        ref
                                             .watch(metodosPagoProvider)
                                             .valueOrNull ??
                                         const [];
@@ -690,8 +675,7 @@ class _CajaPageState extends ConsumerState<CajaPage> {
                                               Text(
                                                 '-${CurrencyUtils.format(g.monto)}',
                                                 style: const TextStyle(
-                                                  color:
-                                                      AppTheme.accentDanger,
+                                                  color: AppTheme.accentDanger,
                                                   fontWeight: FontWeight.w700,
                                                 ),
                                               ),
@@ -703,9 +687,9 @@ class _CajaPageState extends ConsumerState<CajaPage> {
                                                 ),
                                                 onPressed: () =>
                                                     _registrarOEditarGasto(
-                                                  turno,
-                                                  gasto: g,
-                                                ),
+                                                      turno,
+                                                      gasto: g,
+                                                    ),
                                               ),
                                               IconButton(
                                                 tooltip: 'Anular egreso',
@@ -737,8 +721,7 @@ class _CajaPageState extends ConsumerState<CajaPage> {
                             SizedBox(
                               height: 46,
                               child: GlassButton(
-                                onPressed: () =>
-                                    _registrarOEditarGasto(turno),
+                                onPressed: () => _registrarOEditarGasto(turno),
                                 color: AppTheme.accentGreen,
                                 child: const Text(
                                   'Registrar egreso',
@@ -774,8 +757,7 @@ class _CajaPageState extends ConsumerState<CajaPage> {
                           const SizedBox(height: 10),
                           TextField(
                             controller: _saldoInicialCtrl,
-                            keyboardType:
-                                const TextInputType.numberWithOptions(
+                            keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
                             decoration: InputDecoration(

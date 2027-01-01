@@ -16,7 +16,10 @@ class Categorias extends Table {
   TextColumn get nombre => text().withLength(min: 1, max: 100)();
   TextColumn? get colorHex => text().nullable()();
   BoolColumn get activo => boolean().withDefault(const Constant(true))();
-  DateTimeColumn get createdAt => dateTime().clientDefault(() => DateTime.now())();
+  // === Fase 3: orden en chips del POS ===
+  IntColumn get orden => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt =>
+      dateTime().clientDefault(() => DateTime.now())();
 
   // === Sync (esquema v3): uuid remoto + marca temporal + tombstone ===
   TextColumn? get remoteId => text().nullable()();
@@ -32,14 +35,21 @@ class Productos extends Table {
   TextColumn? get descripcion => text().nullable()();
   RealColumn get precioCosto => real().withDefault(const Constant(0))();
   RealColumn get precioVenta => real().withDefault(const Constant(0))();
-  IntColumn get stockActual => integer().withDefault(const Constant(0))();
-  IntColumn get stockMinimo => integer().withDefault(const Constant(0))();
-  IntColumn? get categoriaId => integer().nullable().references(Categorias, #id)();
-  TextColumn get unidad => text().withDefault(const Constant('und'))();
+  // === Fase 3 (v5): stock decimal (venta fraccionada) ===
+  RealColumn get stockActual => real().withDefault(const Constant(0))();
+  RealColumn get stockMinimo => real().withDefault(const Constant(0))();
+  IntColumn? get categoriaId =>
+      integer().nullable().references(Categorias, #id)();
+  TextColumn get unidadMedida => text().withDefault(const Constant('und'))();
+  BoolColumn get permiteDecimales =>
+      boolean().withDefault(const Constant(false))();
+  BoolColumn get esFavorito => boolean().withDefault(const Constant(false))();
   BoolColumn get activo => boolean().withDefault(const Constant(true))();
   IntColumn get version => integer().withDefault(const Constant(1))();
-  DateTimeColumn get createdAt => dateTime().clientDefault(() => DateTime.now())();
-  DateTimeColumn get updatedAt => dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get createdAt =>
+      dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get updatedAt =>
+      dateTime().clientDefault(() => DateTime.now())();
 
   // === Sync (esquema v3): updatedAt ya existía arriba ===
   TextColumn? get remoteId => text().nullable()();
@@ -66,7 +76,8 @@ class Usuarios extends Table {
   TextColumn get rol => text().withDefault(const Constant('cajero'))();
   TextColumn get pinHash => text()();
   BoolColumn get activo => boolean().withDefault(const Constant(true))();
-  DateTimeColumn get createdAt => dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get createdAt =>
+      dateTime().clientDefault(() => DateTime.now())();
 }
 
 class Cajas extends Table {
@@ -89,12 +100,14 @@ class Cajas extends Table {
 class Clientes extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get nombre => text().withLength(min: 1, max: 200)();
-  TextColumn? get telefono => text().nullable()(); // NULL permitido, sin UNIQUE estricto
+  TextColumn? get telefono =>
+      text().nullable()(); // NULL permitido, sin UNIQUE estricto
   TextColumn? get direccion => text().nullable()();
   RealColumn get creditoDisponible => real().withDefault(const Constant(0))();
   RealColumn get deudaTotal => real().withDefault(const Constant(0))();
   BoolColumn get activo => boolean().withDefault(const Constant(true))();
-  DateTimeColumn get createdAt => dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get createdAt =>
+      dateTime().clientDefault(() => DateTime.now())();
 
   // === Sync (esquema v3) ===
   TextColumn? get remoteId => text().nullable()();
@@ -105,17 +118,21 @@ class Clientes extends Table {
 
 class MetodosPago extends Table {
   IntColumn get id => integer().autoIncrement()();
-  TextColumn get codigo => text().unique()(); // efectivo, yape, plin, tarjeta, transferencia, fiado, mixto
+  TextColumn get codigo => text()
+      .unique()(); // efectivo, yape, plin, tarjeta, transferencia, fiado, mixto
   TextColumn get nombre => text()();
-  BoolColumn get requiereReferencia => boolean().withDefault(const Constant(false))();
-  BoolColumn get afectaCajaFisica => boolean().withDefault(const Constant(true))();
+  BoolColumn get requiereReferencia =>
+      boolean().withDefault(const Constant(false))();
+  BoolColumn get afectaCajaFisica =>
+      boolean().withDefault(const Constant(true))();
   BoolColumn get activo => boolean().withDefault(const Constant(true))();
 
   // === Configurables + Sync (esquema v4, Fase 2) ===
   // grupo: efectivo | digital | tarjeta | transferencia | otro
   TextColumn get grupo => text().withDefault(const Constant('otro'))();
   IntColumn get orden => integer().withDefault(const Constant(0))();
-  BoolColumn get esPredeterminado => boolean().withDefault(const Constant(false))();
+  BoolColumn get esPredeterminado =>
+      boolean().withDefault(const Constant(false))();
   TextColumn? get remoteId => text().nullable()();
   DateTimeColumn? get updatedAt =>
       dateTime().nullable().clientDefault(() => DateTime.now())();
@@ -148,7 +165,8 @@ class Ventas extends Table {
   // se marca y se registra quién, cuándo y por qué. ===
   TextColumn? get motivoAnulacion => text().nullable()();
   DateTimeColumn? get fechaAnulacion => dateTime().nullable()();
-  IntColumn? get anuladaPorId => integer().nullable().references(Usuarios, #id)();
+  IntColumn? get anuladaPorId =>
+      integer().nullable().references(Usuarios, #id)();
 
   // === Sync (esquema v3) ===
   TextColumn? get remoteId => text().nullable()();
@@ -164,10 +182,13 @@ class ItemsVenta extends Table {
   TextColumn get codigoBarrasSnapshot => text()();
   TextColumn get nombreSnapshot => text()();
   RealColumn get precioUnitario => real().withDefault(const Constant(0))();
-  IntColumn get cantidad => integer().withDefault(const Constant(1))();
+  RealColumn get cantidad =>
+      real().withDefault(const Constant(1))(); // Fase 3: decimal
   RealColumn get subtotal => real().withDefault(const Constant(0))();
   RealColumn get descuentoLinea => real().withDefault(const Constant(0))();
-  BoolColumn get stockNegativo => boolean().withDefault(const Constant(false))(); // alerta visual, no bloquea
+  BoolColumn get stockNegativo => boolean().withDefault(
+    const Constant(false),
+  )(); // alerta visual, no bloquea
 
   // === Sync (esquema v3) ===
   TextColumn? get remoteId => text().nullable()();
@@ -189,7 +210,9 @@ class PagosVenta extends Table {
   RealColumn get vuelto => real().withDefault(const Constant(0))();
   TextColumn? get referencia => text().nullable()();
   TextColumn? get comprobanteRuta => text().nullable()();
-  TextColumn get estadoVerificacion => text().withDefault(const Constant('pendiente'))(); // pendiente | verificado | rechazado
+  TextColumn get estadoVerificacion => text().withDefault(
+    const Constant('pendiente'),
+  )(); // pendiente | verificado | rechazado
   DateTimeColumn get fecha => dateTime().clientDefault(() => DateTime.now())();
 
   // === Sync (esquema v3) ===
@@ -206,7 +229,9 @@ class FiadosCreditos extends Table {
   RealColumn get monto => real().withDefault(const Constant(0))();
   RealColumn get montoPagado => real().withDefault(const Constant(0))();
   RealColumn get saldo => real().withDefault(const Constant(0))();
-  TextColumn get estado => text().withDefault(const Constant('pendiente'))(); // pendiente | parcial | pagado | anulado
+  TextColumn get estado => text().withDefault(
+    const Constant('pendiente'),
+  )(); // pendiente | parcial | pagado | anulado
   DateTimeColumn? get fechaVencimiento => dateTime().nullable()();
   TextColumn? get notas => text().nullable()();
 
@@ -220,10 +245,11 @@ class FiadosCreditos extends Table {
 class MovimientosStock extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get productoId => integer().references(Productos, #id)();
-  TextColumn get tipo => text()(); // entrada | salida | ajuste | venta | devolucion
-  IntColumn get cantidad => integer()();
-  IntColumn get stockAnterior => integer()();
-  IntColumn get stockNuevo => integer()();
+  TextColumn get tipo =>
+      text()(); // entrada | salida | ajuste | venta | devolucion
+  RealColumn get cantidad => real()(); // Fase 3: decimal
+  RealColumn get stockAnterior => real()();
+  RealColumn get stockNuevo => real()();
   TextColumn get motivo => text()();
   IntColumn? get referenciaId => integer().nullable()();
   IntColumn get usuarioId => integer().references(Usuarios, #id)();
@@ -255,7 +281,9 @@ class CorteCaja extends Table {
   RealColumn get saldoReal => real().withDefault(const Constant(0))();
   RealColumn get diferencia => real().withDefault(const Constant(0))();
 
-  TextColumn get estado => text().withDefault(const Constant('pendiente'))(); // pendiente | cuadrado | desajustado
+  TextColumn get estado => text().withDefault(
+    const Constant('pendiente'),
+  )(); // pendiente | cuadrado | desajustado
   IntColumn get usuarioId => integer().references(Usuarios, #id)();
 
   // === Sync (esquema v3) ===
@@ -284,6 +312,25 @@ class GastosCaja extends Table {
   DateTimeColumn? get updatedAt =>
       dateTime().nullable().clientDefault(() => DateTime.now())();
   DateTimeColumn? get deletedAt => dateTime().nullable()();
+}
+
+/// Carritos pausados (Fase 3.3): ventas en espera persistidas con nota
+/// opcional. PK texto (uuid generado en la app); items serializados en
+/// JSON. Sincronizable (PK texto + remote_id).
+class CarritosPausados extends Table {
+  TextColumn get id => text()();
+  TextColumn? get etiqueta => text().nullable()();
+  DateTimeColumn get fecha => dateTime().clientDefault(() => DateTime.now())();
+  TextColumn get itemsJson => text()();
+
+  // === Sync (esquema v5) ===
+  TextColumn? get remoteId => text().nullable()();
+  DateTimeColumn? get updatedAt =>
+      dateTime().nullable().clientDefault(() => DateTime.now())();
+  DateTimeColumn? get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }
 
 class Backups extends Table {
@@ -346,25 +393,28 @@ class SyncMeta extends Table {
 // BASE DE DATOS
 // =============================================================================
 
-@DriftDatabase(tables: [
-  Categorias,
-  Productos,
-  Configuracion,
-  Usuarios,
-  Cajas,
-  Clientes,
-  MetodosPago,
-  Ventas,
-  ItemsVenta,
-  PagosVenta,
-  FiadosCreditos,
-  MovimientosStock,
-  CorteCaja,
-  GastosCaja,
-  Backups,
-  SyncQueue,
-  SyncMeta,
-])
+@DriftDatabase(
+  tables: [
+    Categorias,
+    Productos,
+    Configuracion,
+    Usuarios,
+    Cajas,
+    Clientes,
+    MetodosPago,
+    Ventas,
+    ItemsVenta,
+    PagosVenta,
+    FiadosCreditos,
+    MovimientosStock,
+    CorteCaja,
+    GastosCaja,
+    CarritosPausados,
+    Backups,
+    SyncQueue,
+    SyncMeta,
+  ],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
@@ -373,7 +423,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -444,6 +494,21 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(gastosCaja);
         await _instalarEsquemaSync(m);
       }
+      // v4 -> v5 (Fase 3): decimales + unidad_medida + favoritos +
+      // carritos pausados. No destructivo: rename de columna (sin tocar
+      // datos), alterTable recrea con los nuevos tipos conservando las
+      // filas, y las columnas nuevas nacen con su DEFAULT.
+      if (oldVersion < 5) {
+        await m.database.customStatement(
+          'ALTER TABLE productos RENAME COLUMN unidad TO unidad_medida',
+        );
+        await m.alterTable(TableMigration(productos));
+        await m.alterTable(TableMigration(itemsVenta));
+        await m.alterTable(TableMigration(movimientosStock));
+        await m.addColumn(categorias, categorias.orden);
+        await m.createTable(carritosPausados);
+        await _instalarEsquemaSync(m);
+      }
     },
   );
 
@@ -478,6 +543,7 @@ class AppDatabase extends _$AppDatabase {
     ('fiados_creditos', 'id'),
     ('movimientos_stock', 'id'),
     ('corte_caja', 'id'),
+    ('carritos_pausados', 'id'),
   ];
 
   /// SQL de índices + triggers de la cola de sync.
@@ -540,7 +606,9 @@ Future<File> flujoDatabaseFile() async {
 }
 
 DatabaseConnection _openConnection() {
-  return DatabaseConnection(LazyDatabase(() async {
-    return NativeDatabase(await flujoDatabaseFile());
-  }));
+  return DatabaseConnection(
+    LazyDatabase(() async {
+      return NativeDatabase(await flujoDatabaseFile());
+    }),
+  );
 }

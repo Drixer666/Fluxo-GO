@@ -14,7 +14,7 @@ class MovimientoLocalDatasource {
 
   Future<MovimientoStock> registrarEntrada({
     required int productoId,
-    required int cantidad,
+    required double cantidad,
     required String motivo,
     required int usuarioId,
   }) {
@@ -30,7 +30,7 @@ class MovimientoLocalDatasource {
 
   Future<MovimientoStock> registrarSalida({
     required int productoId,
-    required int cantidad,
+    required double cantidad,
     required String motivo,
     required int usuarioId,
   }) {
@@ -46,7 +46,7 @@ class MovimientoLocalDatasource {
 
   Future<MovimientoStock> registrarAjuste({
     required int productoId,
-    required int nuevoStock,
+    required double nuevoStock,
     required String motivo,
     required int usuarioId,
   }) {
@@ -62,7 +62,7 @@ class MovimientoLocalDatasource {
 
   Future<MovimientoStock> registrarDevolucion({
     required int productoId,
-    required int cantidad,
+    required double cantidad,
     required String motivo,
     required int usuarioId,
     int? referenciaId,
@@ -100,8 +100,8 @@ class MovimientoLocalDatasource {
   Future<MovimientoStock> _aplicar({
     required int productoId,
     required String tipo,
-    required int Function(int actual) calcularNuevo,
-    required int Function(int actual, int nuevo) calcularCantidad,
+    required double Function(double actual) calcularNuevo,
+    required double Function(double actual, double nuevo) calcularCantidad,
     required String motivo,
     required int usuarioId,
     int? referenciaId,

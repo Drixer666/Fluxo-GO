@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/features/products/data/datasources/producto_local_datasource.dart';
 import 'package:fluxo_go/features/products/data/repositories/producto_repository_impl.dart';
+import 'package:fluxo_go/features/products/domain/entities/categoria.dart';
 import 'package:fluxo_go/features/products/domain/entities/producto.dart';
 import 'package:fluxo_go/features/products/domain/repositories/producto_repository.dart';
 import 'package:fluxo_go/features/products/domain/usecases/actualizar_producto.dart';
@@ -39,8 +40,9 @@ final listarProductosProvider = Provider<ListarProductos>((ref) {
 });
 
 /// Caso de uso: obtener producto por código exacto (HID/cámara).
-final obtenerProductoPorCodigoProvider =
-    Provider<ObtenerProductoPorCodigo>((ref) {
+final obtenerProductoPorCodigoProvider = Provider<ObtenerProductoPorCodigo>((
+  ref,
+) {
   return ObtenerProductoPorCodigo(ref.watch(productoRepositoryProvider));
 });
 
@@ -55,7 +57,13 @@ final catalogoProductosProvider = FutureProvider<List<Producto>>((ref) {
 });
 
 /// Búsqueda reactiva por texto (SKU/código o nombre) para el POS.
-final busquedaProductosProvider =
-    FutureProvider.family<List<Producto>, String>((ref, query) {
-  return ref.watch(buscarProductosProvider).call(query);
+final busquedaProductosProvider = FutureProvider.family<List<Producto>, String>(
+  (ref, query) {
+    return ref.watch(buscarProductosProvider).call(query);
+  },
+);
+
+/// Categorías ordenadas para los chips del POS (Fase 3.2).
+final categoriasProvider = FutureProvider<List<Categoria>>((ref) {
+  return ref.watch(productoDatasourceProvider).listarCategorias();
 });

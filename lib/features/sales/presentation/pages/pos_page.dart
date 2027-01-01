@@ -8,10 +8,12 @@ import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
 import 'package:fluxo_go/features/barcode/presentation/providers/barcode_providers.dart';
 import 'package:fluxo_go/features/cash_drawer/domain/entities/turno_caja.dart';
-import 'package:fluxo_go/features/customers/domain/entities/cliente.dart' as domain;
+import 'package:fluxo_go/features/customers/domain/entities/cliente.dart'
+    as domain;
 import 'package:fluxo_go/features/customers/presentation/providers/cliente_providers.dart';
 import 'package:fluxo_go/features/cash_drawer/presentation/providers/caja_providers.dart';
 import 'package:fluxo_go/features/products/presentation/providers/producto_providers.dart';
+import 'package:fluxo_go/features/sales/domain/entities/carrito_pausado.dart';
 import 'package:fluxo_go/features/sales/domain/entities/venta.dart';
 import 'package:fluxo_go/features/sales/domain/services/esc_pos_ticket.dart';
 import 'package:fluxo_go/features/sales/domain/services/ticket_generator.dart';
@@ -62,6 +64,9 @@ class _PosPageState extends ConsumerState<PosPage> {
   final _busquedaCtrl = TextEditingController();
   final ValueNotifier<String> _busquedaQueryN = ValueNotifier('');
   String get _busquedaQuery => _busquedaQueryN.value;
+
+  /// Chip de filtro activo (Fase 3.2): 'todos' | 'favoritos' | '<categoriaId>'.
+  String _chipSel = 'todos';
   final _manualFocus = FocusNode();
   String? _estadoCajaTexto;
 
@@ -121,10 +126,51 @@ class _PosPageState extends ConsumerState<PosPage> {
 
   int? _parseInt(String text) => int.tryParse(text.trim());
 
-  void _snack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+  String _fmtCantidad(double valor) => CurrencyUtils.cantidad(valor);
+
+  /// Cantidad exacta tecleada (Fase 3): clave para fraccionados
+  /// (0.5, 1.25…) que el stepper no alcanza con pasos de 0.25.
+  Future<void> _editarCantidadExacta(
+    CartLine line,
+    PosCartNotifier notifier,
+  ) async {
+    final ctrl = TextEditingController(text: _fmtCantidad(line.cantidad));
+    final valor = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Cantidad — ${line.nombre}'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText:
+                'Cantidad${line.permiteDecimales ? ' (${line.unidadMedida})' : ''}',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              ctx,
+              double.tryParse(ctrl.text.trim().replaceAll(',', '.')),
+            ),
+            child: const Text('Aplicar'),
+          ),
+        ],
+      ),
     );
+    ctrl.dispose();
+    if (valor == null || valor <= 0) return;
+    notifier.setCantidad(line.productoId, valor);
+  }
+
+  void _snack(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _mostrarError(String message) {
@@ -136,9 +182,9 @@ class _PosPageState extends ConsumerState<PosPage> {
     final productoId = _parseInt(_productoIdCtrl.text);
     final nombre = _nombreCtrl.text.trim();
     final precio = _parseDouble(_precioCtrl.text);
-    final cantidad = _parseInt(_cantidadCtrl.text) ?? 1;
+    final cantidad = _parseDouble(_cantidadCtrl.text) ?? 1;
     final stockTexto = _stockCtrl.text.trim();
-    final stock = stockTexto.isEmpty ? null : _parseInt(stockTexto);
+    final stock = stockTexto.isEmpty ? null : _parseDouble(stockTexto);
 
     if (productoId == null || productoId <= 0) {
       _mostrarError('Ingresa un ID de producto válido (según catálogo)');
@@ -157,12 +203,14 @@ class _PosPageState extends ConsumerState<PosPage> {
       return;
     }
     if (stockTexto.isNotEmpty && stock == null) {
-      _mostrarError('El stock debe ser un número entero o dejarse vacío');
+      _mostrarError('El stock debe ser un número válido o dejarse vacío');
       return;
     }
 
     final codigo = _codigoCtrl.text.trim();
-    ref.read(posCartProvider.notifier).addLine(
+    ref
+        .read(posCartProvider.notifier)
+        .addLine(
           CartLine(
             productoId: productoId,
             codigoBarras: codigo.isEmpty ? null : codigo,
@@ -229,11 +277,12 @@ class _PosPageState extends ConsumerState<PosPage> {
   Future<void> _autoguardarCliente() async {
     final telefonoTexto = _telefonoClienteCtrl.text.trim();
     try {
-      final cliente =
-          await ref.read(autoguardarClienteProvider).call(
-                nombre: _nombreClienteCtrl.text,
-                telefono: telefonoTexto.isEmpty ? null : telefonoTexto,
-              );
+      final cliente = await ref
+          .read(autoguardarClienteProvider)
+          .call(
+            nombre: _nombreClienteCtrl.text,
+            telefono: telefonoTexto.isEmpty ? null : telefonoTexto,
+          );
       if (!mounted) return;
       setState(() => _clienteSeleccionado = cliente);
       await ref.read(soundFeedbackProvider).success();
@@ -261,8 +310,7 @@ class _PosPageState extends ConsumerState<PosPage> {
               color: AppTheme.accentCyan,
             ),
           ),
-          onChanged: (v) =>
-              setState(() => _busquedaClienteQuery = v.trim()),
+          onChanged: (v) => setState(() => _busquedaClienteQuery = v.trim()),
         ),
         const SizedBox(height: 8),
         if (seleccionado != null)
@@ -271,10 +319,7 @@ class _PosPageState extends ConsumerState<PosPage> {
               padding: const EdgeInsets.all(10),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.person_rounded,
-                    color: AppTheme.accentGreen,
-                  ),
+                  const Icon(Icons.person_rounded, color: AppTheme.accentGreen),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -301,10 +346,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                   IconButton(
                     onPressed: () =>
                         setState(() => _clienteSeleccionado = null),
-                    icon: const Icon(
-                      Icons.close,
-                      color: AppTheme.accentDanger,
-                    ),
+                    icon: const Icon(Icons.close, color: AppTheme.accentDanger),
                   ),
                 ],
               ),
@@ -361,8 +403,9 @@ class _PosPageState extends ConsumerState<PosPage> {
   }
 
   Widget _resultadosClientes() {
-    final resultados =
-        ref.watch(busquedaClientesProvider(_busquedaClienteQuery));
+    final resultados = ref.watch(
+      busquedaClientesProvider(_busquedaClienteQuery),
+    );
     return resultados.when(
       loading: () => const Padding(
         padding: EdgeInsets.symmetric(vertical: 12),
@@ -478,8 +521,7 @@ class _PosPageState extends ConsumerState<PosPage> {
       if (!mounted) return;
       final nombreCajero = await _nombreUsuario(turnoUsuarioId);
       if (!mounted) return;
-      final negocioTicket =
-          ref.read(negocioConfigProvider).valueOrNull;
+      final negocioTicket = ref.read(negocioConfigProvider).valueOrNull;
       final ticket = TicketGenerator.generar(
         venta: venta,
         nombreCliente: _clienteSeleccionado?.nombre,
@@ -487,8 +529,7 @@ class _PosPageState extends ConsumerState<PosPage> {
         nombreCaja: turno.nombre,
         nombreNegocio: negocioTicket?.nombre,
         telefonoNegocio: negocioTicket?.telefono,
-        etiquetasMetodo:
-            ref.read(etiquetasMetodoProvider).valueOrNull,
+        etiquetasMetodo: ref.read(etiquetasMetodoProvider).valueOrNull,
       );
       await _mostrarDialogoTicket(
         folio: folio,
@@ -512,8 +553,7 @@ class _PosPageState extends ConsumerState<PosPage> {
   /// Estático si el movimiento está reducido (sistema o in-app).
   Widget _entradaDialogo(Widget child) {
     final mq = MediaQuery.maybeOf(context);
-    final reduce =
-        (mq?.disableAnimations ?? false) || MotionPrefs.reduceMotion;
+    final reduce = (mq?.disableAnimations ?? false) || MotionPrefs.reduceMotion;
     if (reduce) return child;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
@@ -521,10 +561,7 @@ class _PosPageState extends ConsumerState<PosPage> {
       curve: Curves.easeOutCubic,
       // Solo fade (Paso 21): sin Transform.scale sobre contenido
       // tocable (hit-test sigue a la matriz; mejor no arriesgar).
-      builder: (context, t, child) => Opacity(
-        opacity: t,
-        child: child,
-      ),
+      builder: (context, t, child) => Opacity(opacity: t, child: child),
       child: child,
     );
   }
@@ -567,35 +604,35 @@ class _PosPageState extends ConsumerState<PosPage> {
         title: const Text('Venta registrada'),
         content: _entradaDialogo(
           SizedBox(
-          width: 340,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SelectableText(
-                  ticket,
-                  style: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 11,
-                    height: 1.35,
-                  ),
-                ),
-                if (stockNegativo) ...[
-                  const SizedBox(height: 10),
-                  const Text(
-                    '⚠ Stock negativo en al menos una línea (no '
-                    'bloqueante). Regulariza el inventario.',
-                    style: TextStyle(
-                      color: AppTheme.accentDanger,
-                      fontSize: 12,
+            width: 340,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SelectableText(
+                    ticket,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11,
+                      height: 1.35,
                     ),
                   ),
+                  if (stockNegativo) ...[
+                    const SizedBox(height: 10),
+                    const Text(
+                      '⚠ Stock negativo en al menos una línea (no '
+                      'bloqueante). Regulariza el inventario.',
+                      style: TextStyle(
+                        color: AppTheme.accentDanger,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-        ),
         ),
         actions: [
           TextButton.icon(
@@ -632,8 +669,9 @@ class _PosPageState extends ConsumerState<PosPage> {
   /// (usuarioId sin fila correspondiente).
   Future<String> _nombreUsuario(int usuarioId) async {
     try {
-      final usuario =
-          await ref.read(obtenerUsuarioPorIdProvider).call(usuarioId);
+      final usuario = await ref
+          .read(obtenerUsuarioPorIdProvider)
+          .call(usuarioId);
       return usuario?.username ?? 'ID $usuarioId';
     } on Exception {
       return 'ID $usuarioId';
@@ -662,8 +700,9 @@ class _PosPageState extends ConsumerState<PosPage> {
   /// Cancelar el escaneo (null) no muestra error.
   Future<void> _escanearCamara() async {
     try {
-      final codigo =
-          await ref.read(barcodeScannerServiceProvider).escanearConCamara();
+      final codigo = await ref
+          .read(barcodeScannerServiceProvider)
+          .escanearConCamara();
       if (codigo == null || !mounted) return;
       await _buscarExactoOCatalogo(codigo);
     } on AppException catch (e) {
@@ -679,12 +718,15 @@ class _PosPageState extends ConsumerState<PosPage> {
     if (codigo.isEmpty) return;
 
     try {
-      final producto =
-          await ref.read(obtenerProductoPorCodigoProvider).call(codigo);
+      final producto = await ref
+          .read(obtenerProductoPorCodigoProvider)
+          .call(codigo);
       if (!mounted) return;
 
       if (producto != null) {
-        ref.read(posCartProvider.notifier).addLine(
+        ref
+            .read(posCartProvider.notifier)
+            .addLine(
               CartLine(
                 productoId: producto.id!,
                 codigoBarras: producto.codigoBarras,
@@ -692,6 +734,8 @@ class _PosPageState extends ConsumerState<PosPage> {
                 precioUnitario: producto.precioVenta,
                 cantidad: 1,
                 stockDisponible: producto.stockActual,
+                unidadMedida: producto.unidadMedida,
+                permiteDecimales: producto.permiteDecimales,
               ),
             );
         _busquedaCtrl.clear();
@@ -729,14 +773,23 @@ class _PosPageState extends ConsumerState<PosPage> {
         style: const TextStyle(color: AppTheme.accentDanger, fontSize: 13),
       ),
       data: (productos) {
-        if (productos.isEmpty) {
-          return const Text(
-            'Sin resultados para la búsqueda.',
-            style: TextStyle(color: Colors.white70, fontSize: 13),
+        final filtrados = _chipSel == 'todos'
+            ? productos
+            : _chipSel == 'favoritos'
+            ? productos.where((p) => p.esFavorito).toList()
+            : productos
+                  .where((p) => p.categoriaId.toString() == _chipSel)
+                  .toList();
+        if (filtrados.isEmpty) {
+          return Text(
+            _chipSel == 'todos'
+                ? 'Sin resultados para la búsqueda.'
+                : 'Sin productos aquí. Prueba otra categoría.',
+            style: const TextStyle(color: Colors.white70, fontSize: 13),
           );
         }
         return Column(
-          children: productos.take(8).map((p) {
+          children: filtrados.take(8).map((p) {
             return ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
@@ -754,11 +807,9 @@ class _PosPageState extends ConsumerState<PosPage> {
                 ),
               ),
               subtitle: Text(
-                '${p.codigoBarras} · ${CurrencyUtils.format(p.precioVenta)} · Stock: ${p.stockActual}',
+                '${p.codigoBarras} · ${CurrencyUtils.format(p.precioVenta)}${p.permiteDecimales ? ' / ${p.unidadMedida}' : ''} · Stock: ${_fmtCantidad(p.stockActual)}',
                 style: TextStyle(
-                  color: p.stockBajo
-                      ? AppTheme.accentDanger
-                      : Colors.white70,
+                  color: p.stockBajo ? AppTheme.accentDanger : Colors.white70,
                   fontSize: 12,
                 ),
               ),
@@ -767,7 +818,9 @@ class _PosPageState extends ConsumerState<PosPage> {
                 color: AppTheme.accentGreen,
               ),
               onTap: () {
-                ref.read(posCartProvider.notifier).addLine(
+                ref
+                    .read(posCartProvider.notifier)
+                    .addLine(
                       CartLine(
                         productoId: p.id!,
                         codigoBarras: p.codigoBarras,
@@ -775,6 +828,8 @@ class _PosPageState extends ConsumerState<PosPage> {
                         precioUnitario: p.precioVenta,
                         cantidad: 1,
                         stockDisponible: p.stockActual,
+                        unidadMedida: p.unidadMedida,
+                        permiteDecimales: p.permiteDecimales,
                       ),
                     );
               },
@@ -906,8 +961,10 @@ class _PosPageState extends ConsumerState<PosPage> {
                   IconButton(
                     tooltip: 'Cerrar',
                     onPressed: () => Navigator.of(sheetContext).pop(),
-                    icon: const Icon(Icons.close_rounded,
-                        color: AppTheme.darkTextSecondary),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: AppTheme.darkTextSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -955,9 +1012,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'Precio S/',
-                      ),
+                      decoration: const InputDecoration(labelText: 'Precio S/'),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -965,9 +1020,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                     child: TextField(
                       controller: _cantidadCtrl,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Cantidad',
-                      ),
+                      decoration: const InputDecoration(labelText: 'Cantidad'),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -1010,8 +1063,9 @@ class _PosPageState extends ConsumerState<PosPage> {
   }
 
   void _montoRapido(double valor) {
-    _recibidoCtrl.text =
-        valor == valor.roundToDouble() ? valor.toInt().toString() : '$valor';
+    _recibidoCtrl.text = valor == valor.roundToDouble()
+        ? valor.toInt().toString()
+        : '$valor';
     ref.read(posCartProvider.notifier).setMontoRecibidoEfectivo(valor);
     HapticFeedback.selectionClick();
   }
@@ -1165,10 +1219,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                 ),
                 Text(
                   '¿Qué vendemos hoy?',
-                  style: TextStyle(
-                    color: cs.onSurfaceVariant,
-                    fontSize: 13,
-                  ),
+                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
                 ),
               ],
             ),
@@ -1188,6 +1239,39 @@ class _PosPageState extends ConsumerState<PosPage> {
             icon: const Icon(Icons.add_rounded, size: 22),
           ),
           IconButton(
+            tooltip: 'Ventas en espera',
+            onPressed: _pausarOVerCarritos,
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(
+                  Icons.pause_circle_outline_rounded,
+                  color: AppTheme.accentCyan,
+                  size: 23,
+                ),
+                if ((ref.watch(carritosPausadosProvider).valueOrNull?.length ??
+                        0) >
+                    0)
+                  Positioned(
+                    right: -6,
+                    top: -6,
+                    child: CircleAvatar(
+                      radius: 8,
+                      backgroundColor: AppTheme.accentDanger,
+                      child: Text(
+                        '${ref.watch(carritosPausadosProvider).valueOrNull!.length}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          IconButton(
             tooltip: isDark ? 'Cambiar a modo Día' : 'Cambiar a modo Noche',
             onPressed: () => FluxoThemeMode.setDark(!isDark),
             icon: Icon(
@@ -1199,24 +1283,275 @@ class _PosPageState extends ConsumerState<PosPage> {
           IconButton(
             tooltip: 'Historial de ventas',
             onPressed: () => context.push('/historial'),
-            icon: Icon(
-              Icons.history_rounded,
-              color: cs.onSurface,
-              size: 23,
-            ),
+            icon: Icon(Icons.history_rounded, color: cs.onSurface, size: 23),
           ),
           IconButton(
             tooltip: 'Catálogo',
             onPressed: () => context.push('/productos'),
-            icon: Icon(
-              Icons.menu_book_rounded,
-              color: cs.onSurface,
-              size: 22,
-            ),
+            icon: Icon(Icons.menu_book_rounded, color: cs.onSurface, size: 22),
           ),
         ],
       ),
     );
+  }
+
+  /// Barra horizontal de chips de categorías/favoritos (Fase 3.2):
+  /// filtra los resultados del buscador sin perder el texto escrito.
+  Widget _chipsCategorias() {
+    final cs = Theme.of(context).colorScheme;
+    final categorias = ref.watch(categoriasProvider).valueOrNull ?? const [];
+    Widget chip(String valor, String etiqueta, {IconData? icono}) {
+      final sel = _chipSel == valor;
+      return Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: ChoiceChip(
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icono != null) ...[
+                Icon(icono, size: 15),
+                const SizedBox(width: 4),
+              ],
+              Text(etiqueta),
+            ],
+          ),
+          selected: sel,
+          selectedColor: cs.primary,
+          onSelected: (_) => setState(() => _chipSel = valor),
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          chip('todos', 'Todos'),
+          chip('favoritos', 'Favoritos', icono: Icons.star_rounded),
+          for (final c in categorias.where((c) => c.activo))
+            if (c.id != null) chip('${c.id}', c.nombre),
+        ],
+      ),
+    );
+  }
+
+  /// Pausar la venta actual (con nota) o abrir el panel de en espera
+  /// (Fase 3.3). Sin ítems en el carrito, abre directo el panel.
+  Future<void> _pausarOVerCarritos() async {
+    final estado = ref.read(posCartProvider);
+    if (estado.lines.isEmpty) {
+      await _mostrarPanelPausados();
+      return;
+    }
+    final notaCtrl = TextEditingController();
+    final nota = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Pausar venta'),
+        content: TextField(
+          controller: notaCtrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Nota (opcional)',
+            hintText: 'Ej. Mesa 2, cliente regresa…',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, notaCtrl.text.trim()),
+            child: const Text('Pausar'),
+          ),
+        ],
+      ),
+    );
+    notaCtrl.dispose();
+    if (nota == null || !mounted) return;
+    await ref
+        .read(carritoPausadoDatasourceProvider)
+        .guardar(
+          etiqueta: nota.isEmpty ? null : nota,
+          items: [
+            for (final l in estado.lines)
+              CarritoPausadoItem(
+                productoId: l.productoId,
+                cantidad: l.cantidad,
+              ),
+          ],
+        );
+    ref.read(posCartProvider.notifier).clearCart();
+    ref.invalidate(carritosPausadosProvider);
+    if (mounted)
+      _snack('Venta pausada. Toca el ícono de pausa para retomarla.');
+  }
+
+  /// Panel de ventas en espera: retomar o eliminar cada carrito.
+  Future<void> _mostrarPanelPausados() async {
+    var futuro = ref.read(carritoPausadoDatasourceProvider).listar();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Ventas en espera'),
+          content: SizedBox(
+            width: 340,
+            child: FutureBuilder<List<CarritoPausado>>(
+              future: futuro,
+              builder: (ctx2, snap) {
+                if (snap.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                final carritos = snap.data ?? const <CarritoPausado>[];
+                if (carritos.isEmpty) {
+                  return const Text(
+                    'No hay ventas en espera. Pausa la venta actual con '
+                    'el ícono de pausa del encabezado.',
+                  );
+                }
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final c in carritos)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(
+                          Icons.pause_circle_outline_rounded,
+                          color: AppTheme.accentCyan,
+                        ),
+                        title: Text(
+                          c.etiqueta ?? 'Sin nota',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${c.numItems} ítem(s) · ${_fmtFechaCorta(c.fecha)}',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton(
+                              onPressed: () async {
+                                Navigator.pop(ctx);
+                                await _retomarCarrito(c);
+                              },
+                              child: const Text('Retomar'),
+                            ),
+                            IconButton(
+                              tooltip: 'Eliminar',
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 20,
+                                color: AppTheme.accentDanger,
+                              ),
+                              onPressed: () async {
+                                await ref
+                                    .read(carritoPausadoDatasourceProvider)
+                                    .eliminar(c.id);
+                                ref.invalidate(carritosPausadosProvider);
+                                setLocal(() {
+                                  futuro = ref
+                                      .read(carritoPausadoDatasourceProvider)
+                                      .listar();
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cerrar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _fmtFechaCorta(DateTime f) {
+    String dos(int n) => n.toString().padLeft(2, '0');
+    return '${dos(f.day)}/${dos(f.month)} ${dos(f.hour)}:${dos(f.minute)}';
+  }
+
+  /// Retoma un carrito pausado: reemplaza el actual (con confirmación
+  /// si hay ítems) y restaura productos/cantidades desde el catálogo.
+  Future<void> _retomarCarrito(CarritoPausado carrito) async {
+    final estado = ref.read(posCartProvider);
+    if (estado.lines.isNotEmpty) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Reemplazar venta actual'),
+          content: const Text(
+            'Hay una venta en curso. Si retomas la pausada, la actual '
+            'se descartará. ¿Continuar?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Reemplazar'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    final notifier = ref.read(posCartProvider.notifier);
+    notifier.clearCart();
+    var restaurados = 0;
+    for (final item in carrito.items) {
+      final producto = await ref
+          .read(productoDatasourceProvider)
+          .obtenerPorId(item.productoId);
+      if (!mounted) return;
+      if (producto == null) continue;
+      notifier.addLine(
+        CartLine(
+          productoId: producto.id!,
+          codigoBarras: producto.codigoBarras,
+          nombre: producto.nombre,
+          precioUnitario: producto.precioVenta,
+          cantidad: item.cantidad,
+          stockDisponible: producto.stockActual,
+          unidadMedida: producto.unidadMedida,
+          permiteDecimales: producto.permiteDecimales,
+        ),
+      );
+      restaurados++;
+    }
+    await ref.read(carritoPausadoDatasourceProvider).eliminar(carrito.id);
+    ref.invalidate(carritosPausadosProvider);
+    if (mounted) {
+      _snack(
+        restaurados == carrito.items.length
+            ? 'Venta retomada.'
+            : 'Venta retomada con $restaurados de ${carrito.items.length} ítems '
+                  '(algunos ya no están en el catálogo).',
+      );
+    }
   }
 
   Widget _buscadorPill() {
@@ -1227,8 +1562,10 @@ class _PosPageState extends ConsumerState<PosPage> {
         fillColor: AppTheme.surfaceContainerHigh,
         hintText: 'Buscar o escanear código',
         hintStyle: const TextStyle(color: AppTheme.darkTextSecondary),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 12,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(999),
           borderSide: BorderSide.none,
@@ -1239,10 +1576,7 @@ class _PosPageState extends ConsumerState<PosPage> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(999),
-          borderSide: const BorderSide(
-            color: AppTheme.accentGreen,
-            width: 1.5,
-          ),
+          borderSide: const BorderSide(color: AppTheme.accentGreen, width: 1.5),
         ),
         prefixIcon: const Icon(
           Icons.search_rounded,
@@ -1297,8 +1631,9 @@ class _PosPageState extends ConsumerState<PosPage> {
     // Antes una sola Row con stepper+monto+borrar podía pintar
     // fuera de los límites, y lo pintado fuera NO recibe toques
     // (framework: el hit-test exige estar dentro del bounds).
-    final colorStock =
-        line.excedeStock ? AppTheme.accentDanger : Colors.white70;
+    final colorStock = line.excedeStock
+        ? AppTheme.accentDanger
+        : Colors.white70;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Container(
@@ -1323,9 +1658,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                       ? AppTheme.borderDanger
                       : AppTheme.accentGreen.withValues(alpha: 0.18),
                   child: Text(
-                    line.nombre.isEmpty
-                        ? '?'
-                        : line.nombre[0].toUpperCase(),
+                    line.nombre.isEmpty ? '?' : line.nombre[0].toUpperCase(),
                     style: TextStyle(
                       color: line.excedeStock
                           ? AppTheme.accentDanger
@@ -1351,7 +1684,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '${CurrencyUtils.format(line.precioUnitario)} × ${line.cantidad}',
+                        '${CurrencyUtils.format(line.precioUnitario)} × ${_fmtCantidad(line.cantidad)}${line.permiteDecimales ? ' / ${line.unidadMedida}' : ''}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: colorStock, fontSize: 13),
@@ -1377,7 +1710,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                 Expanded(
                   child: Text(
                     line.stockDisponible != null
-                        ? 'Stock: ${line.stockDisponible}'
+                        ? 'Stock: ${_fmtCantidad(line.stockDisponible!)}'
                         : 'Sin stock registrado',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1388,23 +1721,26 @@ class _PosPageState extends ConsumerState<PosPage> {
                   tooltip: 'Menos',
                   onPressed: () => notifier.setCantidad(
                     line.productoId,
-                    line.cantidad - 1,
+                    line.cantidad - (line.permiteDecimales ? 0.25 : 1),
                   ),
                   icon: const Icon(
                     Icons.remove_circle_outline,
                     color: AppTheme.accentCyan,
                   ),
                 ),
-                Text(
-                  '${line.cantidad}',
-                  style: const TextStyle(color: Colors.white)
-                      .merge(AppTheme.money),
+                GestureDetector(
+                  onTap: () => _editarCantidadExacta(line, notifier),
+                  child: Text(
+                    _fmtCantidad(line.cantidad),
+                    style: const TextStyle(color: Colors.white)
+                        .merge(AppTheme.money),
+                  ),
                 ),
                 IconButton(
                   tooltip: 'Más',
                   onPressed: () => notifier.setCantidad(
                     line.productoId,
-                    line.cantidad + 1,
+                    line.cantidad + (line.permiteDecimales ? 0.25 : 1),
                   ),
                   icon: const Icon(
                     Icons.add_circle_outline,
@@ -1450,13 +1786,15 @@ class _PosPageState extends ConsumerState<PosPage> {
                 width: 118,
                 child: TextField(
                   controller: _descuentoCtrl,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   textAlign: TextAlign.right,
                   decoration: InputDecoration(
                     hintText: 'S/ 0.00',
-                    hintStyle:
-                        const TextStyle(color: AppTheme.darkTextSecondary),
+                    hintStyle: const TextStyle(
+                      color: AppTheme.darkTextSecondary,
+                    ),
                     filled: true,
                     fillColor: AppTheme.surfaceContainerHigh,
                     contentPadding: const EdgeInsets.symmetric(
@@ -1469,12 +1807,10 @@ class _PosPageState extends ConsumerState<PosPage> {
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide:
-                          const BorderSide(color: Color(0x33FFFFFF)),
+                      borderSide: const BorderSide(color: Color(0x33FFFFFF)),
                     ),
                   ),
-                  onChanged: (v) =>
-                      notifier.setDescuento(_parseDouble(v) ?? 0),
+                  onChanged: (v) => notifier.setDescuento(_parseDouble(v) ?? 0),
                 ),
               ),
             ],
@@ -1514,8 +1850,8 @@ class _PosPageState extends ConsumerState<PosPage> {
             metodo: state.metodoPago,
             onChanged: (v) => notifier.setMetodoPago(v),
             metodosActivos: [
-              for (final m in ref.watch(metodosActivosProvider).valueOrNull ??
-                  const [])
+              for (final m
+                  in ref.watch(metodosActivosProvider).valueOrNull ?? const [])
                 (m.codigo, m.nombre),
             ],
           ),
@@ -1548,20 +1884,17 @@ class _PosPageState extends ConsumerState<PosPage> {
           if (state.metodoPago == 'efectivo') ...[
             TextField(
               controller: _recibidoCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(
                 labelText: 'Monto recibido (vacío = exacto)',
               ),
-              onChanged: (v) => notifier.setMontoRecibidoEfectivo(
-                _parseDouble(v) ?? 0,
-              ),
+              onChanged: (v) =>
+                  notifier.setMontoRecibidoEfectivo(_parseDouble(v) ?? 0),
             ),
             const SizedBox(height: 10),
-            QuickAmountChips(
-              onExacto: _exactoTap,
-              onAmount: _montoRapido,
-            ),
+            QuickAmountChips(onExacto: _exactoTap, onAmount: _montoRapido),
           ],
           if (isDigital)
             TextField(
@@ -1576,14 +1909,14 @@ class _PosPageState extends ConsumerState<PosPage> {
             const SizedBox(height: 10),
             TextField(
               controller: _pagoInicialCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(
                 labelText: 'Pago inicial en efectivo (0 = fiado 100%)',
               ),
-              onChanged: (v) => notifier.setPagoInicialFiado(
-                _parseDouble(v) ?? 0,
-              ),
+              onChanged: (v) =>
+                  notifier.setPagoInicialFiado(_parseDouble(v) ?? 0),
             ),
           ],
           if (state.metodoPago == 'mixto') ...[
@@ -1592,11 +1925,10 @@ class _PosPageState extends ConsumerState<PosPage> {
                 Expanded(
                   child: TextField(
                     controller: _mixtoEfectivoCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'Efectivo S/',
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
+                    decoration: const InputDecoration(labelText: 'Efectivo S/'),
                     onChanged: (v) =>
                         notifier.setMixtoEfectivo(_parseDouble(v) ?? 0),
                   ),
@@ -1605,11 +1937,10 @@ class _PosPageState extends ConsumerState<PosPage> {
                 Expanded(
                   child: TextField(
                     controller: _mixtoDigitalCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'Yape S/',
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
+                    decoration: const InputDecoration(labelText: 'Yape S/'),
                     onChanged: (v) =>
                         notifier.setMixtoDigital(_parseDouble(v) ?? 0),
                   ),
@@ -1639,21 +1970,25 @@ class _PosPageState extends ConsumerState<PosPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(posCartProvider);
     final notifier = ref.read(posCartProvider.notifier);
-    final isDigital = state.metodoPago == 'yape' ||
+    final isDigital =
+        state.metodoPago == 'yape' ||
         state.metodoPago == 'plin' ||
         state.metodoPago == 'tarjeta' ||
         state.metodoPago == 'transferencia';
-    final totalItems =
-        state.lines.fold<int>(0, (acc, l) => acc + l.cantidad);
-    final vueltoEfectivo = state.metodoPago == 'efectivo' &&
+    final totalItems = state.lines.fold<double>(
+      0,
+      (acc, l) => acc + l.cantidad,
+    );
+    final vueltoEfectivo =
+        state.metodoPago == 'efectivo' &&
             state.montoRecibidoEfectivo > state.total
         ? state.montoRecibidoEfectivo - state.total
         : 0.0;
     final saldoFiado = state.metodoPago == 'fiado'
         ? state.total - state.pagoInicialFiado
         : state.metodoPago == 'mixto'
-            ? state.total - state.mixtoEfectivo - state.mixtoDigital
-            : 0.0;
+        ? state.total - state.mixtoEfectivo - state.mixtoDigital
+        : 0.0;
 
     // POS de una sola pantalla: la acción "+" ahora vive en el header
     // para que jamás tape la barra fija de "Cobrar →".
@@ -1670,6 +2005,10 @@ class _PosPageState extends ConsumerState<PosPage> {
                   child: _buscadorPill(),
                 ),
                 Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: _chipsCategorias(),
+                ),
+                Padding(
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
                   child: _chipsTerminos(),
                 ),
@@ -1679,7 +2018,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                 ValueListenableBuilder<String>(
                   valueListenable: _busquedaQueryN,
                   builder: (context, consulta, _) {
-                    if (consulta.isEmpty) {
+                    if (consulta.isEmpty && _chipSel == 'todos') {
                       return const SizedBox.shrink();
                     }
                     return Padding(
@@ -1689,8 +2028,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                         decoration: BoxDecoration(
                           color: AppTheme.surfaceContainer,
                           borderRadius: BorderRadius.circular(20),
-                          border:
-                              Border.all(color: const Color(0x33FFFFFF)),
+                          border: Border.all(color: const Color(0x33FFFFFF)),
                         ),
                         padding: const EdgeInsets.all(12),
                         child: SingleChildScrollView(
@@ -1712,7 +2050,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                             children: [
                               Expanded(child: _titulo('Carrito')),
                               Text(
-                                '$totalItems ítems · Subtotal '
+                                '${_fmtCantidad(totalItems)} ítems · Subtotal '
                                 '${CurrencyUtils.format(state.subtotal)}',
                                 style: const TextStyle(
                                   color: AppTheme.accentCyan,
@@ -1727,13 +2065,11 @@ class _PosPageState extends ConsumerState<PosPage> {
                         else
                           ListView.builder(
                             shrinkWrap: true,
-                            physics:
-                                const NeverScrollableScrollPhysics(),
+                            physics: const NeverScrollableScrollPhysics(),
                             padding: EdgeInsets.zero,
                             itemCount: state.lines.length,
                             itemBuilder: (context, index) =>
-                                _lineaCarrito(
-                                    state.lines[index], notifier),
+                                _lineaCarrito(state.lines[index], notifier),
                           ),
                         _bloquePago(
                           state,

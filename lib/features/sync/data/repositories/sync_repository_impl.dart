@@ -52,8 +52,9 @@ class SyncRepositoryImpl implements SyncRepository {
 
   @override
   Future<int> pendientesCount() async {
-    final rows =
-        await _database.customSelect('SELECT COUNT(*) AS n FROM sync_queue').get();
+    final rows = await _database
+        .customSelect('SELECT COUNT(*) AS n FROM sync_queue')
+        .get();
     return rows.isEmpty ? 0 : (rows.first.data['n'] as int? ?? 0);
   }
 
@@ -85,10 +86,7 @@ class SyncRepositoryImpl implements SyncRepository {
       return _estado;
     } catch (e) {
       debugPrint('SyncRepository: ciclo falló: $e');
-      await _emitir(
-        estado: EstadoSyncEnum.error,
-        error: _resumenError(e),
-      );
+      await _emitir(estado: EstadoSyncEnum.error, error: _resumenError(e));
       return _estado;
     } finally {
       _sincronizando = false;
@@ -118,8 +116,7 @@ class SyncRepositoryImpl implements SyncRepository {
               .get();
       if (entradas.isEmpty) continue;
 
-      final insUpd =
-          entradas.where((e) => e.operation != 'delete').toList();
+      final insUpd = entradas.where((e) => e.operation != 'delete').toList();
       final dels = entradas.where((e) => e.operation == 'delete').toList();
       final procesadas = <int>[];
 
@@ -182,8 +179,7 @@ class SyncRepositoryImpl implements SyncRepository {
   // =========================================================================
 
   Future<void> _pull(String userId) async {
-    final since = _ultimaSync ??
-        DateTime.fromMillisecondsSinceEpoch(0);
+    final since = _ultimaSync ?? DateTime.fromMillisecondsSinceEpoch(0);
     // Mapas inversos: uuid remoto → id local (se extienden al insertar).
     final mapasInv = <String, Map<String, int>>{};
     for (final padre in SupabaseSyncDatasource.padres) {
@@ -201,8 +197,12 @@ class SyncRepositoryImpl implements SyncRepository {
       for (final tabla in SupabaseSyncDatasource.ordenPush) {
         var desde = 0;
         while (true) {
-          final paginaRows =
-              await _ds.pagina(tabla, since, desde, desde + _pagina - 1);
+          final paginaRows = await _ds.pagina(
+            tabla,
+            since,
+            desde,
+            desde + _pagina - 1,
+          );
           if (paginaRows.isEmpty) break;
           for (final filaRemota in paginaRows) {
             await _aplicarFila(tabla, filaRemota, fkLocal, mapasInv);
@@ -229,8 +229,9 @@ class SyncRepositoryImpl implements SyncRepository {
   ) async {
     final remoteId = filaRemota['id'] as String?;
     if (remoteId == null) return;
-    final claveRemota =
-        tabla == 'configuracion' ? filaRemota['clave'] as String? : null;
+    final claveRemota = tabla == 'configuracion'
+        ? filaRemota['clave'] as String?
+        : null;
 
     final pkLocal = await _buscarLocal(tabla, remoteId, claveRemota);
     final tombstone = filaRemota['deleted_at'] != null;
@@ -316,8 +317,7 @@ class SyncRepositoryImpl implements SyncRepository {
       _emitir(estado: EstadoSyncEnum.sinConexion);
 
   @override
-  Future<void> marcarVinculacionPendiente() =>
-      _emitir(vinculacion: true);
+  Future<void> marcarVinculacionPendiente() => _emitir(vinculacion: true);
 
   // =========================================================================
   // Limpieza al cerrar sesión
@@ -360,21 +360,26 @@ class SyncRepositoryImpl implements SyncRepository {
     String recordId,
   ) async {
     final pk = SupabaseSyncDatasource.pkLocal(tabla);
-    final rows = await _database.customSelect(
-      'SELECT * FROM "$tabla" WHERE "$pk" = ?',
-      variables: pk == 'id'
-          ? [Variable.withInt(int.parse(recordId))]
-          : [Variable.withString(recordId)],
-    ).get();
+    final esPkTexto = tabla == 'configuracion' || tabla == 'carritos_pausados';
+    final rows = await _database
+        .customSelect(
+          'SELECT * FROM "$tabla" WHERE "$pk" = ?',
+          variables: esPkTexto
+              ? [Variable.withString(recordId)]
+              : [Variable.withInt(int.parse(recordId))],
+        )
+        .get();
     if (rows.isEmpty) return null;
     return rows.first.data;
   }
 
   Future<Map<String, String>> _mapaRemoteId(String tabla) async {
     final pk = SupabaseSyncDatasource.pkLocal(tabla);
-    final rows = await _database.customSelect(
-      'SELECT "$pk" AS k, remote_id FROM "$tabla" WHERE remote_id IS NOT NULL',
-    ).get();
+    final rows = await _database
+        .customSelect(
+          'SELECT "$pk" AS k, remote_id FROM "$tabla" WHERE remote_id IS NOT NULL',
+        )
+        .get();
     final out = <String, String>{};
     for (final r in rows) {
       final k = r.data['k'];
@@ -386,9 +391,11 @@ class SyncRepositoryImpl implements SyncRepository {
 
   Future<Map<String, int>> _mapaInverso(String tabla) async {
     final pk = SupabaseSyncDatasource.pkLocal(tabla);
-    final rows = await _database.customSelect(
-      'SELECT "$pk" AS k, remote_id FROM "$tabla" WHERE remote_id IS NOT NULL',
-    ).get();
+    final rows = await _database
+        .customSelect(
+          'SELECT "$pk" AS k, remote_id FROM "$tabla" WHERE remote_id IS NOT NULL',
+        )
+        .get();
     final out = <String, int>{};
     for (final r in rows) {
       final k = r.data['k'];
@@ -404,20 +411,24 @@ class SyncRepositoryImpl implements SyncRepository {
     String? claveRemota,
   ) async {
     if (tabla == 'configuracion') {
-      final rows = await _database.customSelect(
-        'SELECT clave FROM configuracion WHERE remote_id = ? OR clave = ?',
-        variables: [
-          Variable.withString(remoteId),
-          Variable.withString(claveRemota ?? ''),
-        ],
-      ).get();
+      final rows = await _database
+          .customSelect(
+            'SELECT clave FROM configuracion WHERE remote_id = ? OR clave = ?',
+            variables: [
+              Variable.withString(remoteId),
+              Variable.withString(claveRemota ?? ''),
+            ],
+          )
+          .get();
       return rows.isEmpty ? null : rows.first.data['clave'] as String?;
     }
-    final rows = await _database.customSelect(
-      'SELECT id FROM "$tabla" WHERE remote_id = ?',
-      variables: [Variable.withString(remoteId)],
-    ).get();
-    return rows.isEmpty ? null : rows.first.data['id'] as int?;
+    final rows = await _database
+        .customSelect(
+          'SELECT id FROM "$tabla" WHERE remote_id = ?',
+          variables: [Variable.withString(remoteId)],
+        )
+        .get();
+    return rows.isEmpty ? null : rows.first.data['id'];
   }
 
   Future<void> _backfillRemoteId(
@@ -426,7 +437,8 @@ class SyncRepositoryImpl implements SyncRepository {
     String uuid,
   ) async {
     final pk = SupabaseSyncDatasource.pkLocal(tabla);
-    final Object? arg = pk == 'id' ? int.tryParse(recordId) : recordId;
+    final esPkTexto = tabla == 'configuracion' || tabla == 'carritos_pausados';
+    final Object? arg = esPkTexto ? recordId : int.tryParse(recordId);
     if (arg == null) return;
     await _database.customStatement(
       'UPDATE "$tabla" SET remote_id = ? WHERE "$pk" = ?',
@@ -443,12 +455,15 @@ class SyncRepositoryImpl implements SyncRepository {
     final spec = SupabaseSyncDatasource.specs[tabla]!;
     final cols = <String>[
       if (tabla == 'configuracion') 'clave',
+      // PK texto uuid (Fase 3): la fila remota trae su propio id.
+      if (tabla == 'carritos_pausados') 'id',
       ...spec.map((c) => c.$1),
       'remote_id',
       'updated_at',
     ];
     final args = <Object?>[
       if (tabla == 'configuracion') valores['clave'],
+      if (tabla == 'carritos_pausados') remoteId,
       ...spec.map((c) => valores[c.$1]),
       remoteId,
       updatedAt,
@@ -458,10 +473,10 @@ class SyncRepositoryImpl implements SyncRepository {
       'INSERT INTO "$tabla" (${cols.join(', ')}) VALUES ($placeholders)',
       args.map(_bind).toList(),
     );
-    if (tabla == 'configuracion') return null;
-    final rows = await _database.customSelect(
-      'SELECT last_insert_rowid() AS id',
-    ).get();
+    if (tabla == 'configuracion' || tabla == 'carritos_pausados') return null;
+    final rows = await _database
+        .customSelect('SELECT last_insert_rowid() AS id')
+        .get();
     return rows.first.data['id'] as int?;
   }
 
@@ -493,10 +508,9 @@ class SyncRepositoryImpl implements SyncRepository {
 
   Future<void> _borrarLocal(String tabla, Object pkLocal) async {
     final pk = SupabaseSyncDatasource.pkLocal(tabla);
-    await _database.customStatement(
-      'DELETE FROM "$tabla" WHERE "$pk" = ?',
-      [pkLocal],
-    );
+    await _database.customStatement('DELETE FROM "$tabla" WHERE "$pk" = ?', [
+      pkLocal,
+    ]);
   }
 
   Future<void> _borrarEntradas(List<int> ids) async {
@@ -579,7 +593,9 @@ class SyncRepositoryImpl implements SyncRepository {
   ) {
     final out = <List<Map<String, Object?>>>[];
     for (var i = 0; i < filas.length; i += tam) {
-      out.add(filas.sublist(i, i + tam > filas.length ? filas.length : i + tam));
+      out.add(
+        filas.sublist(i, i + tam > filas.length ? filas.length : i + tam),
+      );
     }
     return out;
   }
