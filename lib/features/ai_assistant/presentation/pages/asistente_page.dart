@@ -74,17 +74,27 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
   }
 
   Future<void> _cargarEstado() async {
-    final config = ref.read(aiAssistantConfigServiceProvider);
-    final modelo = await config.modeloSeleccionado();
-    final clave = await config.hayClave();
-    final mensajes = await ref.read(aiMessagesDatasourceProvider).listar();
-    if (!mounted) return;
-    setState(() {
-      _modelo = modelo;
-      _hayClave = clave;
-      _mensajes = mensajes;
-      _cargando = false;
-    });
+    try {
+      final config = ref.read(aiAssistantConfigServiceProvider);
+      final modelo = await config.modeloSeleccionado();
+      final clave = await config.hayClave();
+      final mensajes = await ref.read(aiMessagesDatasourceProvider).listar();
+      if (!mounted) return;
+      setState(() {
+        _modelo = modelo;
+        _hayClave = clave;
+        _mensajes = mensajes;
+        _cargando = false;
+      });
+    } catch (e) {
+      // Almacenamiento preferences/secure storage: error visible en vez
+      // de spinner infinito.
+      if (!mounted) return;
+      setState(() {
+        _cargando = false;
+        _error = 'No se pudo cargar la configuración del asistente: $e';
+      });
+    }
   }
 
   void _snack(String mensaje) {
@@ -348,6 +358,12 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
 
   @override
   Widget build(BuildContext context) {
+    // FIX 01-ene-2027: esta pantalla se construye con el arranque del
+    // shell (todas las ramas vivas) y su estado se cargaba una sola
+    // vez; al guardar la clave en Ajustes quedaba "bloqueada" pidiendo
+    // una clave ya guardada. Escucha el contador de configuración y
+    // recarga (clave/modelo/historial) sin recrearse.
+    ref.listen<int>(configIaVersionProvider, (_, __) => _cargarEstado());
     return Scaffold(
       body: Stack(
         children: [
@@ -676,6 +692,13 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
                 onPressed: () => context.go('/ajustes'),
                 icon: const Icon(Icons.settings_rounded, size: 18),
                 label: const Text('Configurar en Ajustes'),
+              ),
+              // Respaldo por si el estado quedó obsoleto (la clave se
+              // guardó en otra sesión de la app): relee sin reiniciar.
+              TextButton.icon(
+                onPressed: _cargarEstado,
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: const Text('Ya la guardé — reintentar'),
               ),
             ],
           ),

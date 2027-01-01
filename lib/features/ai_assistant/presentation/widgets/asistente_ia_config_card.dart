@@ -114,6 +114,9 @@ class _AsistenteIaConfigCardState extends ConsumerState<AsistenteIaConfigCard> {
           .timeout(_kTimeoutLocal);
       _ctrl.clear();
       await _cargar();
+      // La pantalla Asistente (viva desde el arranque del shell) se
+      // entera del cambio y deja de mostrarse bloqueada.
+      ref.read(configIaVersionProvider.notifier).state++;
       if (mounted) _snack('Clave guardada en este dispositivo.');
       await _precargarCatalogo();
     } catch (e) {
@@ -201,6 +204,7 @@ class _AsistenteIaConfigCardState extends ConsumerState<AsistenteIaConfigCard> {
     try {
       await config.borrarClave().timeout(_kTimeoutLocal);
       await _cargar();
+      ref.read(configIaVersionProvider.notifier).state++;
       if (!mounted) return;
       _snack(
         config.hayClaveBuild
@@ -223,7 +227,10 @@ class _AsistenteIaConfigCardState extends ConsumerState<AsistenteIaConfigCard> {
       config: config,
       modeloActual: _modelo,
     );
-    if (elegido != null) setState(() => _modelo = elegido);
+    if (elegido != null) {
+      setState(() => _modelo = elegido);
+      ref.read(configIaVersionProvider.notifier).state++;
+    }
   }
 
   String _fmtFecha(DateTime? f) {

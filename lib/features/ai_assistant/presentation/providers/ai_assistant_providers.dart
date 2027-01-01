@@ -14,6 +14,17 @@ final aiAssistantConfigServiceProvider = Provider<AiAssistantConfigService>((
   return const AiAssistantConfigService();
 });
 
+/// Contador de versión de la configuración del Asistente: Ajustes lo
+/// incrementa al guardar/borrar la clave o elegir modelo.
+///
+/// FIX 01-ene-2027: el shell construye TODAS sus ramas al iniciar
+/// (`StatefulShellRoute.indexedStack`), así que la pantalla Asistente
+/// carga su estado una sola vez en `initState` —antes de que el dueño
+/// configure la clave— y al quedar viva nunca se enteraba del cambio
+/// (quedaba "bloqueada" pidiendo una clave ya guardada). Esta pantalla
+/// escucha este contador y recarga su estado sin recrearse.
+final configIaVersionProvider = StateProvider<int>((ref) => 0);
+
 /// Historial local (`ai_messages`), sobre la conexión única de Drift.
 final aiMessagesDatasourceProvider = Provider<AiMessagesDatasource>((ref) {
   return AiMessagesDatasource(ref.watch(appDatabaseProvider));
