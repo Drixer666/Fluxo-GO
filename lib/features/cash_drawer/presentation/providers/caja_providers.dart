@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/features/cash_drawer/data/datasources/caja_local_datasource.dart';
+import 'package:fluxo_go/features/cash_drawer/data/datasources/gasto_local_datasource.dart';
+import 'package:fluxo_go/features/cash_drawer/domain/entities/gasto_caja.dart';
 import 'package:fluxo_go/features/cash_drawer/data/repositories/caja_repository_impl.dart';
 import 'package:fluxo_go/features/cash_drawer/domain/entities/corte_caja.dart';
 import 'package:fluxo_go/features/cash_drawer/domain/entities/turno_caja.dart';
@@ -49,4 +51,26 @@ final turnoActivoProvider = FutureProvider<TurnoCaja?>((ref) {
 /// Cortes registrados, del más reciente al más antiguo.
 final cortesProvider = FutureProvider<List<CorteCaja>>((ref) {
   return ref.watch(listarCortesProvider).call();
+});
+
+// ===========================================================================
+// Egresos de caja (Fase 2)
+// ===========================================================================
+
+/// Datasource de egresos sobre la misma conexión.
+final gastoDatasourceProvider = Provider<GastoLocalDatasource>((ref) {
+  return GastoLocalDatasource(ref.watch(appDatabaseProvider));
+});
+
+/// Egresos de un turno (del más reciente al más antiguo).
+final gastosTurnoProvider =
+    FutureProvider.family<List<GastoCaja>, int>((ref, turnoId) {
+  return ref.watch(gastoDatasourceProvider).listarPorTurno(turnoId);
+});
+
+/// Desglose exacto por medio de pago del turno activo (suma de
+/// `pagos_venta.monto` por código, misma convención que el corte).
+final desgloseMetodosTurnoProvider =
+    FutureProvider.family<Map<String, double>, int>((ref, turnoId) {
+  return ref.watch(cajaDatasourceProvider).desglosePorMetodo(turnoId);
 });

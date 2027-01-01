@@ -44,6 +44,8 @@ dependencies:
   local_auth: ^2.3.0           # Biométrico opcional
   http: ^1.2.2                 # Sincronización futura (opcional)
   supabase_flutter: ^2.18.6    # Backend nube (sync offline-first, solo dueño)
+  print_bluetooth_thermal: ^1.2.5 # Impresora térmica BT 58/80mm (Fase 2.3)
+  image: ^4.15.1               # Logo monocromo para ticket térmico
   # Login del dueño: email OTP nativo de Supabase (código de 6 dígitos) —
   # sin Google Cloud ni clientes OAuth (decisión del usuario, Paso 29).
 

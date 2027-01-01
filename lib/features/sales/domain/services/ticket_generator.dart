@@ -32,6 +32,7 @@ class TicketGenerator {
     String? nombreCaja,
     String? nombreNegocio,
     String? telefonoNegocio,
+    Map<String, String>? etiquetasMetodo,
   }) {
     final b = StringBuffer();
     void linea([String txt = '']) => b.writeln(txt);
@@ -72,10 +73,10 @@ class TicketGenerator {
     linea(_dosColumnas('TOTAL', _monto(venta.total)));
     fino();
 
-    linea('Pago: ${etiquetaMetodo(venta.metodoPago)}');
+    linea('Pago: ${etiquetaMetodo(venta.metodoPago, etiquetas: etiquetasMetodo)}');
     if (venta.pagos.length > 1) {
       for (final pago in venta.pagos) {
-        linea('  ${etiquetaMetodo(pago.metodoCodigo)}: '
+        linea('  ${etiquetaMetodo(pago.metodoCodigo, etiquetas: etiquetasMetodo)}: '
             '${_monto(pago.monto)}');
       }
     } else if (venta.pagos.length == 1) {
@@ -122,7 +123,12 @@ class TicketGenerator {
 
   /// Etiqueta legible de un método de pago (reutilizada por la
   /// pantalla de detalle de venta).
-  static String etiquetaMetodo(String codigo) {
+  /// Etiqueta de un método: nombre configurado si viene en
+  /// [etiquetas] (medios custom de Fase 2); si no, la clásica por código
+  /// (capitalizada para códigos nuevos sin etiqueta).
+  static String etiquetaMetodo(String codigo, {Map<String, String>? etiquetas}) {
+    final custom = etiquetas?[codigo]?.trim();
+    if (custom != null && custom.isNotEmpty) return custom;
     switch (codigo) {
       case 'efectivo':
         return 'Efectivo';
@@ -139,7 +145,9 @@ class TicketGenerator {
       case 'mixto':
         return 'Pago mixto';
       default:
-        return codigo;
+        if (codigo.isEmpty) return codigo;
+        final limpio = codigo.replaceAll('_', ' ');
+        return limpio[0].toUpperCase() + limpio.substring(1);
     }
   }
 }

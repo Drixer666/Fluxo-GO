@@ -3,8 +3,9 @@ import 'package:equatable/equatable.dart';
 /// Entidad de dominio: corte de caja al cerrar un turno.
 ///
 /// Desglosa lo cobrado por método de pago y cuadra el efectivo físico:
-/// `saldoEsperado = saldoInicial del turno + totalEfectivo` (sin egresos
-/// modelados por ahora) y `diferencia = saldoReal - saldoEsperado`.
+/// `saldoEsperado = saldoInicial + totalEfectivo - egresosEfectivo`
+/// (Fase 2: restan los egresos pagados en efectivo del turno) y
+/// `diferencia = saldoReal - saldoEsperado`.
 class CorteCaja extends Equatable {
   final int? id;
   final int cajaId;
@@ -17,6 +18,11 @@ class CorteCaja extends Equatable {
   final double totalFiado;
   final double totalMixto;
   final double saldoEsperado;
+
+  /// Egresos pagados en efectivo restados del esperado (solo se llena
+  /// en el corte recién creado; en listados históricos vale 0 porque
+  /// no se persiste como columna — el esperado ya lo trae descontado).
+  final double totalEgresosEfectivo;
   final double saldoReal;
   final double diferencia;
   final String estado; // 'pendiente' | 'cuadrado' | 'desajustado'
@@ -34,6 +40,7 @@ class CorteCaja extends Equatable {
     this.totalFiado = 0,
     this.totalMixto = 0,
     this.saldoEsperado = 0,
+    this.totalEgresosEfectivo = 0,
     this.saldoReal = 0,
     this.diferencia = 0,
     this.estado = 'pendiente',
@@ -55,6 +62,7 @@ class CorteCaja extends Equatable {
         totalFiado,
         totalMixto,
         saldoEsperado,
+        totalEgresosEfectivo,
         saldoReal,
         diferencia,
         estado,

@@ -136,11 +136,18 @@ class VentaLocalDatasource {
       }
 
       // --- 5. Insertar pagos de venta ---
+      // Vínculo al medio configurable (Fase 2): se resuelve por código;
+      // null si el código no tiene fila (fiado/mixto/históricos).
+      final metodosPorCodigo = <String, int>{
+        for (final m in await _database.select(_database.metodosPago).get())
+          m.codigo: m.id,
+      };
       for (final pago in venta.pagos) {
         await _database.into(_database.pagosVenta).insert(
               db.PagosVentaCompanion(
                 ventaId: Value(ventaId),
                 metodoCodigo: Value(pago.metodoCodigo),
+                metodoPagoId: Value(metodosPorCodigo[pago.metodoCodigo]),
                 monto: Value(pago.monto),
                 montoRecibido: Value(pago.montoRecibido),
                 vuelto: Value(pago.vuelto),

@@ -12,8 +12,13 @@ import 'package:fluxo_go/features/customers/domain/entities/cliente.dart' as dom
 import 'package:fluxo_go/features/customers/presentation/providers/cliente_providers.dart';
 import 'package:fluxo_go/features/cash_drawer/presentation/providers/caja_providers.dart';
 import 'package:fluxo_go/features/products/presentation/providers/producto_providers.dart';
+import 'package:fluxo_go/features/sales/domain/entities/venta.dart';
+import 'package:fluxo_go/features/sales/domain/services/esc_pos_ticket.dart';
 import 'package:fluxo_go/features/sales/domain/services/ticket_generator.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
+import 'package:fluxo_go/features/settings/domain/entities/metodo_pago.dart';
+import 'package:fluxo_go/features/settings/presentation/providers/impresora_providers.dart';
+import 'package:fluxo_go/features/settings/presentation/providers/metodos_pago_providers.dart';
 import 'package:fluxo_go/features/settings/presentation/providers/negocio_providers.dart';
 import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
 import 'package:go_router/go_router.dart';
@@ -60,6 +65,33 @@ class _PosPageState extends ConsumerState<PosPage> {
   final _manualFocus = FocusNode();
   String? _estadoCajaTexto;
 
+  @override
+  void initState() {
+    super.initState();
+    // Medio predeterminado configurado (Fase 2): preselecciona el método
+    // del POS si el carrito está vacío y aún está el default 'efectivo'.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final metodos = await ref.read(metodosActivosProvider.future);
+        if (!mounted) return;
+        MetodoPago? pred;
+        for (final m in metodos) {
+          if (m.esPredeterminado) {
+            pred = m;
+            break;
+          }
+        }
+        final estado = ref.read(posCartProvider);
+        if (pred != null &&
+            estado.lines.isEmpty &&
+            estado.metodoPago == 'efectivo') {
+          ref.read(posCartProvider.notifier).setMetodoPago(pred.codigo);
+        }
+      } catch (_) {
+        // Sin catálogo de medios: se conserva el default clásico.
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -455,10 +487,13 @@ class _PosPageState extends ConsumerState<PosPage> {
         nombreCaja: turno.nombre,
         nombreNegocio: negocioTicket?.nombre,
         telefonoNegocio: negocioTicket?.telefono,
+        etiquetasMetodo:
+            ref.read(etiquetasMetodoProvider).valueOrNull,
       );
       await _mostrarDialogoTicket(
         folio: folio,
         ticket: ticket,
+        venta: venta,
         stockNegativo: estadoPrevio.tieneStockNegativo,
       );
     } on AppException catch (e) {
@@ -494,9 +529,36 @@ class _PosPageState extends ConsumerState<PosPage> {
     );
   }
 
+  /// Imprime el ticket en la térmica configurada (Fase 2.3).
+  Future<void> _imprimirTermico(Venta venta) async {
+    final servicio = ref.read(impresoraTermicaServiceProvider);
+    final cfg = await servicio.leerConfig();
+    if (cfg == null) {
+      _snack('Configura una impresora térmica en Ajustes.');
+      return;
+    }
+    final negocio = ref.read(negocioConfigProvider).valueOrNull;
+    try {
+      final bytes = await EscPosTicketBuilder(anchoMm: cfg.anchoMm).buildVenta(
+        venta: venta,
+        nombreNegocio: negocio?.nombre,
+        telefonoNegocio: negocio?.telefono,
+        logoRuta: negocio?.logoRuta,
+        etiquetasMetodo: ref.read(etiquetasMetodoProvider).valueOrNull,
+      );
+      await servicio.imprimir(bytes, cfg);
+      if (mounted) _snack('Ticket enviado a la impresora.');
+    } on AppException catch (e) {
+      if (mounted) _snack(e.message);
+    } catch (e) {
+      if (mounted) _snack('No se pudo imprimir: $e');
+    }
+  }
+
   Future<void> _mostrarDialogoTicket({
     required String folio,
     required String ticket,
+    required Venta venta,
     bool stockNegativo = false,
   }) {
     return showDialog<void>(
@@ -536,6 +598,11 @@ class _PosPageState extends ConsumerState<PosPage> {
         ),
         ),
         actions: [
+          TextButton.icon(
+            onPressed: () => _imprimirTermico(venta),
+            icon: const Icon(Icons.print_rounded),
+            label: const Text('Imprimir'),
+          ),
           TextButton.icon(
             onPressed: () async {
               Navigator.of(dialogContext).pop();
@@ -1446,6 +1513,11 @@ class _PosPageState extends ConsumerState<PosPage> {
           SegmentedPago(
             metodo: state.metodoPago,
             onChanged: (v) => notifier.setMetodoPago(v),
+            metodosActivos: [
+              for (final m in ref.watch(metodosActivosProvider).valueOrNull ??
+                  const [])
+                (m.codigo, m.nombre),
+            ],
           ),
           Align(
             alignment: Alignment.centerLeft,

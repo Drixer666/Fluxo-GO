@@ -6,8 +6,11 @@ import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
 import 'package:fluxo_go/features/customers/presentation/providers/cliente_providers.dart';
 import 'package:fluxo_go/features/sales/domain/entities/venta.dart';
+import 'package:fluxo_go/features/sales/domain/services/esc_pos_ticket.dart';
 import 'package:fluxo_go/features/sales/domain/services/ticket_generator.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
+import 'package:fluxo_go/features/settings/presentation/providers/impresora_providers.dart';
+import 'package:fluxo_go/features/settings/presentation/providers/metodos_pago_providers.dart';
 import 'package:fluxo_go/features/settings/presentation/providers/negocio_providers.dart';
 import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
 import 'package:fluxo_go/features/users/presentation/widgets/pin_dialog.dart';
@@ -123,6 +126,36 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
     }
   }
 
+  /// Imprime el ticket en la térmica configurada (Fase 2.3).
+  Future<void> _imprimirTermico() async {
+    final venta = _venta;
+    if (venta == null) return;
+    final servicio = ref.read(impresoraTermicaServiceProvider);
+    final cfg = await servicio.leerConfig();
+    if (cfg == null) {
+      _snack('Configura una impresora térmica en Ajustes.');
+      return;
+    }
+    final negocio = ref.read(negocioConfigProvider).valueOrNull;
+    try {
+      HapticFeedback.lightImpact();
+      final bytes =
+          await EscPosTicketBuilder(anchoMm: cfg.anchoMm).buildVenta(
+        venta: venta,
+        nombreNegocio: negocio?.nombre,
+        telefonoNegocio: negocio?.telefono,
+        logoRuta: negocio?.logoRuta,
+        etiquetasMetodo: ref.read(etiquetasMetodoProvider).valueOrNull,
+      );
+      await servicio.imprimir(bytes, cfg);
+      if (mounted) _snack('Ticket enviado a la impresora.');
+    } on AppException catch (e) {
+      if (mounted) _snack(e.message);
+    } catch (e) {
+      if (mounted) _snack('No se pudo imprimir: $e');
+    }
+  }
+
   Future<void> _compartir() async {
     final venta = _venta;
     if (venta == null) return;
@@ -133,6 +166,7 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
       nombreCajero: _nombreCajero,
       nombreNegocio: negocioTicket?.nombre,
       telefonoNegocio: negocioTicket?.telefono,
+      etiquetasMetodo: ref.read(etiquetasMetodoProvider).valueOrNull,
     );
     try {
       HapticFeedback.lightImpact();
@@ -572,6 +606,21 @@ class _DetalleVentaPageState extends ConsumerState<DetalleVentaPage> {
                                       const SizedBox(height: 18),
 
                                       // --- Acciones ---
+                                      SizedBox(
+                                        height: 48,
+                                        child: GlassButton(
+                                          onPressed: _imprimirTermico,
+                                          color: AppTheme.accentGreen,
+                                          child: const Text(
+                                            'Imprimir ticket',
+                                            style: TextStyle(
+                                              color: Colors.black,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
                                       SizedBox(
                                         height: 48,
                                         child: GlassButton(

@@ -10,14 +10,6 @@ import 'package:fluxo_go/core/theme/app_theme.dart';
 /// con este proyecto) y `expressive_ui_kit` no se verificó localmente,
 /// por lo que se usa la librería Material incluida en el SDK.
 
-/// Segmentos primarios del método de pago (M3 recomienda 2–5).
-const List<String> _metodosPrimarios = [
-  'efectivo',
-  'yape',
-  'plin',
-  'fiado',
-];
-
 /// Etiqueta legible de un método (sentence case M3).
 String etiquetaMetodoCorta(String codigo) {
   switch (codigo) {
@@ -47,10 +39,15 @@ class SegmentedPago extends StatelessWidget {
   final String metodo;
   final ValueChanged<String> onChanged;
 
+  /// Medios configurables activos (código, nombre) desde Ajustes
+  /// (Fase 2). Si es null/vacío se usan los segmentos clásicos.
+  final List<(String, String)>? metodosActivos;
+
   const SegmentedPago({
     super.key,
     required this.metodo,
     required this.onChanged,
+    this.metodosActivos,
   });
 
   static const _segmentos = <String, (IconData, String)>{
@@ -65,7 +62,59 @@ class SegmentedPago extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final esPrimario = _metodosPrimarios.contains(metodo);
+    // Segmentos dinámicos desde los medios configurables (Fase 2):
+    // primarios = efectivo/yape/plin si están activos (+ fiado fijo);
+    // el resto va al menú «Más». Sin datos configurados: clásicos.
+    IconData iconoDe(String codigo) {
+      switch (codigo) {
+        case 'efectivo':
+          return Icons.payments_outlined;
+        case 'yape':
+          return Icons.qr_code_2_outlined;
+        case 'plin':
+          return Icons.bolt_outlined;
+        case 'fiado':
+          return Icons.receipt_long_outlined;
+        case 'tarjeta':
+          return Icons.credit_card_rounded;
+        case 'transferencia':
+          return Icons.swap_horiz_rounded;
+        default:
+          return Icons.payments_outlined;
+      }
+    }
+
+    final Map<String, (IconData, String)> segmentos;
+    final List<String> otros;
+    final Map<String, String> etiquetas = {
+      for (final (cod, nom) in metodosActivos ?? const <(String, String)>[])
+        cod: nom,
+    };
+    if (metodosActivos == null || metodosActivos!.isEmpty) {
+      segmentos = _segmentos;
+      otros = _otros;
+    } else {
+      final porCodigo = {for (final m in metodosActivos!) m.$1: m};
+      final primarios = <String, (IconData, String)>{};
+      for (final cod in const ['efectivo', 'yape', 'plin']) {
+        final m = porCodigo[cod];
+        if (m != null) primarios[cod] = (iconoDe(cod), m.$2);
+      }
+      primarios['fiado'] = (Icons.receipt_long_outlined, 'Fiado');
+      if (primarios.length == 1) {
+        for (final m in metodosActivos!) {
+          if (primarios.length >= 4) break;
+          primarios[m.$1] = (iconoDe(m.$1), m.$2);
+        }
+      }
+      segmentos = primarios;
+      otros = [
+        for (final m in metodosActivos!)
+          if (!primarios.containsKey(m.$1)) m.$1,
+        'mixto',
+      ];
+    }
+    final esPrimario = segmentos.containsKey(metodo);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -80,7 +129,7 @@ class SegmentedPago extends StatelessWidget {
             borderRadius: BorderRadius.circular(13),
             child: Row(
               children: [
-                for (var i = 0; i < _segmentos.length; i++) ...[
+                for (var i = 0; i < segmentos.length; i++) ...[
                   if (i > 0)
                     Container(
                       width: 1,
@@ -89,12 +138,12 @@ class SegmentedPago extends StatelessWidget {
                     ),
                   Expanded(
                     child: _SegmentoPagoItem(
-                      label: _segmentos.values.elementAt(i).$2,
-                      icon: _segmentos.values.elementAt(i).$1,
+                      label: segmentos.values.elementAt(i).$2,
+                      icon: segmentos.values.elementAt(i).$1,
                       seleccionado: esPrimario &&
-                          metodo == _segmentos.keys.elementAt(i),
+                          metodo == segmentos.keys.elementAt(i),
                       onTap: () =>
-                          onChanged(_segmentos.keys.elementAt(i)),
+                          onChanged(segmentos.keys.elementAt(i)),
                     ),
                   ),
                 ],
@@ -111,10 +160,10 @@ class SegmentedPago extends StatelessWidget {
             initialValue: esPrimario ? null : metodo,
             onSelected: onChanged,
             itemBuilder: (context) => [
-              for (final m in _otros)
+              for (final m in otros)
                 PopupMenuItem<String>(
                   value: m,
-                  child: Text(etiquetaMetodoCorta(m)),
+                  child: Text(etiquetas[m] ?? etiquetaMetodoCorta(m)),
                 ),
             ],
             child: Container(

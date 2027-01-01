@@ -109,8 +109,25 @@ class CajaLocalDatasource {
           CurrencyUtils.round2(totales[codigo] ?? 0);
 
       final totalEfectivo = totalDe('efectivo');
-      final saldoEsperado =
-          CurrencyUtils.round2(turnoRow.saldoInicial + totalEfectivo);
+
+      // Egresos pagados en efectivo del turno (Fase 2): restan del
+      // efectivo esperado y se reportan aparte del total de ventas.
+      final gastosTurno = await (_database.select(_database.gastosCaja)
+            ..where((t) => t.turnoCajaId.equals(turnoId)))
+          .get();
+      final metodosRows = await _database.select(_database.metodosPago).get();
+      final idsEfectivo = <int>{
+        for (final m in metodosRows)
+          if (m.codigo == 'efectivo' || m.grupo == 'efectivo') m.id,
+      };
+      final egresosEfectivo = CurrencyUtils.round2(
+        gastosTurno
+            .where((g) => idsEfectivo.contains(g.metodoPagoId))
+            .fold<double>(0, (acc, g) => acc + g.monto),
+      );
+      final saldoEsperado = CurrencyUtils.round2(
+        turnoRow.saldoInicial + totalEfectivo - egresosEfectivo,
+      );
       final diferencia = CurrencyUtils.round2(saldoReal - saldoEsperado);
       final ahora = DateTime.now();
 
@@ -150,9 +167,33 @@ class CajaLocalDatasource {
       if (corteRow == null) {
         throw DatabaseException('No se pudo obtener el corte generado');
       }
-      corte = _toCorte(corteRow);
+      corte = _toCorte(corteRow, totalEgresosEfectivo: egresosEfectivo);
     });
     return corte;
+  }
+
+  /// Desglose exacto por medio de pago del turno (suma de
+  /// `pagos_venta.monto` por código; misma convención que el corte).
+  Future<Map<String, double>> desglosePorMetodo(int turnoId) async {
+    final ventas = await (_database.select(_database.ventas)
+          ..where((t) => t.cajaId.equals(turnoId)))
+        .get();
+    if (ventas.isEmpty) return const {};
+    final ventaIds = ventas.map((v) => v.id).toList();
+    final pagos = await (_database.select(_database.pagosVenta)
+          ..where((t) => t.ventaId.isIn(ventaIds)))
+        .get();
+    final totales = <String, double>{};
+    for (final pago in pagos) {
+      totales.update(
+        pago.metodoCodigo,
+        (acc) => acc + pago.monto,
+        ifAbsent: () => pago.monto,
+      );
+    }
+    return {
+      for (final e in totales.entries) e.key: CurrencyUtils.round2(e.value),
+    };
   }
 
   /// Turnos del más reciente al más antiguo.
@@ -187,11 +228,12 @@ class CajaLocalDatasource {
     );
   }
 
-  CorteCaja _toCorte(db.CorteCajaData row) {
+  CorteCaja _toCorte(db.CorteCajaData row, {double totalEgresosEfectivo = 0}) {
     return CorteCaja(
       id: row.id,
       cajaId: row.cajaId,
       fecha: row.fecha,
+      totalEgresosEfectivo: totalEgresosEfectivo,
       totalEfectivo: row.totalEfectivo,
       totalYape: row.totalYape,
       totalPlin: row.totalPlin,

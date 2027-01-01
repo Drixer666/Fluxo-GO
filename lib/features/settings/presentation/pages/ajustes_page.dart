@@ -8,6 +8,13 @@ import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/features/auth/domain/entities/estado_sesion.dart';
 import 'package:fluxo_go/features/auth/domain/usecases/cerrar_sesion.dart';
 import 'package:fluxo_go/features/auth/presentation/providers/auth_providers.dart';
+import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
+
+import 'package:fluxo_go/features/sales/domain/services/esc_pos_ticket.dart';
+import 'package:fluxo_go/features/settings/data/services/impresora_termica_service.dart';
+import 'package:fluxo_go/features/settings/domain/entities/metodo_pago.dart';
+import 'package:fluxo_go/features/settings/presentation/providers/impresora_providers.dart';
+import 'package:fluxo_go/features/settings/presentation/providers/metodos_pago_providers.dart';
 import 'package:fluxo_go/features/settings/presentation/providers/negocio_providers.dart';
 import 'package:fluxo_go/features/settings/presentation/widgets/negocio_config_form.dart';
 import 'package:fluxo_go/features/sync/domain/entities/estado_sync.dart';
@@ -169,6 +176,10 @@ class AjustesPage extends ConsumerWidget {
                   const _SyncCard(),
                   const SizedBox(height: 16),
                   const _NegocioCard(),
+                  const SizedBox(height: 16),
+                  const _MetodosPagoCard(),
+                  const SizedBox(height: 16),
+                  const _ImpresoraCard(),
                   const SizedBox(height: 16),
                   const _ThemeModeCard(),
                   const SizedBox(height: 10),
@@ -392,6 +403,517 @@ class _ReduceMotionCardState extends State<_ReduceMotionCard> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Tarjeta de medios de pago configurables (Fase 2): crear, renombrar,
+/// activar/desactivar, reordenar y elegir el predeterminado. Los cambios
+/// sincronizan a Supabase solos (triggers de la cola).
+class _MetodosPagoCard extends ConsumerWidget {
+  const _MetodosPagoCard();
+
+  static const List<(String, String)> _grupos = [
+    ('efectivo', 'Efectivo'),
+    ('digital', 'Digital'),
+    ('tarjeta', 'Tarjeta'),
+    ('transferencia', 'Transferencia'),
+    ('otro', 'Otro'),
+  ];
+
+  static String _etiquetaGrupo(String grupo) {
+    for (final (cod, nom) in _grupos) {
+      if (cod == grupo) return nom;
+    }
+    return grupo;
+  }
+
+  static IconData _iconoGrupo(String grupo) {
+    switch (grupo) {
+      case 'efectivo':
+        return Icons.payments_rounded;
+      case 'digital':
+        return Icons.qr_code_2_rounded;
+      case 'tarjeta':
+        return Icons.credit_card_rounded;
+      case 'transferencia':
+        return Icons.swap_horiz_rounded;
+      default:
+        return Icons.category_rounded;
+    }
+  }
+
+  void _invalidar(WidgetRef ref) {
+    ref.invalidate(metodosPagoProvider);
+    ref.invalidate(metodosActivosProvider);
+    ref.invalidate(etiquetasMetodoProvider);
+  }
+
+  Future<void> _renombrar(
+    BuildContext context,
+    WidgetRef ref,
+    MetodoPago metodo,
+  ) async {
+    final ctrl = TextEditingController(text: metodo.nombre);
+    final nuevo = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Renombrar medio de pago'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Nombre visible'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (nuevo == null || nuevo.isEmpty || metodo.id == null) return;
+    await ref
+        .read(metodosPagoDatasourceProvider)
+        .actualizar(metodo.id!, nombre: nuevo);
+    _invalidar(ref);
+  }
+
+  Future<void> _crear(BuildContext context, WidgetRef ref) async {
+    final nombreCtrl = TextEditingController();
+    var grupo = 'digital';
+    var requiere = true;
+    var afecta = false;
+    final datos = await showDialog<(String, String, bool, bool)>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Nuevo medio de pago'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: nombreCtrl,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Nombre (ej. Yape, Tarjeta)',
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: grupo,
+                decoration: const InputDecoration(labelText: 'Grupo'),
+                items: [
+                  for (final (cod, nom) in _grupos)
+                    DropdownMenuItem<String>(value: cod, child: Text(nom)),
+                ],
+                onChanged: (v) {
+                  if (v != null) setLocal(() => grupo = v);
+                },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Pide referencia'),
+                value: requiere,
+                onChanged: (v) => setLocal(() => requiere = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Afecta caja física (efectivo)'),
+                value: afecta,
+                onChanged: (v) => setLocal(() => afecta = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                ctx,
+                (nombreCtrl.text.trim(), grupo, requiere, afecta),
+              ),
+              child: const Text('Crear'),
+            ),
+          ],
+        ),
+      ),
+    );
+    nombreCtrl.dispose();
+    if (datos == null || datos.$1.isEmpty) return;
+    await ref.read(metodosPagoDatasourceProvider).crear(
+          nombre: datos.$1,
+          grupo: datos.$2,
+          requiereReferencia: datos.$3,
+          afectaCajaFisica: datos.$4,
+        );
+    _invalidar(ref);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final async = ref.watch(metodosPagoProvider);
+    return GlassCard(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.payments_rounded, color: cs.primary, size: 22),
+                const SizedBox(width: 8),
+                Text(
+                  'Medios de pago',
+                  style: TextStyle(
+                    color: cs.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            async.when(
+              loading: () => const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 14),
+                  child: CircularProgressIndicator(strokeWidth: 2.4),
+                ),
+              ),
+              error: (e, _) => Text(
+                'No se pudieron cargar los medios de pago.',
+                style: TextStyle(color: cs.error, fontSize: 12),
+              ),
+              data: (metodos) => Column(
+                children: [
+                  for (var i = 0; i < metodos.length; i++) ...[
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 18,
+                          backgroundColor: Colors.white.withValues(alpha: 0.08),
+                          child: Icon(
+                            _iconoGrupo(metodos[i].grupo),
+                            size: 18,
+                            color: cs.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: InkWell(
+                            onTap: () => _renombrar(context, ref, metodos[i]),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  metodos[i].nombre,
+                                  style: TextStyle(
+                                    color: cs.onSurface,
+                                    fontWeight: metodos[i].esPredeterminado
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  '${_etiquetaGrupo(metodos[i].grupo)}'
+                                  '${metodos[i].esPredeterminado ? ' · Predeterminado' : ''}',
+                                  style: TextStyle(
+                                    color: cs.onSurfaceVariant,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Predeterminado',
+                          icon: Icon(
+                            metodos[i].esPredeterminado
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            color: metodos[i].esPredeterminado
+                                ? AppTheme.accentCyan
+                                : Colors.white38,
+                          ),
+                          onPressed: metodos[i].id == null
+                              ? null
+                              : () async {
+                                  await ref
+                                      .read(metodosPagoDatasourceProvider)
+                                      .marcarPredeterminado(metodos[i].id!);
+                                  _invalidar(ref);
+                                },
+                        ),
+                        IconButton(
+                          tooltip: 'Subir',
+                          icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                          onPressed: (i == 0 || metodos[i].id == null)
+                              ? null
+                              : () async {
+                                  await ref
+                                      .read(metodosPagoDatasourceProvider)
+                                      .mover(metodos[i].id!, -1);
+                                  _invalidar(ref);
+                                },
+                        ),
+                        IconButton(
+                          tooltip: 'Bajar',
+                          icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                          onPressed:
+                              (i == metodos.length - 1 || metodos[i].id == null)
+                                  ? null
+                                  : () async {
+                                      await ref
+                                          .read(metodosPagoDatasourceProvider)
+                                          .mover(metodos[i].id!, 1);
+                                      _invalidar(ref);
+                                    },
+                        ),
+                        Switch(
+                          value: metodos[i].activo,
+                          onChanged: metodos[i].id == null
+                              ? null
+                              : (v) async {
+                                  await ref
+                                      .read(metodosPagoDatasourceProvider)
+                                      .actualizar(metodos[i].id!, activo: v);
+                                  _invalidar(ref);
+                                },
+                        ),
+                      ],
+                    ),
+                    if (i < metodos.length - 1) const Divider(height: 1),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 42,
+              child: FilledButton.tonalIcon(
+                onPressed: () => _crear(context, ref),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Nuevo medio de pago'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tarjeta de impresora térmica Bluetooth (Fase 2.3): elegir de los
+/// dispositivos emparejados, ancho de papel 58/80 mm e impresión de
+/// prueba. La configuración vive en este dispositivo (SharedPreferences).
+class _ImpresoraCard extends ConsumerWidget {
+  const _ImpresoraCard();
+
+  Future<void> _elegir(BuildContext context, WidgetRef ref) async {
+    final servicio = ref.read(impresoraTermicaServiceProvider);
+    final futuros = servicio.emparejados();
+    BluetoothInfo? elegido;
+    var ancho = 80;
+    final guardar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Impresora térmica'),
+          content: SizedBox(
+            width: 340,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FutureBuilder<List<BluetoothInfo>>(
+                  future: futuros,
+                  builder: (ctx2, snap) {
+                    if (snap.connectionState == ConnectionState.waiting) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+                    if (snap.hasError) {
+                      return Text(
+                        '${snap.error}',
+                        style: const TextStyle(color: AppTheme.accentDanger),
+                      );
+                    }
+                    final dispositivos = snap.data ?? const [];
+                    if (dispositivos.isEmpty) {
+                      return const Text(
+                        'Sin dispositivos emparejados. Empareja la '
+                        'impresora desde los ajustes de Bluetooth de '
+                        'Android y vuelve a intentar.',
+                      );
+                    }
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final d in dispositivos)
+                          ListTile(
+                            leading: const Icon(Icons.bluetooth_rounded),
+                            title: Text(d.name),
+                            subtitle: Text(d.macAdress),
+                            selected: elegido?.macAdress == d.macAdress,
+                            onTap: () => setLocal(() => elegido = d),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Ancho de papel',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 58, label: Text('58 mm')),
+                    ButtonSegment(value: 80, label: Text('80 mm')),
+                  ],
+                  selected: {ancho},
+                  onSelectionChanged: (sel) =>
+                      setLocal(() => ancho = sel.first),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: elegido == null
+                  ? null
+                  : () => Navigator.pop(ctx, true),
+              child: const Text('Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (guardar != true || elegido == null || !context.mounted) return;
+    await servicio.guardarConfig(
+      ImpresoraConfig(
+        mac: elegido!.macAdress,
+        nombre: elegido!.name,
+        anchoMm: ancho,
+      ),
+    );
+    ref.invalidate(impresoraConfigProvider);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Impresora guardada: ${elegido!.name}')),
+    );
+  }
+
+  Future<void> _prueba(BuildContext context, WidgetRef ref) async {
+    final servicio = ref.read(impresoraTermicaServiceProvider);
+    final cfg = await servicio.leerConfig();
+    if (!context.mounted) return;
+    if (cfg == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Primero elige una impresora.')),
+      );
+      return;
+    }
+    final negocio = ref.read(negocioConfigProvider).valueOrNull;
+    try {
+      final bytes = await EscPosTicketBuilder(anchoMm: cfg.anchoMm)
+          .buildPrueba(
+        nombreNegocio: negocio?.nombre,
+        logoRuta: negocio?.logoRuta,
+      );
+      await servicio.imprimir(bytes, cfg);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Prueba enviada a la impresora.')),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo imprimir: $e')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final asyncCfg = ref.watch(impresoraConfigProvider);
+    final cfg = asyncCfg.valueOrNull;
+    return GlassCard(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.print_rounded, color: cs.primary, size: 22),
+                const SizedBox(width: 8),
+                Text(
+                  'Impresora térmica',
+                  style: TextStyle(
+                    color: cs.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              asyncCfg.isLoading
+                  ? 'Cargando configuración…'
+                  : cfg == null
+                      ? 'Sin impresora configurada. Empareja tu impresora '
+                          'Bluetooth (58/80 mm) desde Android y elígela aquí.'
+                      : '${cfg.nombre} · ${cfg.anchoMm} mm · ${cfg.mac}',
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 42,
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => _elegir(context, ref),
+                      icon: const Icon(Icons.bluetooth_rounded, size: 18),
+                      label: const Text('Elegir impresora'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SizedBox(
+                    height: 42,
+                    child: OutlinedButton.icon(
+                      onPressed: cfg == null ? null : () => _prueba(context, ref),
+                      icon: const Icon(Icons.print_rounded, size: 18),
+                      label: const Text('Prueba'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

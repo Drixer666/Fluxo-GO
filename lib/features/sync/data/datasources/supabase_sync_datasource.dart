@@ -31,7 +31,9 @@ class SupabaseSyncDatasource {
     'categorias': 'categorias',
     'productos': 'productos',
     'clientes': 'clientes',
+    'metodos_pago': 'metodos_pago',
     'cajas': 'cajas',
+    'gastos_caja': 'gastos_caja',
     'ventas': 'ventas',
     'items_venta': 'items_venta',
     'pagos_venta': 'pagos_venta',
@@ -48,7 +50,9 @@ class SupabaseSyncDatasource {
     'categorias',
     'productos',
     'clientes',
+    'metodos_pago',
     'cajas',
+    'gastos_caja',
     'ventas',
     'items_venta',
     'pagos_venta',
@@ -61,6 +65,7 @@ class SupabaseSyncDatasource {
   static const List<String> padres = [
     'categorias',
     'clientes',
+    'metodos_pago',
     'cajas',
     'productos',
     'ventas',
@@ -151,9 +156,30 @@ class SupabaseSyncDatasource {
     ('stock_negativo', 'stock_negativo', 'b', null),
   ];
 
+  static const List<(String, String, String, String?)> _specMetodosPago = [
+    ('codigo', 'codigo', 's', null),
+    ('nombre', 'nombre', 's', null),
+    ('grupo', 'grupo', 's', null),
+    ('requiere_referencia', 'requiere_referencia', 'b', null),
+    ('afecta_caja_fisica', 'afecta_caja_fisica', 'b', null),
+    ('activo', 'activo', 'b', null),
+    ('orden', 'orden', 'i', null),
+    ('es_predeterminado', 'es_predeterminado', 'b', null),
+  ];
+
+  static const List<(String, String, String, String?)> _specGastosCaja = [
+    ('turno_caja_id', 'turno_caja_id', 'k', 'cajas'),
+    ('monto', 'monto', 'd', null),
+    ('concepto', 'concepto', 's', null),
+    ('categoria', 'categoria', 's', null),
+    ('metodo_pago_id', 'metodo_pago_id', 'k', 'metodos_pago'),
+    ('fecha', 'fecha', 't', null),
+  ];
+
   static const List<(String, String, String, String?)> _specPagosVenta = [
     ('venta_id', 'venta_id', 'k', 'ventas'),
     ('metodo_codigo', 'metodo_codigo', 's', null),
+    ('metodo_pago_id', 'metodo_pago_id', 'k', 'metodos_pago'),
     ('monto', 'monto', 'd', null),
     ('monto_recibido', 'monto_recibido', 'd', null),
     ('vuelto', 'vuelto', 'd', null),
@@ -211,6 +237,8 @@ class SupabaseSyncDatasource {
     'cajas': _specCajas,
     'ventas': _specVentas,
     'items_venta': _specItemsVenta,
+    'metodos_pago': _specMetodosPago,
+    'gastos_caja': _specGastosCaja,
     'pagos_venta': _specPagosVenta,
     'fiados_creditos': _specFiados,
     'movimientos_stock': _specMovimientos,

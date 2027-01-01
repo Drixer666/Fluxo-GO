@@ -3,10 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
+import 'package:fluxo_go/features/cash_drawer/data/datasources/gasto_local_datasource.dart';
 import 'package:fluxo_go/features/cash_drawer/domain/entities/corte_caja.dart';
+import 'package:fluxo_go/features/cash_drawer/domain/entities/gasto_caja.dart';
 import 'package:fluxo_go/features/cash_drawer/domain/entities/turno_caja.dart';
 import 'package:fluxo_go/features/cash_drawer/presentation/providers/caja_providers.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
+import 'package:fluxo_go/features/sales/domain/services/esc_pos_ticket.dart';
+import 'package:fluxo_go/features/settings/presentation/providers/impresora_providers.dart';
+import 'package:fluxo_go/features/settings/presentation/providers/metodos_pago_providers.dart';
+import 'package:fluxo_go/features/settings/presentation/providers/negocio_providers.dart';
 import 'package:fluxo_go/features/users/presentation/providers/usuario_providers.dart';
 import 'package:fluxo_go/features/users/presentation/widgets/pin_dialog.dart';
 import 'package:fluxo_go/core/animation/app_background.dart';
@@ -176,11 +182,17 @@ class _CajaPageState extends ConsumerState<CajaPage> {
             'Transferencia: ${CurrencyUtils.format(corte.totalTransferencia)}\n'
             'Fiado: ${CurrencyUtils.format(corte.totalFiado)}\n'
             'Mixto (informativo): ${CurrencyUtils.format(corte.totalMixto)}\n'
+            'Egresos en efectivo: -${CurrencyUtils.format(corte.totalEgresosEfectivo)}\n'
             'Esperado: ${CurrencyUtils.format(corte.saldoEsperado)}\n'
             'Real: ${CurrencyUtils.format(corte.saldoReal)}\n'
             'Diferencia: ${CurrencyUtils.format(corte.diferencia)}',
           ),
           actions: [
+            TextButton.icon(
+              onPressed: () => _imprimirCorte(corte, turno.nombre),
+              icon: const Icon(Icons.print_rounded),
+              label: const Text('Imprimir'),
+            ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: const Text('OK'),
@@ -196,6 +208,220 @@ class _CajaPageState extends ConsumerState<CajaPage> {
       if (mounted) await _mostrarError('Error al cerrar caja: $e');
     } finally {
       if (mounted) setState(() => _procesando = false);
+    }
+  }
+
+  /// Registrar o editar un egreso del turno (Fase 2). Solo con turno
+  /// abierto; los cambios encolan a sync solos.
+  Future<void> _registrarOEditarGasto(
+    TurnoCaja turno, {
+    GastoCaja? gasto,
+  }) async {
+    if (turno.estado != 'abierta' || turno.id == null) {
+      await _mostrarError(
+        'Solo puedes registrar egresos con un turno abierto.',
+      );
+      return;
+    }
+    final metodos =
+        ref.read(metodosActivosProvider).valueOrNull ?? const [];
+    final conceptoCtrl = TextEditingController(text: gasto?.concepto ?? '');
+    final montoCtrl = TextEditingController(
+      text: gasto == null ? '' : gasto.monto.toStringAsFixed(2),
+    );
+    var categoria = gasto?.categoria ?? 'otro';
+    int? metodoId = gasto?.metodoPagoId;
+    if (metodoId == null) {
+      for (final m in metodos) {
+        if (m.codigo == 'efectivo') {
+          metodoId = m.id;
+          break;
+        }
+      }
+    }
+    final datos = await showDialog<(String, String, String, int?)>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(gasto == null ? 'Registrar egreso' : 'Editar egreso'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: conceptoCtrl,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'Concepto'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: montoCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: 'Monto ${CurrencyUtils.simbolo}',
+                ),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: categoria,
+                decoration: const InputDecoration(labelText: 'Categoría'),
+                items: [
+                  for (final c in GastoLocalDatasource.categorias)
+                    DropdownMenuItem<String>(
+                      value: c,
+                      child: Text(GastoLocalDatasource.etiquetaCategoria(c)),
+                    ),
+                ],
+                onChanged: (v) {
+                  if (v != null) setLocal(() => categoria = v);
+                },
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<int?>(
+                initialValue: metodoId,
+                decoration:
+                    const InputDecoration(labelText: 'Pagado con'),
+                items: [
+                  const DropdownMenuItem<int?>(
+                    value: null,
+                    child: Text('Sin clasificar'),
+                  ),
+                  for (final m in metodos)
+                    DropdownMenuItem<int?>(
+                      value: m.id,
+                      child: Text(m.nombre),
+                    ),
+                ],
+                onChanged: (v) => setLocal(() => metodoId = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                ctx,
+                (
+                  conceptoCtrl.text.trim(),
+                  montoCtrl.text.trim(),
+                  categoria,
+                  metodoId,
+                ),
+              ),
+              child: const Text('Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    conceptoCtrl.dispose();
+    montoCtrl.dispose();
+    if (datos == null || !mounted) return;
+    final monto = double.tryParse(datos.$2.replaceAll(',', '.'));
+    if (datos.$1.isEmpty || monto == null || monto <= 0) {
+      await _mostrarError(
+        'Escribe el concepto y un monto mayor a 0.',
+      );
+      return;
+    }
+    try {
+      final ds = ref.read(gastoDatasourceProvider);
+      if (gasto == null) {
+        await ds.registrar(
+          turnoCajaId: turno.id!,
+          monto: monto,
+          concepto: datos.$1,
+          categoria: datos.$3,
+          metodoPagoId: datos.$4,
+        );
+      } else {
+        await ds.actualizar(
+          gasto.id!,
+          monto: monto,
+          concepto: datos.$1,
+          categoria: datos.$3,
+          metodoPagoId: datos.$4,
+        );
+      }
+      ref.invalidate(gastosTurnoProvider(turno.id!));
+      ref.invalidate(desgloseMetodosTurnoProvider(turno.id!));
+    } on AppException catch (e) {
+      if (mounted) await _mostrarError(e.message);
+    }
+  }
+
+  /// Anular un egreso con confirmación (borrado local + tombstone sync).
+  Future<void> _eliminarGasto(GastoCaja gasto) async {
+    if (gasto.id == null) return;
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Anular egreso'),
+        content: Text(
+          'Se anulará «${gasto.concepto}» '
+          '(${CurrencyUtils.format(gasto.monto)}). ¿Continuar?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Anular'),
+          ),
+        ],
+      ),
+    );
+    if (confirmado != true || !mounted) return;
+    await ref.read(gastoDatasourceProvider).eliminar(gasto.id!);
+    ref.invalidate(gastosTurnoProvider(gasto.turnoCajaId));
+  }
+
+  /// Imprime el corte en la térmica configurada (Fase 2.3).
+  Future<void> _imprimirCorte(CorteCaja corte, String cajaNombre) async {
+    final servicio = ref.read(impresoraTermicaServiceProvider);
+    final cfg = await servicio.leerConfig();
+    if (!mounted) return;
+    if (cfg == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Configura una impresora térmica en Ajustes.'),
+        ),
+      );
+      return;
+    }
+    final negocio = ref.read(negocioConfigProvider).valueOrNull;
+    try {
+      final bytes =
+          await EscPosTicketBuilder(anchoMm: cfg.anchoMm).buildCorte(
+        corte: corte,
+        cajaNombre: cajaNombre,
+        nombreNegocio: negocio?.nombre,
+        logoRuta: negocio?.logoRuta,
+      );
+      await servicio.imprimir(bytes, cfg);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Corte enviado a la impresora.')),
+        );
+      }
+    } on AppException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo imprimir: $e')),
+        );
+      }
     }
   }
 
@@ -312,6 +538,46 @@ class _CajaPageState extends ConsumerState<CajaPage> {
                               'Apertura',
                               _fmtFecha(turno.fechaApertura),
                             ),
+                            if (turno.id != null) ...[
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Cobrado por medio de pago',
+                                style: TextStyle(
+                                  color: AppTheme.accentCyan,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              ...ref
+                                  .watch(
+                                    desgloseMetodosTurnoProvider(turno.id!),
+                                  )
+                                  .when(
+                                    loading: () => [
+                                      _fila('Cargando desglose…', ''),
+                                    ],
+                                    error: (_, __) => [
+                                      _fila('Sin desglose disponible', ''),
+                                    ],
+                                    data: (totales) {
+                                      final etiquetas = ref
+                                              .watch(etiquetasMetodoProvider)
+                                              .valueOrNull ??
+                                          const <String, String>{};
+                                      final entradas =
+                                          totales.entries.toList()
+                                            ..sort((a, b) =>
+                                                b.value.compareTo(a.value));
+                                      return [
+                                        for (final e in entradas)
+                                          _fila(
+                                            '· ${etiquetas[e.key] ?? e.key}',
+                                            CurrencyUtils.format(e.value),
+                                          ),
+                                      ];
+                                    },
+                                  ),
+                            ],
                           ],
                           const SizedBox(height: 12),
                           SizedBox(
@@ -331,6 +597,160 @@ class _CajaPageState extends ConsumerState<CajaPage> {
                               ),
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // --- Egresos del turno (Fase 2) ---
+                  GlassCard(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _titulo('Egresos del turno'),
+                          if (turno == null || turno.estado != 'abierta')
+                            const Text(
+                              'Abre un turno para registrar egresos '
+                              '(proveedor, pasaje, servicios, retiros…).',
+                              style: TextStyle(color: Colors.white70),
+                            )
+                          else ...[
+                            ...ref
+                                .watch(gastosTurnoProvider(turno.id!))
+                                .when(
+                                  loading: () => [
+                                    const Text(
+                                      'Cargando egresos…',
+                                      style: TextStyle(color: Colors.white70),
+                                    ),
+                                  ],
+                                  error: (_, __) => [
+                                    const Text(
+                                      'No se pudieron cargar los egresos.',
+                                      style: TextStyle(color: Colors.white70),
+                                    ),
+                                  ],
+                                  data: (gastos) {
+                                    if (gastos.isEmpty) {
+                                      return [
+                                        const Text(
+                                          'Sin egresos en este turno.',
+                                          style:
+                                              TextStyle(color: Colors.white70),
+                                        ),
+                                      ];
+                                    }
+                                    final metodos = ref
+                                            .watch(metodosPagoProvider)
+                                            .valueOrNull ??
+                                        const [];
+                                    String nombreMetodo(int? id) {
+                                      for (final m in metodos) {
+                                        if (m.id == id) return m.nombre;
+                                      }
+                                      return 'Sin clasificar';
+                                    }
+
+                                    return [
+                                      for (final g in gastos)
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 4,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      g.concepto,
+                                                      style: const TextStyle(
+                                                        color: Colors.white,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                      ),
+                                                    ),
+                                                    Text(
+                                                      '${GastoLocalDatasource.etiquetaCategoria(g.categoria)} · '
+                                                      '${nombreMetodo(g.metodoPagoId)} · '
+                                                      '${_fmtFecha(g.fecha)}',
+                                                      style: const TextStyle(
+                                                        color: Colors.white54,
+                                                        fontSize: 11,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              Text(
+                                                '-${CurrencyUtils.format(g.monto)}',
+                                                style: const TextStyle(
+                                                  color:
+                                                      AppTheme.accentDanger,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                              IconButton(
+                                                tooltip: 'Editar egreso',
+                                                icon: const Icon(
+                                                  Icons.edit_rounded,
+                                                  size: 18,
+                                                ),
+                                                onPressed: () =>
+                                                    _registrarOEditarGasto(
+                                                  turno,
+                                                  gasto: g,
+                                                ),
+                                              ),
+                                              IconButton(
+                                                tooltip: 'Anular egreso',
+                                                icon: const Icon(
+                                                  Icons.delete_outline_rounded,
+                                                  size: 18,
+                                                  color: AppTheme.accentDanger,
+                                                ),
+                                                onPressed: () =>
+                                                    _eliminarGasto(g),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      const Divider(height: 16),
+                                      _fila(
+                                        'Total egresos',
+                                        CurrencyUtils.format(
+                                          gastos.fold<double>(
+                                            0,
+                                            (acc, g) => acc + g.monto,
+                                          ),
+                                        ),
+                                      ),
+                                    ];
+                                  },
+                                ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              height: 46,
+                              child: GlassButton(
+                                onPressed: () =>
+                                    _registrarOEditarGasto(turno),
+                                color: AppTheme.accentGreen,
+                                child: const Text(
+                                  'Registrar egreso',
+                                  style: TextStyle(
+                                    color: Colors.black,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -358,8 +778,9 @@ class _CajaPageState extends ConsumerState<CajaPage> {
                                 const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
-                            decoration: const InputDecoration(
-                              labelText: 'Saldo inicial S/',
+                            decoration: InputDecoration(
+                              labelText:
+                                  'Saldo inicial ${CurrencyUtils.simbolo}',
                             ),
                           ),
                           const SizedBox(height: 14),
@@ -396,8 +817,9 @@ class _CajaPageState extends ConsumerState<CajaPage> {
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
-                            decoration: const InputDecoration(
-                              labelText: 'Saldo real contado S/',
+                            decoration: InputDecoration(
+                              labelText:
+                                  'Saldo real contado ${CurrencyUtils.simbolo}',
                             ),
                           ),
                           const SizedBox(height: 14),

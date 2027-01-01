@@ -191,7 +191,8 @@ class _ReportesPageState extends ConsumerState<ReportesPage> {
               _titulo('Totales por método de pago'),
               ...r.totalesPorMetodo.map(
                 (m) => _fila(
-                  TicketGenerator.etiquetaMetodo(m.codigo),
+                  '${TicketGenerator.etiquetaMetodo(m.codigo)}'
+                  '${r.totalVentas > 0 ? ' (${(m.monto / r.totalVentas * 100).toStringAsFixed(1)}%)' : ''}',
                   CurrencyUtils.format(m.monto),
                   colorDer: m.monto > 0 ? null : Colors.white38,
                 ),

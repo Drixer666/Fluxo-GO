@@ -110,6 +110,16 @@ class MetodosPago extends Table {
   BoolColumn get requiereReferencia => boolean().withDefault(const Constant(false))();
   BoolColumn get afectaCajaFisica => boolean().withDefault(const Constant(true))();
   BoolColumn get activo => boolean().withDefault(const Constant(true))();
+
+  // === Configurables + Sync (esquema v4, Fase 2) ===
+  // grupo: efectivo | digital | tarjeta | transferencia | otro
+  TextColumn get grupo => text().withDefault(const Constant('otro'))();
+  IntColumn get orden => integer().withDefault(const Constant(0))();
+  BoolColumn get esPredeterminado => boolean().withDefault(const Constant(false))();
+  TextColumn? get remoteId => text().nullable()();
+  DateTimeColumn? get updatedAt =>
+      dateTime().nullable().clientDefault(() => DateTime.now())();
+  DateTimeColumn? get deletedAt => dateTime().nullable()();
 }
 
 class Ventas extends Table {
@@ -170,6 +180,10 @@ class PagosVenta extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get ventaId => integer().references(Ventas, #id)();
   TextColumn get metodoCodigo => text()(); // referencia a MetodosPago.codigo
+  // === Fase 2: vínculo al medio configurable (nullable: pagos históricos
+  // y métodos POS especiales como 'fiado'/'mixto' no tienen fila) ===
+  IntColumn? get metodoPagoId =>
+      integer().nullable().references(MetodosPago, #id)();
   RealColumn get monto => real().withDefault(const Constant(0))();
   RealColumn get montoRecibido => real().withDefault(const Constant(0))();
   RealColumn get vuelto => real().withDefault(const Constant(0))();
@@ -251,6 +265,27 @@ class CorteCaja extends Table {
   DateTimeColumn? get deletedAt => dateTime().nullable()();
 }
 
+/// Egresos de caja (Fase 2): salidas de dinero del turno (proveedor,
+/// pasaje, servicios, retiro del dueño u otro). Al cerrar la caja, el
+/// efectivo esperado resta los egresos pagados en efectivo.
+class GastosCaja extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get turnoCajaId => integer().references(Cajas, #id)();
+  RealColumn get monto => real().withDefault(const Constant(0))();
+  TextColumn get concepto => text()();
+  // proveedor | pasaje | servicio | retiro_dueno | otro
+  TextColumn get categoria => text().withDefault(const Constant('otro'))();
+  IntColumn? get metodoPagoId =>
+      integer().nullable().references(MetodosPago, #id)();
+  DateTimeColumn get fecha => dateTime().clientDefault(() => DateTime.now())();
+
+  // === Sync (esquema v4) ===
+  TextColumn? get remoteId => text().nullable()();
+  DateTimeColumn? get updatedAt =>
+      dateTime().nullable().clientDefault(() => DateTime.now())();
+  DateTimeColumn? get deletedAt => dateTime().nullable()();
+}
+
 class Backups extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get nombreArchivo => text()();
@@ -325,6 +360,7 @@ class SyncMeta extends Table {
   FiadosCreditos,
   MovimientosStock,
   CorteCaja,
+  GastosCaja,
   Backups,
   SyncQueue,
   SyncMeta,
@@ -337,7 +373,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -394,10 +430,24 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(corteCaja, corteCaja.deletedAt);
         await _instalarEsquemaSync(m);
       }
+      // v3 -> v4 (Fase 2): medios de pago configurables sincronizables,
+      // vínculo pago→medio y tabla de egresos de caja. No destructivo:
+      // columnas nuevas con default; gastos_caja nace vacía.
+      if (oldVersion < 4) {
+        await m.addColumn(metodosPago, metodosPago.grupo);
+        await m.addColumn(metodosPago, metodosPago.orden);
+        await m.addColumn(metodosPago, metodosPago.esPredeterminado);
+        await m.addColumn(metodosPago, metodosPago.remoteId);
+        await m.addColumn(metodosPago, metodosPago.updatedAt);
+        await m.addColumn(metodosPago, metodosPago.deletedAt);
+        await m.addColumn(pagosVenta, pagosVenta.metodoPagoId);
+        await m.createTable(gastosCaja);
+        await _instalarEsquemaSync(m);
+      }
     },
   );
 
-  /// Índices unique de remote_id + triggers de cola (11 tablas × 3 + 11).
+  /// Índices unique de remote_id + triggers de cola (13 tablas × 3 + 13).
   ///
   /// OJO (verificado en el .g.dart generado): Drift snake_case-iza tanto
   /// los nombres de TABLA ('ItemsVenta' → 'items_venta', 'SyncQueue' →
@@ -412,14 +462,16 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
-  /// (tabla local exacta en snake_case, columna PK local) de las 11
+  /// (tabla local exacta en snake_case, columna PK local) de las 13
   /// sincronizables — nombres reales del esquema que genera Drift.
   static const List<(String, String)> _syncTables = [
     ('configuracion', 'clave'),
     ('categorias', 'id'),
     ('productos', 'id'),
     ('clientes', 'id'),
+    ('metodos_pago', 'id'),
     ('cajas', 'id'),
+    ('gastos_caja', 'id'),
     ('ventas', 'id'),
     ('items_venta', 'id'),
     ('pagos_venta', 'id'),
