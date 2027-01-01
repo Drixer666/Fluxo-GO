@@ -29,6 +29,9 @@ void main() {
           app_db.CajasCompanion(
             nombre: const Value('Caja 1'),
             usuarioId: Value(usuarioId),
+            // fechaApertura de HOY: el resumen de reportes solo incluye
+            // cajas abiertas dentro del período (desde/hasta del día).
+            fechaApertura: Value(DateTime.now()),
           ),
         );
     final productoId = await db
