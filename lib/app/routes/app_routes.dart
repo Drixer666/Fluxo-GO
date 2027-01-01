@@ -63,22 +63,15 @@ final GoRouter appRouter = GoRouter(
             ),
           ],
         ),
-        // Fase 5: Asistente IA (chat con los datos del negocio).
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/asistente',
-              builder: (context, state) =>
-                  const BranchTickerHost(index: 4, child: AsistentePage()),
-            ),
-          ],
-        ),
+        // Rediseño 2027: la barra inferior vuelve a 5 ítems limpios; el
+        // Asistente IA es ruta full-screen (acceso en 1 toque desde el
+        // header del POS y desde la fila "Asistente IA" de Ajustes).
         StatefulShellBranch(
           routes: [
             GoRoute(
               path: '/ajustes',
               builder: (context, state) =>
-                  const BranchTickerHost(index: 5, child: AjustesPage()),
+                  const BranchTickerHost(index: 4, child: AjustesPage()),
             ),
           ],
         ),
@@ -119,6 +112,16 @@ final GoRouter appRouter = GoRouter(
         context: context,
         state: state,
         child: const CuentaPage(),
+      ),
+    ),
+    // Fase 5 + rediseño 2027: Asistente IA (full-screen; el chat vive
+    // en Drift, así que abrir/cerrar la ruta no pierde historial).
+    GoRoute(
+      path: '/asistente',
+      pageBuilder: (context, state) => customSlidePage(
+        context: context,
+        state: state,
+        child: const AsistentePage(),
       ),
     ),
     GoRoute(

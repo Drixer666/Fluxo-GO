@@ -86,10 +86,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 320));
 
-    // Header editorial M3 (Paso 18): saludo de una pantalla; la
-    // píldora OFFLINE-FIRST del Paso 16 salió con la reescritura.
-    expect(find.text('Hola, Mi Tiendita'), findsOneWidget);
-    expect(find.text('¿Qué vendemos hoy?'), findsOneWidget);
+    // Header del rediseño 2027: nombre del negocio (sin configurar en
+    // tests → fallback «Fluxo GO») + estado del turno («Caja cerrada»
+    // sin turno abierto). La pill Nube no aparece en builds sin
+    // Supabase configurado (tests).
+    expect(find.text('Fluxo GO'), findsOneWidget);
+    expect(find.text('Caja cerrada'), findsOneWidget);
   });
 
   // Pantalla chica (360x640 lógicos): el POS no debe desbordar a
@@ -104,7 +106,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 320));
 
-    expect(find.text('Hola, Mi Tiendita'), findsOneWidget);
+    expect(find.text('Fluxo GO'), findsOneWidget);
     expect(find.text('Cobrar'), findsOneWidget);
   });
 }

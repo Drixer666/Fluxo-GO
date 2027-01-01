@@ -28,13 +28,13 @@ class AsistentePage extends ConsumerStatefulWidget {
 }
 
 class _AsistentePageState extends ConsumerState<AsistentePage> {
+  // Preguntas rápidas del spec de rediseño 2027 §7.3.
   static const List<String> _preguntasRapidas = [
     '¿Cómo me fue hoy?',
     '¿Cuánto gano hoy?',
-    '¿Qué debo reponer?',
-    '¿Qué vence pronto?',
-    'Mis mejores productos',
-    'Ventas de la semana',
+    'Fiados pendientes',
+    'Por vencer',
+    '¿Qué falta reponer?',
   ];
 
   static const Map<String, String> _nombresAmigables = {
@@ -382,16 +382,16 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
     );
   }
 
+  /// Header (rediseño 2027 §7.1): ícono robot coral + "Asistente"
+  /// 22 w700 + "Datos en tiempo real" 12; a la derecha, chip pill del
+  /// modelo activo (fondo coral suave, texto coral truncado, tap abre
+  /// el catálogo) y papelera sutil.
   Widget _cabecera() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 12, 4),
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
       child: Row(
         children: [
-          const Icon(
-            Icons.smart_toy_rounded,
-            color: AppTheme.accentCyan,
-            size: 28,
-          ),
+          const Icon(Icons.smart_toy_rounded, color: AppTheme.coral, size: 26),
           const SizedBox(width: 10),
           const Expanded(
             child: Column(
@@ -400,17 +400,14 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
                 Text(
                   'Asistente',
                   style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
+                    color: AppTheme.textPrimary,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 Text(
-                  'Consulta tu negocio con lenguaje natural',
-                  style: TextStyle(
-                    color: AppTheme.darkTextSecondary,
-                    fontSize: 12,
-                  ),
+                  'Datos en tiempo real',
+                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                 ),
               ],
             ),
@@ -423,8 +420,8 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
                 : _limpiarHistorial,
             icon: const Icon(
               Icons.delete_sweep_rounded,
-              color: Colors.white70,
-              size: 22,
+              color: AppTheme.textMuted,
+              size: 20,
             ),
           ),
         ],
@@ -432,20 +429,25 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
     );
   }
 
+  /// Chip pill del modelo activo (rediseño 2027 §7.1): fondo
+  /// `coralBgSoft`, borde `coralBorderSoft`, texto coral truncado.
+  /// Sin modelo: danger suave. Tap abre el selector de catálogo.
   Widget _badgeModelo() {
     final sinModelo = _modelo == null;
     return Padding(
-      padding: const EdgeInsets.only(right: 4),
+      padding: const EdgeInsets.only(right: 2),
       child: InkWell(
         onTap: _abrirSelector,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(999),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: AppTheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(20),
+            color: sinModelo ? AppTheme.dangerBgSoft : AppTheme.coralBgSoft,
+            borderRadius: BorderRadius.circular(999),
             border: Border.all(
-              color: sinModelo ? AppTheme.accentDanger : AppTheme.borderCyan,
+              color: sinModelo
+                  ? AppTheme.borderDanger
+                  : AppTheme.coralBorderSoft,
             ),
           ),
           child: Row(
@@ -454,7 +456,7 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
               Icon(
                 Icons.memory_rounded,
                 size: 14,
-                color: sinModelo ? AppTheme.accentDanger : AppTheme.accentCyan,
+                color: sinModelo ? AppTheme.dangerText : AppTheme.coral,
               ),
               const SizedBox(width: 6),
               ConstrainedBox(
@@ -464,9 +466,7 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: sinModelo
-                        ? AppTheme.accentDanger
-                        : AppTheme.darkText,
+                    color: sinModelo ? AppTheme.dangerText : AppTheme.coral,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
@@ -533,28 +533,31 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
     );
   }
 
+  /// Burbujas con contraste claro (rediseño 2027 §7.2): usuario a la
+  /// derecha (máx. 78%, fondo coral suave, borde coral, radio 18 con
+  /// esquina inferior derecha 6); IA a la izquierda (máx. 88%, fondo
+  /// surfaceCard, borde sutil, radio 18 con esquina inferior izquierda
+  /// 6) y pie discreto con divisor: fuente de datos + copiar.
   Widget _burbuja(AiMessage m) {
     final esUsuario = m.esUsuario;
+    final maxAncho =
+        MediaQuery.of(context).size.width * (esUsuario ? 0.78 : 0.88);
     return Align(
       alignment: esUsuario ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.84,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        constraints: BoxConstraints(maxWidth: maxAncho),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
-          color: esUsuario
-              ? AppTheme.glassSurfaceStrong
-              : AppTheme.surfaceContainer,
+          color: esUsuario ? AppTheme.coralBgSoft : AppTheme.surfaceCard,
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(14),
-            topRight: const Radius.circular(14),
-            bottomLeft: Radius.circular(esUsuario ? 14 : 4),
-            bottomRight: Radius.circular(esUsuario ? 4 : 14),
+            topLeft: const Radius.circular(18),
+            topRight: const Radius.circular(18),
+            bottomLeft: Radius.circular(esUsuario ? 18 : 6),
+            bottomRight: Radius.circular(esUsuario ? 6 : 18),
           ),
           border: Border.all(
-            color: esUsuario ? AppTheme.borderCyan : const Color(0xFF3A332D),
+            color: esUsuario ? AppTheme.coralBorderSoft : AppTheme.borderSubtle,
           ),
         ),
         child: Column(
@@ -562,33 +565,48 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
           children: [
             SelectableText(
               m.content,
-              style: const TextStyle(color: AppTheme.darkText, height: 1.35),
+              style: const TextStyle(
+                color: AppTheme.textPrimary,
+                fontSize: 14.5,
+                height: 1.35,
+              ),
             ),
             if (!esUsuario) ...[
+              const SizedBox(height: 8),
+              Container(height: 1, color: AppTheme.borderSubtle),
               const SizedBox(height: 4),
               Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
+                  const Icon(
+                    Icons.description_outlined,
+                    size: 14,
+                    color: AppTheme.textSecondary,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => _verFuentes(m),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppTheme.textSecondary,
+                        textStyle: const TextStyle(fontSize: 12),
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 26),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        alignment: Alignment.centerLeft,
+                      ),
+                      child: const Text('Ver fuente de datos'),
+                    ),
+                  ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    iconSize: 15,
+                    iconSize: 16,
                     tooltip: 'Copiar',
                     onPressed: () => _copiar(m),
                     icon: const Icon(
                       Icons.copy_rounded,
-                      color: AppTheme.darkTextSecondary,
+                      size: 16,
+                      color: AppTheme.textSecondary,
                     ),
-                  ),
-                  TextButton(
-                    onPressed: () => _verFuentes(m),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.darkTextSecondary,
-                      textStyle: const TextStyle(fontSize: 11),
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(0, 28),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: const Text('Ver fuente de datos'),
                   ),
                 ],
               ),
@@ -605,18 +623,18 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.84,
+          maxWidth: MediaQuery.of(context).size.width * 0.88,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: AppTheme.surfaceContainer,
+          color: AppTheme.surfaceCard,
           borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(14),
-            topRight: Radius.circular(14),
-            bottomLeft: Radius.circular(4),
-            bottomRight: Radius.circular(14),
+            topLeft: Radius.circular(18),
+            topRight: Radius.circular(18),
+            bottomLeft: Radius.circular(6),
+            bottomRight: Radius.circular(18),
           ),
-          border: Border.all(color: const Color(0xFF3A332D)),
+          border: Border.all(color: AppTheme.borderSubtle),
         ),
         child: _contenidoEnVivo.isEmpty
             ? const Row(
@@ -748,21 +766,23 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
               ),
             ),
           ),
+        // Chips de preguntas rápidas (rediseño 2027 §7.3): fila
+        // desplazable justo encima del input.
         SizedBox(
           height: 42,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             children: [
               for (final pregunta in _preguntasRapidas)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ActionChip(
                     label: Text(pregunta),
-                    backgroundColor: AppTheme.surfaceContainer,
-                    side: const BorderSide(color: Color(0xFF3A332D)),
+                    backgroundColor: AppTheme.surfaceInput,
+                    side: const BorderSide(color: AppTheme.borderSubtle),
                     labelStyle: const TextStyle(
-                      color: AppTheme.darkText,
+                      color: AppTheme.textPrimary,
                       fontSize: 12,
                     ),
                     onPressed: _generando ? null : () => _enviar(pregunta),
@@ -771,8 +791,11 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
             ],
           ),
         ),
+        // Compositor inferior (§7.4): input surfaceInput + borde sutil
+        // (radio 16) y botón cuadrado 46×46 (radio 14) en menta con el
+        // avión de papel oscuro.
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 2, 20, 12),
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -785,27 +808,49 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _enviar(),
                   decoration: InputDecoration(
-                    hintText: 'Pregunta por tus ventas, stock, caja…',
+                    hintText: 'Pregunta por tus ventas, stock, caja...',
                     hintStyle: const TextStyle(
-                      color: AppTheme.darkTextSecondary,
+                      color: AppTheme.textSecondary,
                       fontSize: 13,
                     ),
                     isDense: true,
                     filled: true,
-                    fillColor: AppTheme.surfaceContainerHigh,
+                    fillColor: AppTheme.surfaceInput,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: const BorderSide(
+                        color: AppTheme.borderSubtle,
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: const BorderSide(
+                        color: AppTheme.borderSubtle,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: const BorderSide(
+                        color: AppTheme.mint,
+                        width: 1.5,
+                      ),
                     ),
                   ),
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  style: const TextStyle(
+                    color: AppTheme.textPrimary,
+                    fontSize: 14,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
               FilledButton(
                 onPressed: _generando ? null : () => _enviar(),
                 style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.all(14),
+                  minimumSize: const Size(46, 46),
+                  maximumSize: const Size(46, 46),
+                  padding: EdgeInsets.zero,
+                  backgroundColor: AppTheme.mint,
+                  foregroundColor: AppTheme.textOnAccent,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -814,7 +859,10 @@ class _AsistentePageState extends ConsumerState<AsistentePage> {
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppTheme.textOnAccent,
+                        ),
                       )
                     : const Icon(Icons.send_rounded, size: 20),
               ),

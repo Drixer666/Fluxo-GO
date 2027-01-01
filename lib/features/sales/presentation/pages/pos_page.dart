@@ -29,6 +29,7 @@ import 'package:fluxo_go/features/users/presentation/providers/usuario_providers
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:fluxo_go/core/animation/app_background.dart';
+import 'package:fluxo_go/core/widgets/nube_pill.dart';
 
 /// Pantalla de punto de venta (POS).
 ///
@@ -730,22 +731,6 @@ class _PosPageState extends ConsumerState<PosPage> {
     }
   }
 
-  /// Ticket de una venta ya registrada (toca un recent del historial).
-  Widget _titulo(String texto) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        texto,
-        style: const TextStyle(
-          color: AppTheme.accentCyan,
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.4,
-        ),
-      ),
-    );
-  }
-
   /// Resultados de búsqueda en catálogo. Solo se invoca (y por tanto solo
   /// se consulta la BD) cuando el texto de búsqueda no está vacío.
   /// Escanea con cámara y agrega el producto si el código es exacto.
@@ -1221,21 +1206,23 @@ class _PosPageState extends ConsumerState<PosPage> {
   /// Barra de cobro fija (Paso 17): total + CTA siempre visibles,
   /// patrón retail de mostrador. El desglose queda en la tarjeta de
   /// totales del scroll.
+  /// Tarjeta flotante de checkout (rediseño 2027 §2.6): TOTAL A COBRAR
+  /// en menta 30 px w700 + línea «N ítems · método», y botón pill
+  /// menta «Cobrar →» (46 px de alto). «Cobrar» exacto conserva el
+  /// find.text del smoke test; la flecha es icono Material.
   Widget _checkoutBar(PosState s) {
     final deshabilitado = s.lines.isEmpty || s.isSubmitting;
-    final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final numItems = s.lines.length;
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? AppTheme.surfaceContainer : AppTheme.dayInk,
+        color: isDark ? AppTheme.surfaceCard : AppTheme.daySurface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: deshabilitado
-              ? (isDark ? AppTheme.glassBorder : AppTheme.dayInk)
-              : cs.primary,
-          width: 1.8,
+          color: isDark ? AppTheme.borderSubtle : AppTheme.dayBorder,
+          width: 1.0,
         ),
         boxShadow: const [
           BoxShadow(
@@ -1255,11 +1242,11 @@ class _PosPageState extends ConsumerState<PosPage> {
                   'TOTAL A COBRAR',
                   style: TextStyle(
                     color: isDark
-                        ? AppTheme.darkTextSecondary
-                        : const Color(0xFFB8AEA2),
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.4,
+                        ? AppTheme.textSecondary
+                        : AppTheme.dayInkSecondary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.7,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -1268,9 +1255,23 @@ class _PosPageState extends ConsumerState<PosPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: isDark ? cs.primary : const Color(0xFF46B985),
-                    fontSize: 28,
+                    color: isDark ? AppTheme.mint : AppTheme.dayOlive,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w700,
                   ).merge(AppTheme.money),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$numItems ${numItems == 1 ? 'ítem' : 'ítems'} · '
+                  '${_etiquetaMetodoCorta(s.metodoPago)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark
+                        ? AppTheme.textSecondary
+                        : AppTheme.dayInkSecondary,
+                  ),
                 ),
               ],
             ),
@@ -1279,19 +1280,20 @@ class _PosPageState extends ConsumerState<PosPage> {
           FilledButton(
             onPressed: deshabilitado ? null : _cobrar,
             style: FilledButton.styleFrom(
-              backgroundColor: cs.primary,
-              foregroundColor: cs.onPrimary,
-              minimumSize: const Size(126, 52),
+              backgroundColor: isDark ? AppTheme.mint : AppTheme.dayOlive,
+              foregroundColor: isDark
+                  ? AppTheme.textOnAccent
+                  : AppTheme.daySurface,
+              minimumSize: const Size(0, 46),
+              padding: const EdgeInsets.symmetric(horizontal: 22),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(999),
               ),
               textStyle: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w900,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            // «Cobrar» exacto (find.text del smoke test); la flecha
-            // vive como icono Material para no perder el diseño.
             child: s.isSubmitting
                 ? const Text('Cobrando…')
                 : const Row(
@@ -1308,72 +1310,122 @@ class _PosPageState extends ConsumerState<PosPage> {
     );
   }
 
+  /// Etiqueta corta de un método de pago para la línea del checkout.
+  static String _etiquetaMetodoCorta(String codigo) {
+    switch (codigo) {
+      case 'efectivo':
+        return 'Efectivo';
+      case 'yape':
+        return 'Yape';
+      case 'plin':
+        return 'Plin';
+      case 'tarjeta':
+        return 'Tarjeta';
+      case 'transferencia':
+        return 'Transf.';
+      case 'fiado':
+        return 'Fiado';
+      case 'mixto':
+        return 'Mixto';
+      default:
+        return codigo;
+    }
+  }
+
   // --- Paso 18: POS de una sola pantalla (sin scroll de página) ---
 
+  /// Header limpio del POS (rediseño 2027 §2): nombre del negocio +
+  /// estado del turno a la izquierda; a la derecha, como máximo 3
+  /// elementos compactos — pill `Nube ✓`, carritos pausados con badge
+  /// coral y menú ⋮ (Asistente IA, Historial, Tema, Catálogo, Agregar
+  /// producto). El montón de íconos sueltos desaparece.
   Widget _headerM3() {
-    final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final negocio = ref.watch(negocioConfigProvider).valueOrNull;
+    final nombreNegocio = (negocio?.nombre.trim().isNotEmpty ?? false)
+        ? negocio!.nombre.trim()
+        : 'Fluxo GO';
+    final turno = ref.watch(turnoActivoProvider).valueOrNull;
+    final cajaAbierta = turno != null && turno.estado == 'abierta';
+    final pausados =
+        ref.watch(carritosPausadosProvider).valueOrNull?.length ?? 0;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 0),
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Saludo contractuale del smoke test (fluxo_go_smoke_test):
-                // «Hola, Mi Tiendita» + «¿Qué vendemos hoy?» como Texts
-                // independientes. Estilo editorial conservado.
                 Text(
-                  'Hola, Mi Tiendita',
-                  style: Theme.of(context).textTheme.headlineSmall,
+                  nombreNegocio,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 25,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                    color: AppTheme.textPrimary,
+                  ),
                 ),
-                Text(
-                  '¿Qué vendemos hoy?',
-                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: cajaAbierta ? AppTheme.mint : AppTheme.coral,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        cajaAbierta
+                            ? 'Turno abierto · ${turno.nombre}'
+                            : 'Caja cerrada',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          IconButton(
-            tooltip: 'Agregar producto rápido',
-            onPressed: () => showQuickAddSheet(
-              context,
-              onManual: _mostrarAltaManual,
-              onScan: _escanearCamara,
-              onCatalog: () => context.push('/productos'),
-            ),
-            style: IconButton.styleFrom(
-              backgroundColor: cs.secondary,
-              foregroundColor: const Color(0xFFFFFDF8),
-            ),
-            icon: const Icon(Icons.add_rounded, size: 22),
-          ),
+          const NubePill(),
+          const SizedBox(width: 8),
           IconButton(
             tooltip: 'Ventas en espera',
             onPressed: _pausarOVerCarritos,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
             icon: Stack(
               clipBehavior: Clip.none,
               children: [
                 const Icon(
                   Icons.pause_circle_outline_rounded,
-                  color: AppTheme.accentCyan,
-                  size: 23,
+                  color: AppTheme.coral,
+                  size: 22,
                 ),
-                if ((ref.watch(carritosPausadosProvider).valueOrNull?.length ??
-                        0) >
-                    0)
+                if (pausados > 0)
                   Positioned(
-                    right: -6,
-                    top: -6,
+                    right: -4,
+                    top: -4,
                     child: CircleAvatar(
-                      radius: 8,
-                      backgroundColor: AppTheme.accentDanger,
+                      radius: 9,
+                      backgroundColor: AppTheme.coral,
                       child: Text(
-                        '${ref.watch(carritosPausadosProvider).valueOrNull!.length}',
+                        '$pausados',
                         style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
+                          color: AppTheme.textOnAccent,
+                          fontSize: 10,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -1382,24 +1434,87 @@ class _PosPageState extends ConsumerState<PosPage> {
               ],
             ),
           ),
-          IconButton(
-            tooltip: isDark ? 'Cambiar a modo Día' : 'Cambiar a modo Noche',
-            onPressed: () => FluxoThemeMode.setDark(!isDark),
-            icon: Icon(
-              isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-              color: cs.secondary,
-              size: 22,
+          PopupMenuButton<String>(
+            tooltip: 'Más acciones',
+            color: AppTheme.surfaceCard,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: const BorderSide(color: AppTheme.borderSubtle),
             ),
-          ),
-          IconButton(
-            tooltip: 'Historial de ventas',
-            onPressed: () => context.push('/historial'),
-            icon: Icon(Icons.history_rounded, color: cs.onSurface, size: 23),
-          ),
-          IconButton(
-            tooltip: 'Catálogo',
-            onPressed: () => context.push('/productos'),
-            icon: Icon(Icons.menu_book_rounded, color: cs.onSurface, size: 22),
+            icon: const Icon(
+              Icons.more_vert_rounded,
+              color: AppTheme.textMuted,
+              size: 24,
+            ),
+            onSelected: (accion) {
+              switch (accion) {
+                case 'agregar':
+                  showQuickAddSheet(
+                    context,
+                    onManual: _mostrarAltaManual,
+                    onScan: _escanearCamara,
+                    onCatalog: () => context.push('/productos'),
+                  );
+                case 'asistente':
+                  context.push('/asistente');
+                case 'historial':
+                  context.push('/historial');
+                case 'tema':
+                  FluxoThemeMode.setDark(!isDark);
+                case 'catalogo':
+                  context.push('/productos');
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'agregar',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.add_box_outlined, size: 20),
+                  title: Text('Agregar producto'),
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'asistente',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.smart_toy_outlined, size: 20),
+                  title: Text('Asistente IA'),
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'historial',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.history_rounded, size: 20),
+                  title: Text('Historial de ventas'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'tema',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                    size: 20,
+                  ),
+                  title: Text(isDark ? 'Modo Día' : 'Modo Noche'),
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'catalogo',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.menu_book_rounded, size: 20),
+                  title: Text('Abrir catálogo'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1409,8 +1524,10 @@ class _PosPageState extends ConsumerState<PosPage> {
   /// Barra horizontal de chips de categorías/favoritos (Fase 3.2):
   /// filtra los resultados del buscador sin perder el texto escrito.
   Widget _chipsCategorias() {
-    final cs = Theme.of(context).colorScheme;
     final categorias = ref.watch(categoriasProvider).valueOrNull ?? const [];
+    // Chips pill (rediseño 2027 §2.3): activo = fondo menta + texto
+    // oscuro w600 sin borde; inactivo = surfaceInput + borde sutil +
+    // texto textPrimary w500. Alto 36.
     Widget chip(String valor, String etiqueta, {IconData? icono}) {
       final sel = _chipSel == valor;
       return Padding(
@@ -1420,14 +1537,36 @@ class _PosPageState extends ConsumerState<PosPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icono != null) ...[
-                Icon(icono, size: 15),
+                Icon(
+                  icono,
+                  size: 15,
+                  color: sel ? AppTheme.textOnAccent : AppTheme.textSecondary,
+                ),
                 const SizedBox(width: 4),
               ],
               Text(etiqueta),
             ],
           ),
           selected: sel,
-          selectedColor: cs.primary,
+          selectedColor: AppTheme.mint,
+          backgroundColor: AppTheme.surfaceInput,
+          side: BorderSide(
+            color: sel ? Colors.transparent : AppTheme.borderSubtle,
+          ),
+          labelStyle: TextStyle(
+            color: sel ? AppTheme.textOnAccent : AppTheme.textPrimary,
+            fontSize: 13,
+            fontWeight: sel ? FontWeight.w600 : FontWeight.w500,
+          ),
+          iconTheme: IconThemeData(
+            color: sel ? AppTheme.textOnAccent : AppTheme.textSecondary,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          visualDensity: VisualDensity.compact,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
           onSelected: (_) => setState(() => _chipSel = valor),
         ),
       );
@@ -1666,46 +1805,56 @@ class _PosPageState extends ConsumerState<PosPage> {
     }
   }
 
+  /// Barra de búsqueda/escáner (rediseño 2027 §2.2): alto ~50 px,
+  /// fondo `surfaceInput`, borde 1 px `borderSubtle`, radio 14, lupa y
+  /// escáner en coral.
   Widget _buscadorPill() {
-    return TextField(
-      controller: _busquedaCtrl,
-      focusNode: _busquedaFocus,
-      decoration: InputDecoration(
-        filled: true,
-        fillColor: AppTheme.surfaceContainerHigh,
-        hintText: 'Buscar o escanear código',
-        hintStyle: const TextStyle(color: AppTheme.darkTextSecondary),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 12,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
-          borderSide: const BorderSide(color: Color(0x33FFFFFF)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(999),
-          borderSide: const BorderSide(color: AppTheme.accentGreen, width: 1.5),
-        ),
-        prefixIcon: const Icon(
-          Icons.search_rounded,
-          color: AppTheme.accentCyan,
-        ),
-        suffixIcon: IconButton(
-          tooltip: 'Escanear con cámara',
-          icon: const Icon(
-            Icons.qr_code_scanner_rounded,
-            color: AppTheme.accentCyan,
+    return SizedBox(
+      height: 50,
+      child: TextField(
+        controller: _busquedaCtrl,
+        focusNode: _busquedaFocus,
+        style: const TextStyle(color: AppTheme.textPrimary, fontSize: 14),
+        decoration: InputDecoration(
+          isDense: true,
+          filled: true,
+          fillColor: AppTheme.surfaceInput,
+          hintText: 'Buscar o escanear código',
+          hintStyle: const TextStyle(color: AppTheme.textSecondary),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 12,
           ),
-          onPressed: _escanearCamara,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: AppTheme.borderSubtle),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: AppTheme.borderSubtle),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: AppTheme.mint, width: 1.5),
+          ),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            color: AppTheme.coral,
+            size: 20,
+          ),
+          suffixIcon: IconButton(
+            tooltip: 'Escanear con cámara',
+            icon: const Icon(
+              Icons.qr_code_scanner_rounded,
+              color: AppTheme.coral,
+              size: 22,
+            ),
+            onPressed: _escanearCamara,
+          ),
         ),
+        onChanged: (v) => _busquedaQueryN.value = v.trim(),
+        onSubmitted: _buscarExactoOCatalogo,
       ),
-      onChanged: (v) => _busquedaQueryN.value = v.trim(),
-      onSubmitted: _buscarExactoOCatalogo,
     );
   }
 
@@ -1739,136 +1888,150 @@ class _PosPageState extends ConsumerState<PosPage> {
     );
   }
 
+  /// Tarjeta de ítem del carrito (rediseño 2027 §2.4): nombre + precio
+  /// unitario a la izquierda, stepper pill al centro (la cantidad es
+  /// tecleable; con − en 1 la línea se quita — comportamiento existente
+  /// de `setCantidad`) y subtotal a la derecha. Stock excedido: borde y
+  /// aviso en danger (señal conservada del diseño anterior).
   Widget _lineaCarrito(CartLine line, PosCartNotifier notifier) {
-    // Dos filas (Paso 21): imposible desbordar a cualquier ancho.
-    // Antes una sola Row con stepper+monto+borrar podía pintar
-    // fuera de los límites, y lo pintado fuera NO recibe toques
-    // (framework: el hit-test exige estar dentro del bounds).
-    final colorStock = line.excedeStock
-        ? AppTheme.accentDanger
-        : Colors.white70;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Container(
         decoration: BoxDecoration(
-          color: AppTheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(24),
+          color: AppTheme.surfaceCard,
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: line.excedeStock
                 ? AppTheme.borderDanger
-                : const Color(0x1FFFFFFF),
-            width: line.excedeStock ? 1.5 : 1,
+                : AppTheme.borderSubtle,
+            width: line.excedeStock ? 1.5 : 1.0,
           ),
         ),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        child: Column(
+        padding: const EdgeInsets.all(14),
+        child: Row(
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CircleAvatar(
-                  backgroundColor: line.excedeStock
-                      ? AppTheme.borderDanger
-                      : AppTheme.accentGreen.withValues(alpha: 0.18),
-                  child: Text(
-                    line.nombre.isEmpty ? '?' : line.nombre[0].toUpperCase(),
-                    style: TextStyle(
-                      color: line.excedeStock
-                          ? AppTheme.accentDanger
-                          : AppTheme.accentGreen,
-                      fontWeight: FontWeight.w800,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    line.nombre,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textPrimary,
                     ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        line.nombre,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${CurrencyUtils.format(line.precioUnitario)} × ${_fmtCantidad(line.cantidad)}${line.permiteDecimales ? ' / ${line.unidadMedida}' : ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: colorStock, fontSize: 13),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  CurrencyUtils.format(line.subtotal),
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: line.excedeStock
-                        ? AppTheme.accentDanger
-                        : Colors.white,
-                  ).merge(AppTheme.money),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    line.stockDisponible != null
-                        ? 'Stock: ${_fmtCantidad(line.stockDisponible!)}'
-                        : 'Sin stock registrado',
+                  const SizedBox(height: 2),
+                  Text(
+                    '${CurrencyUtils.format(line.precioUnitario)}'
+                    '${line.permiteDecimales ? '/${line.unidadMedida}' : ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: colorStock, fontSize: 12),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppTheme.textSecondary,
+                    ),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Menos',
-                  onPressed: () => notifier.setCantidad(
-                    line.productoId,
-                    line.cantidad - (line.permiteDecimales ? 0.25 : 1),
+                  if (line.excedeStock) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      line.stockDisponible != null
+                          ? 'Stock: ${_fmtCantidad(line.stockDisponible!)}'
+                          : 'Sin stock registrado',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppTheme.dangerText,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            // Stepper pill compacto.
+            Container(
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceInput,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: AppTheme.borderSubtle),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Menos',
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(
+                      minWidth: 34,
+                      minHeight: 34,
+                    ),
+                    padding: EdgeInsets.zero,
+                    onPressed: () => notifier.setCantidad(
+                      line.productoId,
+                      line.cantidad - (line.permiteDecimales ? 0.25 : 1),
+                    ),
+                    icon: const Icon(
+                      Icons.remove_rounded,
+                      size: 16,
+                      color: AppTheme.coral,
+                    ),
                   ),
-                  icon: const Icon(
-                    Icons.remove_circle_outline,
-                    color: AppTheme.accentCyan,
+                  GestureDetector(
+                    onTap: () => _editarCantidadExacta(line, notifier),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 34),
+                      child: Text(
+                        _fmtCantidad(line.cantidad),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ).merge(AppTheme.money),
+                      ),
+                    ),
                   ),
-                ),
-                GestureDetector(
-                  onTap: () => _editarCantidadExacta(line, notifier),
-                  child: Text(
-                    _fmtCantidad(line.cantidad),
-                    style: const TextStyle(color: Colors.white)
-                        .merge(AppTheme.money),
+                  IconButton(
+                    tooltip: 'Más',
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(
+                      minWidth: 34,
+                      minHeight: 34,
+                    ),
+                    padding: EdgeInsets.zero,
+                    onPressed: () => notifier.setCantidad(
+                      line.productoId,
+                      line.cantidad + (line.permiteDecimales ? 0.25 : 1),
+                    ),
+                    icon: const Icon(
+                      Icons.add_rounded,
+                      size: 16,
+                      color: AppTheme.mint,
+                    ),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Más',
-                  onPressed: () => notifier.setCantidad(
-                    line.productoId,
-                    line.cantidad + (line.permiteDecimales ? 0.25 : 1),
-                  ),
-                  icon: const Icon(
-                    Icons.add_circle_outline,
-                    color: AppTheme.accentGreen,
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Quitar',
-                  onPressed: () => notifier.removeLine(line.productoId),
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    color: AppTheme.accentDanger,
-                  ),
-                ),
-              ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            // Subtotal alineado (ancho mínimo para alinear columnas).
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 64),
+              child: Text(
+                CurrencyUtils.format(line.subtotal),
+                maxLines: 1,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 15,
+                  color: line.excedeStock
+                      ? AppTheme.dangerText
+                      : AppTheme.textPrimary,
+                ).merge(AppTheme.money),
+              ),
             ),
           ],
         ),
@@ -1951,14 +2114,26 @@ class _PosPageState extends ConsumerState<PosPage> {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0x1FFFFFFF)),
+        color: AppTheme.surfaceCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _titulo('Método de pago'),
+          // Etiqueta «Método de pago» (rediseño 2027 §2.5): 14 px w600
+          // textPrimary.
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: Text(
+              'Método de pago',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+          ),
           SegmentedPago(
             metodo: state.metodoPago,
             onChanged: (v) => notifier.setMetodoPago(v),
@@ -2135,13 +2310,13 @@ class _PosPageState extends ConsumerState<PosPage> {
                       return const SizedBox.shrink();
                     }
                     return Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                       child: Container(
                         height: 248,
                         decoration: BoxDecoration(
-                          color: AppTheme.surfaceContainer,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: const Color(0x33FFFFFF)),
+                          color: AppTheme.surfaceCard,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppTheme.borderSubtle),
                         ),
                         padding: const EdgeInsets.all(12),
                         child: SingleChildScrollView(
@@ -2157,18 +2332,29 @@ class _PosPageState extends ConsumerState<PosPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        // Cabecera sutil de fila (rediseño 2027 §2.4):
+                        // «Carrito actual» + «N productos».
                         Padding(
                           padding: const EdgeInsets.fromLTRB(0, 14, 0, 8),
                           child: Row(
                             children: [
-                              Expanded(child: _titulo('Carrito')),
+                              const Expanded(
+                                child: Text(
+                                  'Carrito actual',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTheme.textPrimary,
+                                  ),
+                                ),
+                              ),
                               Text(
-                                '${_fmtCantidad(totalItems)} ítems · Subtotal '
-                                '${CurrencyUtils.format(state.subtotal)}',
+                                '${_fmtCantidad(totalItems)} '
+                                '${totalItems == 1 ? 'producto' : 'productos'}',
                                 style: const TextStyle(
-                                  color: AppTheme.accentCyan,
                                   fontSize: 13,
-                                ).merge(AppTheme.money),
+                                  color: AppTheme.textSecondary,
+                                ),
                               ),
                             ],
                           ),

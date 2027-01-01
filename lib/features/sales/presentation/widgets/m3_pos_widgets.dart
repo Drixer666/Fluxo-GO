@@ -61,7 +61,6 @@ class SegmentedPago extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     // Segmentos dinámicos desde los medios configurables (Fase 2):
     // primarios = efectivo/yape/plin si están activos (+ fiado fijo);
     // el resto va al menú «Más». Sin datos configurados: clásicos.
@@ -115,43 +114,26 @@ class SegmentedPago extends StatelessWidget {
       ];
     }
     final esPrimario = segmentos.containsKey(metodo);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          height: 52,
-          decoration: BoxDecoration(
-            color: cs.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: cs.outlineVariant, width: 1.2),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(13),
-            child: Row(
-              children: [
-                for (var i = 0; i < segmentos.length; i++) ...[
-                  if (i > 0)
-                    Container(width: 1, height: 30, color: cs.outlineVariant),
-                  Expanded(
-                    child: _SegmentoPagoItem(
-                      label: segmentos.values.elementAt(i).$2,
-                      icon: segmentos.values.elementAt(i).$1,
-                      seleccionado:
-                          esPrimario && metodo == segmentos.keys.elementAt(i),
-                      onTap: () => onChanged(segmentos.keys.elementAt(i)),
-                    ),
-                  ),
-                ],
-              ],
+    // Fila de chips pill (rediseño 2027 §2.5): activos en menta con
+    // texto oscuro w600; inactivos en surfaceInput con borde sutil. El
+    // chip «Más» abre los métodos adicionales (menú existente).
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final entry in segmentos.entries)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _SegmentoPagoItem(
+                label: entry.value.$2,
+                icon: entry.value.$1,
+                seleccionado: esPrimario && metodo == entry.key,
+                onTap: () => onChanged(entry.key),
+              ),
             ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerRight,
-          child: PopupMenuButton<String>(
+          PopupMenuButton<String>(
             tooltip: 'Más métodos de pago',
-            color: cs.surfaceContainerHigh,
+            color: AppTheme.surfaceCard,
             initialValue: esPrimario ? null : metodo,
             onSelected: onChanged,
             itemBuilder: (context) => [
@@ -162,39 +144,48 @@ class SegmentedPago extends StatelessWidget {
                 ),
             ],
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
-                color: esPrimario
-                    ? cs.surfaceContainerHigh
-                    : cs.primary.withValues(alpha: 0.14),
+                color: esPrimario ? AppTheme.surfaceInput : AppTheme.mint,
                 border: Border.all(
-                  color: esPrimario ? cs.outlineVariant : cs.primary,
+                  color: esPrimario
+                      ? AppTheme.borderSubtle
+                      : Colors.transparent,
                 ),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.expand_more_rounded,
-                    size: 18,
-                    color: esPrimario ? cs.onSurfaceVariant : cs.primary,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    esPrimario ? 'Más métodos' : etiquetaMetodoCorta(metodo),
-                    style: TextStyle(
-                      color: esPrimario ? cs.onSurfaceVariant : cs.primary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                  if (esPrimario)
+                    const Icon(
+                      Icons.expand_more_rounded,
+                      size: 18,
+                      color: AppTheme.textSecondary,
+                    )
+                  else ...[
+                    Text(
+                      etiquetaMetodoCorta(metodo),
+                      style: const TextStyle(
+                        color: AppTheme.textOnAccent,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 2),
+                    const Icon(
+                      Icons.expand_more_rounded,
+                      size: 16,
+                      color: AppTheme.textOnAccent,
+                    ),
+                  ],
                 ],
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -216,13 +207,13 @@ class QuickAmountChips extends StatelessWidget {
     Widget chip(String label, VoidCallback onPressed) {
       return ActionChip(
         label: Text(label),
-        backgroundColor: AppTheme.surfaceContainerHigh,
+        backgroundColor: AppTheme.surfaceInput,
         labelStyle: const TextStyle(
-          color: AppTheme.darkText,
+          color: AppTheme.textPrimary,
           fontSize: 14,
           fontWeight: FontWeight.w700,
         ).merge(AppTheme.money),
-        side: const BorderSide(color: Color(0x33FFFFFF)),
+        side: const BorderSide(color: AppTheme.borderSubtle),
         onPressed: onPressed,
       );
     }
@@ -327,36 +318,51 @@ class _SegmentoPagoItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final fg = seleccionado ? cs.onPrimary : cs.onSurface;
+    // Chip pill (rediseño 2027 §2.5): activo menta + texto oscuro w600;
+    // inactivo surfaceInput + borde sutil + textPrimary w500.
     return Semantics(
       selected: seleccionado,
       button: true,
       label: label,
       child: InkWell(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
         child: Container(
-          height: 44,
-          margin: const EdgeInsets.all(3),
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: seleccionado ? cs.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
+            color: seleccionado ? AppTheme.mint : AppTheme.surfaceInput,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: seleccionado ? Colors.transparent : AppTheme.borderSubtle,
+            ),
           ),
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 17, color: fg),
-              const SizedBox(width: 4),
+              Icon(
+                icon,
+                size: 15,
+                color: seleccionado
+                    ? AppTheme.textOnAccent
+                    : AppTheme.textSecondary,
+              ),
+              const SizedBox(width: 5),
               Flexible(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: fg,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+                    color: seleccionado
+                        ? AppTheme.textOnAccent
+                        : AppTheme.textPrimary,
+                    fontSize: 13,
+                    fontWeight: seleccionado
+                        ? FontWeight.w600
+                        : FontWeight.w500,
                   ),
                 ),
               ),

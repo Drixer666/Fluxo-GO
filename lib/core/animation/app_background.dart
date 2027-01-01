@@ -30,18 +30,19 @@ class AppBackground extends StatelessWidget {
   }
 }
 
-/// Trama de puntos editorial muy sutil tipo papel de contabilidad.
+/// Trama de puntos editorial muy sutil (rediseño 2027: `bgDot` #23201B,
+/// radio 1.0-1.2, separación 16 px sobre `bgBase` #12110F).
 class _EditorialDotPainter extends CustomPainter {
   final bool isDark;
-  static const double _step = 24.0;
-  static const double _radius = 0.85;
+  static const double _step = 16.0;
+  static const double _radius = 1.1;
 
   const _EditorialDotPainter({required this.isDark});
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = isDark ? const Color(0x12F7F1E6) : const Color(0x101B1714);
+      ..color = isDark ? AppTheme.bgDot : const Color(0x101B1714);
     for (double x = _step / 2; x < size.width; x += _step) {
       for (double y = _step / 2; y < size.height; y += _step) {
         canvas.drawCircle(Offset(x, y), _radius, paint);

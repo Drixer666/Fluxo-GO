@@ -37,41 +37,54 @@ class FluxoThemeMode {
   }
 }
 
-/// Sistema de diseño **Mostrador Editorial** para Fluxo GO.
+/// Sistema de diseño **FluxoGO — Rediseño 2027** (especificación textual
+/// `fluxogo_rediseño_ui_prompt.md`).
 ///
-/// Identidad dual de alto contraste sin *glassmorphism* ni `BackdropFilter`
-/// pesado (alto rendimiento en gama media):
-/// - **Noche (Grafito & Cobre):** fondo `#151210`, tarjeta `#201B18`,
-///   tinta `#F7F1E6`, cobre `#F0784B`, acción Cobrar `#46B985`.
-/// - **Día (Papel & Tinta):** fondo `#F6F1E7`, tarjeta `#FFFDF8`,
-///   tinta `#1B1714`, cobre `#C84B24`, acción Cobrar `#1E5E43`.
+/// Paleta única de alto contraste sobre grafito cálido, sin
+/// *glassmorphism* ni `BackdropFilter` pesado (alto rendimiento en gama
+/// media): base `#12110F`, tarjetas `#1C1A17`, inputs `#181613`,
+/// acción primaria menta `#3ED598`, acento/activo coral `#F28B5B`.
 ///
-/// Conserva los nombres públicos históricos (`accentGreen`, `accentCyan`,
-/// `surfaceContainer`, `GlassCard`, `GlassButton`, etc.) para no romper
-/// ningún módulo ni test existente.
+/// Los nombres públicos históricos (`accentGreen`, `accentCyan`,
+/// `surfaceContainer`, `GlassCard`, `GlassButton`, etc.) se conservan
+/// REMAPEADOS a la paleta nueva: ningún módulo existente se rompe y
+/// todos adoptan el rediseño. El modo Día (Papel & Tinta) conserva su
+/// propia paleta (el rediseño especifica solo la identidad oscura).
 class AppTheme {
   AppTheme._();
 
-  // === Paleta semántica (Modo Noche — Grafito & Cobre) ===
-  static const Color accentGreen = Color(0xFF46B985); // Cobrar / Éxito
-  static const Color accentCyan = Color(
-    0xFFF0784B,
-  ); // Cobre Mostrador (acentos/títulos)
-  static const Color accentDanger = Color(
-    0xFFF97066,
-  ); // Alerta / Stock negativo / Anular
-  static const Color accentWarning = Color(0xFFF2B441); // Stock bajo / Fiado
+  // === Paleta canónica del rediseño 2027 (modo Noche) ===
+  static const Color bgBase = Color(0xFF12110F); // Fondo principal
+  static const Color bgDot = Color(0xFF23201B); // Puntos del dot_matrix
+  static const Color surfaceCard = Color(0xFF1C1A17); // Tarjetas/burbujas
+  static const Color surfaceInput = Color(0xFF181613); // Inputs/busca/chips
+  static const Color surfaceNav = Color(0xFF141210); // Nav inferior
+  static const Color borderSubtle = Color(0xFF2E2A24); // Bordes 1.0 px
+  static const Color mint = Color(0xFF3ED598); // Acción primaria
+  static const Color mintBgSoft = Color(0xFF162922); // Pills/íconos menta
+  static const Color coral = Color(0xFFF28B5B); // Activo/acentos/alertas
+  static const Color coralBgSoft = Color(0xFF2B201A); // Fondos coral suaves
+  static const Color coralBorderSoft = Color(0xFF6E4431); // Borde coral ~40%
+  static const Color dangerBgSoft = Color(0xFF351E1B); // Badge urgente
+  static const Color dangerText = Color(0xFFF87171); // Vencimiento urgente
+  static const Color textPrimary = Color(0xFFF5F3EE); // Títulos/montos
+  static const Color textSecondary = Color(0xFF9C968C); // Subtítulos/meta
+  static const Color textMuted = Color(0xFF746F66); // Iconos inactivos
+  static const Color textOnAccent = Color(0xFF11100E); // Texto sobre acento
 
-  static const Color surfaceDim = Color(0xFF151210); // Grafito cálido
-  static const Color surfaceContainer = Color(0xFF201B18); // Tarjeta elevada
-  static const Color surfaceContainerHigh = Color(
-    0xFF2A2420,
-  ); // Buscador / filas
-  static const Color onPrimaryDark = Color(0xFF0E2118); // Texto sobre Cobrar
-  static const Color darkText = Color(0xFFF7F1E6); // Papel hueso (>14:1)
-  static const Color darkTextSecondary = Color(0xFFB8AEA2); // Meta (>7:1)
+  // === Aliases históricos (remapeados: compatibilidad total) ===
+  static const Color accentGreen = mint; // Cobrar / Éxito → menta
+  static const Color accentCyan = coral; // Acentos/títulos → coral
+  static const Color accentDanger = dangerText; // Alerta / Anular
+  static const Color accentWarning = Color(0xFFF2B45B); // Stock bajo / Fiado
+  static const Color surfaceDim = bgBase; // Fondo de pantalla
+  static const Color surfaceContainer = surfaceCard; // Tarjeta elevada
+  static const Color surfaceContainerHigh = surfaceInput; // Buscador / filas
+  static const Color onPrimaryDark = textOnAccent; // Texto sobre acento
+  static const Color darkText = textPrimary; // Tinta principal
+  static const Color darkTextSecondary = textSecondary; // Meta
 
-  // === Paleta semántica (Modo Día — Papel & Tinta) ===
+  // === Paleta semántica (Modo Día — Papel & Tinta; sin cambios) ===
   static const Color dayCanvas = Color(0xFFF6F1E7);
   static const Color daySurface = Color(0xFFFFFDF8);
   static const Color daySunken = Color(0xFFECE5D8);
@@ -83,15 +96,15 @@ class AppTheme {
   static const Color dayDanger = Color(0xFFB42318);
   static const Color dayWarning = Color(0xFFB86B0A);
 
-  // Bordes táctiles sólidos (sin brillo neón).
-  static const Color borderEmerald = Color(0x9946B985);
-  static const Color borderCyan = Color(0x99F0784B);
-  static const Color borderDanger = Color(0x99F97066);
+  // Bordes táctiles (ment 55% / coral 40% ≈ #6E4431 / danger).
+  static const Color borderEmerald = Color(0x8C3ED598);
+  static const Color borderCyan = Color(0x66F28B5B);
+  static const Color borderDanger = Color(0x99F87171);
 
-  static const Color glassSurface = Color(0xFF2A2420);
-  static const Color glassSurfaceStrong = Color(0xFF362F2A);
-  static const Color glassBorder = Color(0xFF3B332E);
-  static const Color surfaceDark = Color(0xFF201B18);
+  static const Color glassSurface = coralBgSoft;
+  static const Color glassSurfaceStrong = coralBgSoft;
+  static const Color glassBorder = borderSubtle;
+  static const Color surfaceDark = surfaceCard;
 
   /// Estilo tabular editorial para importes, subtotales y códigos.
   static const TextStyle money = TextStyle(
@@ -100,53 +113,92 @@ class AppTheme {
     fontFeatures: [FontFeature.tabularFigures()],
   );
 
+  // === Tipografía del rediseño (especificación §1) ===
+
+  /// Título de pantalla en header: 26-28 px, w700, ls -0.4.
+  static const TextStyle tituloPantalla = TextStyle(
+    fontSize: 27,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.4,
+    color: textPrimary,
+  );
+
+  /// Subtítulo bajo el título: 13 px, textSecondary.
+  static const TextStyle subtituloPantalla = TextStyle(
+    fontSize: 13,
+    color: textSecondary,
+  );
+
+  /// Etiquetas de sección en mayúsculas: 11 px, w600, ls 0.8.
+  static const TextStyle labelSeccion = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.8,
+    color: textSecondary,
+  );
+
+  /// Título de tarjeta / ítem: 15-16 px, w600.
+  static const TextStyle tituloTarjeta = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+    color: textPrimary,
+  );
+
+  /// Monto hero (S/ 485.00): 30-32 px, w700, cifras tabulares. El color
+  /// lo pone cada pantalla (menta para cobrar/esperado, coral para deber).
+  static const TextStyle montoHero = TextStyle(
+    fontSize: 31,
+    fontWeight: FontWeight.w700,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
   static final ThemeData dark = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
-    scaffoldBackgroundColor: surfaceDim,
+    scaffoldBackgroundColor: bgBase,
     colorScheme: const ColorScheme.dark(
-      surface: surfaceContainer,
-      primary: accentGreen,
-      secondary: accentCyan,
+      surface: surfaceCard,
+      primary: mint,
+      secondary: coral,
       tertiary: accentWarning,
-      error: accentDanger,
-      onPrimary: onPrimaryDark,
-      onSecondary: Color(0xFF1E0D07),
-      onSurface: darkText,
-      secondaryContainer: accentCyan,
-      onSecondaryContainer: Color(0xFFFFFDF8),
-      surfaceContainerLow: Color(0xFF191512),
-      surfaceContainer: surfaceContainer,
-      surfaceContainerHigh: surfaceContainerHigh,
-      outlineVariant: glassBorder,
-      onSurfaceVariant: darkTextSecondary,
+      error: dangerText,
+      onPrimary: textOnAccent,
+      onSecondary: textOnAccent,
+      onSurface: textPrimary,
+      secondaryContainer: coral,
+      onSecondaryContainer: textOnAccent,
+      surfaceContainerLow: Color(0xFF161311),
+      surfaceContainer: surfaceCard,
+      surfaceContainerHigh: surfaceInput,
+      outlineVariant: borderSubtle,
+      onSurfaceVariant: textSecondary,
     ),
     textTheme: const TextTheme(
       displayLarge: TextStyle(
-        color: darkText,
+        color: textPrimary,
         fontWeight: FontWeight.w800,
         letterSpacing: -1.0,
       ),
       headlineSmall: TextStyle(
-        color: darkText,
-        fontSize: 26,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.5,
+        color: textPrimary,
+        fontSize: 27,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.4,
         height: 1.12,
       ),
       titleMedium: TextStyle(
-        color: darkText,
+        color: textPrimary,
         fontSize: 17,
         fontWeight: FontWeight.w700,
       ),
       labelLarge: TextStyle(
-        color: accentCyan,
+        color: coral,
         fontSize: 12,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 1.0,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.8,
       ),
-      bodyLarge: TextStyle(color: darkText, fontSize: 15),
-      bodyMedium: TextStyle(color: darkTextSecondary, fontSize: 13),
+      bodyLarge: TextStyle(color: textPrimary, fontSize: 15),
+      bodyMedium: TextStyle(color: textSecondary, fontSize: 13),
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: surfaceDim,
@@ -302,7 +354,7 @@ class GlassCard extends StatelessWidget {
     this.color,
     this.borderRadius,
     this.borderColor,
-    this.borderWidth = 1.2,
+    this.borderWidth = 1.0, // rediseño 2027: borde sutil de 1.0 px
   });
 
   @override
