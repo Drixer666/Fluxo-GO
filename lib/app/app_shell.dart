@@ -204,9 +204,11 @@ class _IndicadorNube extends ConsumerWidget {
     return SizedBox(
       width: 44,
       child: GestureDetector(
+        // Con sesión: sincroniza ahora. Sin sesión (Fase 6.1): acceso
+        // directo a la pantalla de correo OTP (/cuenta).
         onTap: sesion.autenticado
             ? () => ref.read(syncServiceProvider).sincronizarAhora()
-            : null,
+            : () => context.go('/cuenta'),
         behavior: HitTestBehavior.opaque,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

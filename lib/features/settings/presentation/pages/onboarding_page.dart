@@ -62,6 +62,19 @@ class OnboardingPage extends ConsumerWidget {
                               .read(negocioConfigDatasourceProvider)
                               .guardar(config);
                           ref.invalidate(negocioConfigProvider);
+                          // Fase 6.2: subir el logo a Supabase Storage
+                          // si hay sesión (nunca bloquea el onboarding).
+                          final logo = config.logoRuta;
+                          if (logo != null && logo.isNotEmpty) {
+                            final remota = await ref
+                                .read(logoStorageServiceProvider)
+                                .subirLogoLocal(logo);
+                            if (remota != null) {
+                              await ref
+                                  .read(negocioConfigDatasourceProvider)
+                                  .guardarRutaLogoStorage(remota);
+                            }
+                          }
                         },
                         onOmitir: () async {
                           await ref

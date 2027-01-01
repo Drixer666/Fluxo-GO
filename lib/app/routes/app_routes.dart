@@ -2,6 +2,7 @@ import 'package:fluxo_go/app/app_shell.dart';
 import 'package:fluxo_go/app/branch_ticker.dart';
 import 'package:fluxo_go/core/animation/app_transitions.dart';
 import 'package:fluxo_go/features/ai_assistant/presentation/pages/asistente_page.dart';
+import 'package:fluxo_go/features/auth/presentation/pages/cuenta_page.dart';
 import 'package:fluxo_go/features/backup/presentation/pages/backup_page.dart';
 import 'package:fluxo_go/features/cash_drawer/presentation/pages/caja_page.dart';
 import 'package:fluxo_go/features/customers/presentation/pages/clientes_page.dart';
@@ -109,6 +110,15 @@ final GoRouter appRouter = GoRouter(
         context: context,
         state: state,
         child: const UsuariosPage(),
+      ),
+    ),
+    // Fase 6.1: cuenta/vinculación por correo OTP (pantalla dedicada).
+    GoRoute(
+      path: '/cuenta',
+      pageBuilder: (context, state) => customSlidePage(
+        context: context,
+        state: state,
+        child: const CuentaPage(),
       ),
     ),
     GoRoute(

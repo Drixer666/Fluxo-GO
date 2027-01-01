@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fluxo_go/features/auth/presentation/providers/auth_providers.dart';
@@ -7,6 +9,7 @@ import 'package:fluxo_go/features/inventory/presentation/providers/movimiento_pr
 import 'package:fluxo_go/features/products/presentation/providers/producto_providers.dart';
 import 'package:fluxo_go/features/reports/presentation/providers/reporte_providers.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
+import 'package:fluxo_go/features/settings/presentation/providers/negocio_providers.dart';
 import 'package:fluxo_go/features/sync/data/repositories/sync_repository_impl.dart';
 import 'package:fluxo_go/features/sync/data/sync_service.dart';
 import 'package:fluxo_go/features/sync/domain/entities/estado_sync.dart';
@@ -70,5 +73,22 @@ final syncEfectosProvider = Provider<void>((ref) {
     ref.invalidate(historialProductoProvider);
     // Reportes
     ref.invalidate(obtenerResumenDiaProvider);
+    // Negocio (Fase 6.2): los datos del negocio traídos de la nube
+    // (nombre, teléfono, ruta del logo…) deben reflejarse ya en UI y
+    // tickets.
+    ref.invalidate(negocioConfigProvider);
+    // Logo desde Supabase Storage: si la referencia remota
+    // (negocio_logo_storage_path) cambió, bajar la copia local. Nunca
+    // bloquea el ciclo ni rompe el ticket (el servicio tolera fallos).
+    unawaited(() async {
+      try {
+        final ruta = await ref
+            .read(logoStorageServiceProvider)
+            .refrescarDesdeNube();
+        if (ruta != null) ref.invalidate(negocioConfigProvider);
+      } catch (_) {
+        // Tolerante por diseño: sin logo en la nube no pasa nada.
+      }
+    }());
   });
 });

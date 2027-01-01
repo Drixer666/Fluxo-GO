@@ -11,6 +11,7 @@ class ImpresoraConfig {
     required this.mac,
     required this.nombre,
     this.anchoMm = 80,
+    this.autoImprimir = false,
   });
 
   final String mac;
@@ -18,6 +19,12 @@ class ImpresoraConfig {
 
   /// 58 o 80 (mm).
   final int anchoMm;
+
+  /// Fase 6.3 — modo supermercado: al cobrar, el ticket se envía a
+  /// imprimir directamente (sin diálogo ni permisos extra). Si la
+  /// impresora falla, la venta NO se ve afectada (aviso breve y
+  /// reimpresión desde el historial).
+  final bool autoImprimir;
 }
 
 /// Transporte Bluetooth hacia la impresora térmica (Fase 2.3) sobre
@@ -27,6 +34,7 @@ class ImpresoraTermicaService {
   static const String _kMac = 'impresora_mac';
   static const String _kNombre = 'impresora_nombre';
   static const String _kAncho = 'impresora_ancho_mm';
+  static const String _kAutoImprimir = 'impresora_auto_imprimir';
 
   /// Configuración guardada (null si nunca se eligió impresora).
   Future<ImpresoraConfig?> leerConfig() async {
@@ -37,6 +45,7 @@ class ImpresoraTermicaService {
       mac: mac,
       nombre: prefs.getString(_kNombre) ?? mac,
       anchoMm: prefs.getInt(_kAncho) ?? 80,
+      autoImprimir: prefs.getBool(_kAutoImprimir) ?? false,
     );
   }
 
@@ -45,6 +54,7 @@ class ImpresoraTermicaService {
     await prefs.setString(_kMac, config.mac);
     await prefs.setString(_kNombre, config.nombre);
     await prefs.setInt(_kAncho, config.anchoMm);
+    await prefs.setBool(_kAutoImprimir, config.autoImprimir);
   }
 
   /// Dispositivos Bluetooth emparejados (la impresora debe estar

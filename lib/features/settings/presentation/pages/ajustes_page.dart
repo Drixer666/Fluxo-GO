@@ -199,6 +199,13 @@ class AjustesPage extends ConsumerWidget {
                   // fix 01-ene-2027, sin duplicados.
                   _tile(
                     context,
+                    icon: Icons.mark_email_read_rounded,
+                    titulo: 'Correo y vinculación',
+                    subtitulo: 'Acceso OTP a la nube del negocio',
+                    ruta: '/cuenta',
+                  ),
+                  _tile(
+                    context,
                     icon: Icons.receipt_long_rounded,
                     titulo: 'Historial de ventas',
                     subtitulo: 'Filtros por fecha, método y estado',
@@ -799,11 +806,14 @@ class _ImpresoraCard extends ConsumerWidget {
       ),
     );
     if (guardar != true || elegido == null || !context.mounted) return;
+    // Conserva el modo auto-imprimir al re-elegir impresora.
+    final previa = await servicio.leerConfig();
     await servicio.guardarConfig(
       ImpresoraConfig(
         mac: elegido!.macAdress,
         nombre: elegido!.name,
         anchoMm: ancho,
+        autoImprimir: previa?.autoImprimir ?? false,
       ),
     );
     ref.invalidate(impresoraConfigProvider);
@@ -903,10 +913,49 @@ class _ImpresoraCard extends ConsumerWidget {
                 ),
               ],
             ),
+            // Fase 6.3 — modo supermercado: auto-imprimir al cobrar.
+            if (cfg != null) ...[
+              const Divider(height: 20),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Auto-imprimir al cobrar',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  'Al finalizar la venta el ticket sale directo a la '
+                  'impresora (sin diálogo ni permisos extra). Si la '
+                  'impresora está apagada o fuera de rango, la venta no '
+                  'se afecta: aviso breve y reimpresión desde el '
+                  'historial.',
+                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11),
+                ),
+                value: cfg.autoImprimir,
+                onChanged: (v) => _cambiarAutoImprimir(context, ref, cfg, v),
+              ),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _cambiarAutoImprimir(
+    BuildContext context,
+    WidgetRef ref,
+    ImpresoraConfig cfg,
+    bool valor,
+  ) async {
+    final servicio = ref.read(impresoraTermicaServiceProvider);
+    await servicio.guardarConfig(
+      ImpresoraConfig(
+        mac: cfg.mac,
+        nombre: cfg.nombre,
+        anchoMm: cfg.anchoMm,
+        autoImprimir: valor,
+      ),
+    );
+    ref.invalidate(impresoraConfigProvider);
   }
 }
 
@@ -1207,6 +1256,20 @@ class _NegocioCard extends ConsumerWidget {
                       .read(negocioConfigDatasourceProvider)
                       .guardar(config);
                   ref.invalidate(negocioConfigProvider);
+                  // Fase 6.2: subir el logo al bucket privado de
+                  // Supabase Storage (si hay sesión). Nunca bloquea:
+                  // sin nube, el logo queda solo en este dispositivo.
+                  final logo = config.logoRuta;
+                  if (logo != null && logo.isNotEmpty) {
+                    final remota = await ref
+                        .read(logoStorageServiceProvider)
+                        .subirLogoLocal(logo);
+                    if (remota != null) {
+                      await ref
+                          .read(negocioConfigDatasourceProvider)
+                          .guardarRutaLogoStorage(remota);
+                    }
+                  }
                 },
               ),
             ),

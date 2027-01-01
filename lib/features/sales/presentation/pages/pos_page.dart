@@ -13,12 +13,15 @@ import 'package:fluxo_go/features/customers/domain/entities/cliente.dart'
 import 'package:fluxo_go/features/customers/presentation/providers/cliente_providers.dart';
 import 'package:fluxo_go/features/cash_drawer/presentation/providers/caja_providers.dart';
 import 'package:fluxo_go/features/products/presentation/providers/producto_providers.dart';
+import 'package:fluxo_go/app/branch_ticker.dart';
 import 'package:fluxo_go/features/sales/domain/entities/carrito_pausado.dart';
 import 'package:fluxo_go/features/sales/domain/entities/venta.dart';
 import 'package:fluxo_go/features/sales/domain/services/esc_pos_ticket.dart';
+import 'package:fluxo_go/features/sales/domain/services/lector_hid.dart';
 import 'package:fluxo_go/features/sales/domain/services/ticket_generator.dart';
 import 'package:fluxo_go/features/sales/presentation/providers/venta_providers.dart';
 import 'package:fluxo_go/features/settings/domain/entities/metodo_pago.dart';
+import 'package:fluxo_go/features/settings/data/services/impresora_termica_service.dart';
 import 'package:fluxo_go/features/settings/presentation/providers/impresora_providers.dart';
 import 'package:fluxo_go/features/settings/presentation/providers/metodos_pago_providers.dart';
 import 'package:fluxo_go/features/settings/presentation/providers/negocio_providers.dart';
@@ -70,9 +73,19 @@ class _PosPageState extends ConsumerState<PosPage> {
   final _manualFocus = FocusNode();
   String? _estadoCajaTexto;
 
+  // Fase 6.4 — escáner HID global: foco del buscador (guarda anti-
+  // interferencia), buffer de teclas y snapshot de teclas presionadas.
+  final _busquedaFocus = FocusNode();
+  final _lectorHid = LectorHidScanner();
+  Set<LogicalKeyboardKey> _teclasPrevias = const {};
+
   @override
   void initState() {
     super.initState();
+    // Fase 6.4 — escáner HID global: eventos de teclado físico a nivel
+    // de pantalla (ver _teclaFisicaGlobal).
+    HardwareKeyboard.instance.addListener(_teclaFisicaGlobal);
+    _teclasPrevias = Set.of(HardwareKeyboard.instance.keysPressed);
     // Medio predeterminado configurado (Fase 2): preselecciona el método
     // del POS si el carrito está vacío y aún está el default 'efectivo'.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -118,6 +131,8 @@ class _PosPageState extends ConsumerState<PosPage> {
     _busquedaCtrl.dispose();
     _busquedaQueryN.dispose();
     _manualFocus.dispose();
+    _busquedaFocus.dispose();
+    HardwareKeyboard.instance.removeListener(_teclaFisicaGlobal);
     super.dispose();
   }
 
@@ -531,6 +546,17 @@ class _PosPageState extends ConsumerState<PosPage> {
         telefonoNegocio: negocioTicket?.telefono,
         etiquetasMetodo: ref.read(etiquetasMetodoProvider).valueOrNull,
       );
+      // Fase 6.3 — modo supermercado: con "Auto-imprimir al cobrar"
+      // activo y una impresora configurada, el ticket sale DIRECTO a la
+      // impresora (sin diálogo ni permisos extra). Si falla, la venta
+      // queda intacta: aviso breve y reimpresión desde el historial.
+      final cfgImpresora = await ref
+          .read(impresoraTermicaServiceProvider)
+          .leerConfig();
+      if (cfgImpresora != null && cfgImpresora.autoImprimir) {
+        await _imprimirAuto(venta, cfgImpresora);
+        return;
+      }
       await _mostrarDialogoTicket(
         folio: folio,
         ticket: ticket,
@@ -564,6 +590,34 @@ class _PosPageState extends ConsumerState<PosPage> {
       builder: (context, t, child) => Opacity(opacity: t, child: child),
       child: child,
     );
+  }
+
+  /// Auto-impresión al cobrar (Fase 6.3): sin diálogo ni confirmación.
+  /// Nunca lanza — si la impresora está apagada o fuera de rango, aviso
+  /// breve no intrusivo y la venta NO se ve afectada (reimprimible
+  /// desde el detalle del historial de ventas).
+  Future<void> _imprimirAuto(Venta venta, ImpresoraConfig cfg) async {
+    final servicio = ref.read(impresoraTermicaServiceProvider);
+    final negocio = ref.read(negocioConfigProvider).valueOrNull;
+    try {
+      final bytes = await EscPosTicketBuilder(anchoMm: cfg.anchoMm).buildVenta(
+        venta: venta,
+        nombreNegocio: negocio?.nombre,
+        telefonoNegocio: negocio?.telefono,
+        logoRuta: negocio?.logoRuta,
+        etiquetasMetodo: ref.read(etiquetasMetodoProvider).valueOrNull,
+      );
+      await servicio.imprimir(bytes, cfg);
+      // Éxito silencioso (modo supermercado): el cobro ya sonó.
+    } catch (e) {
+      if (mounted) {
+        _snack(
+          'No se pudo imprimir el ticket (¿impresora apagada o fuera de '
+          'rango?). La venta quedó registrada; reimprime desde el '
+          'historial.',
+        );
+      }
+    }
   }
 
   /// Imprime el ticket en la térmica configurada (Fase 2.3).
@@ -754,6 +808,75 @@ class _PosPageState extends ConsumerState<PosPage> {
     } catch (e) {
       if (mounted) _mostrarError('Error buscando por código: $e');
     }
+  }
+
+  // ===========================================================================
+  // Fase 6.4 — lector de código de barras HID global
+  // ===========================================================================
+
+  /// Captura teclas físicas a NIVEL DE PANTALLA (sin enfocar el
+  /// buscador ni tocar botones): un escáner USB/Bluetooth escribe como
+  /// teclado y termina en Enter/Tab. Guardas anti-interferencia:
+  /// 1. sin modificadores (Ctrl/Meta/Alt = atajos del sistema),
+  /// 2. solo con la pestaña POS visible (el shell mantiene vivas todas
+  ///    las ramas y este listener es global mientras el estado exista),
+  /// 3. sin diálogo/ruta encima (el Enter y las teclas son del diálogo),
+  /// 4. nunca con el buscador enfocado (ese flujo ya agrega al carrito
+  ///    por `onSubmitted` — no se duplica),
+  /// 5. patrón rápido de lector vía [LectorHidScanner] (digitación
+  ///    humana no dispara nada).
+  void _teclaFisicaGlobal() {
+    final kb = HardwareKeyboard.instance;
+    if (kb.isControlPressed || kb.isMetaPressed || kb.isAltPressed) {
+      _lectorHid.limpiar();
+      _teclasPrevias = Set.of(kb.keysPressed);
+      return;
+    }
+    final actuales = kb.keysPressed;
+    final nuevas = actuales.difference(_teclasPrevias);
+    _teclasPrevias = Set.of(actuales);
+    if (nuevas.isEmpty || !mounted) return;
+
+    // Solo con la pestaña POS visible.
+    final scope = context
+        .getElementForInheritedWidgetOfExactType<BranchTickerScope>()
+        ?.widget;
+    if (scope is BranchTickerScope && scope.currentIndex != 0) return;
+
+    // Diálogo u otra ruta encima: no interferir.
+    final ruta = ModalRoute.of(context);
+    if (ruta != null && !ruta.isCurrent) return;
+
+    // El dueño escribe en el buscador: ese flujo ya gestiona el escaneo.
+    if (_busquedaFocus.hasFocus) return;
+
+    const modificadores = {
+      LogicalKeyboardKey.shiftLeft,
+      LogicalKeyboardKey.shiftRight,
+      LogicalKeyboardKey.controlLeft,
+      LogicalKeyboardKey.controlRight,
+      LogicalKeyboardKey.altLeft,
+      LogicalKeyboardKey.altRight,
+      LogicalKeyboardKey.metaLeft,
+      LogicalKeyboardKey.metaRight,
+      LogicalKeyboardKey.capsLock,
+    };
+    final relevantes = nuevas.where((k) => !modificadores.contains(k)).toList();
+    if (relevantes.isEmpty) return; // solo modificadores: secuencia viva
+
+    final codigo = _lectorHid.procesarTecla(
+      relevantes.first,
+      shift: kb.isShiftPressed,
+      ahoraMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    if (codigo != null) _procesarEscaneoHid(codigo);
+  }
+
+  /// Escaneo HID completo: misma ruta que el buscador enfocado —
+  /// búsqueda exacta en Drift, agrega al carrito (o incrementa la
+  /// cantidad si ya está) y sonido de éxito/error.
+  Future<void> _procesarEscaneoHid(String codigo) async {
+    await _buscarExactoOCatalogo(codigo);
   }
 
   Widget _resultadosCatalogo() {
@@ -1560,6 +1683,7 @@ class _PosPageState extends ConsumerState<PosPage> {
   Widget _buscadorPill() {
     return TextField(
       controller: _busquedaCtrl,
+      focusNode: _busquedaFocus,
       decoration: InputDecoration(
         filled: true,
         fillColor: AppTheme.surfaceContainerHigh,
