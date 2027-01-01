@@ -74,18 +74,16 @@ class _PosPageState extends ConsumerState<PosPage> {
   String? _estadoCajaTexto;
 
   // Fase 6.4 — escáner HID global: foco del buscador (guarda anti-
-  // interferencia), buffer de teclas y snapshot de teclas presionadas.
+  // interferencia) y buffer de teclas del lector.
   final _busquedaFocus = FocusNode();
   final _lectorHid = LectorHidScanner();
-  Set<LogicalKeyboardKey> _teclasPrevias = const {};
 
   @override
   void initState() {
     super.initState();
     // Fase 6.4 — escáner HID global: eventos de teclado físico a nivel
     // de pantalla (ver _teclaFisicaGlobal).
-    HardwareKeyboard.instance.addListener(_teclaFisicaGlobal);
-    _teclasPrevias = Set.of(HardwareKeyboard.instance.keysPressed);
+    HardwareKeyboard.instance.addHandler(_teclaFisicaGlobal);
     // Medio predeterminado configurado (Fase 2): preselecciona el método
     // del POS si el carrito está vacío y aún está el default 'efectivo'.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -132,7 +130,7 @@ class _PosPageState extends ConsumerState<PosPage> {
     _busquedaQueryN.dispose();
     _manualFocus.dispose();
     _busquedaFocus.dispose();
-    HardwareKeyboard.instance.removeListener(_teclaFisicaGlobal);
+    HardwareKeyboard.instance.removeHandler(_teclaFisicaGlobal);
     super.dispose();
   }
 
@@ -825,51 +823,39 @@ class _PosPageState extends ConsumerState<PosPage> {
   ///    por `onSubmitted` — no se duplica),
   /// 5. patrón rápido de lector vía [LectorHidScanner] (digitación
   ///    humana no dispara nada).
-  void _teclaFisicaGlobal() {
+  bool _teclaFisicaGlobal(KeyEvent event) {
+    // Solo pulsaciones reales (sin repeticiones ni eventos sintetizados
+    // del framework).
+    if (event is! KeyDownEvent || event.synthesized) return false;
+
     final kb = HardwareKeyboard.instance;
     if (kb.isControlPressed || kb.isMetaPressed || kb.isAltPressed) {
       _lectorHid.limpiar();
-      _teclasPrevias = Set.of(kb.keysPressed);
-      return;
+      return false;
     }
-    final actuales = kb.keysPressed;
-    final nuevas = actuales.difference(_teclasPrevias);
-    _teclasPrevias = Set.of(actuales);
-    if (nuevas.isEmpty || !mounted) return;
+    if (!mounted) return false;
 
     // Solo con la pestaña POS visible.
     final scope = context
         .getElementForInheritedWidgetOfExactType<BranchTickerScope>()
         ?.widget;
-    if (scope is BranchTickerScope && scope.currentIndex != 0) return;
+    if (scope is BranchTickerScope && scope.currentIndex != 0) return false;
 
     // Diálogo u otra ruta encima: no interferir.
     final ruta = ModalRoute.of(context);
-    if (ruta != null && !ruta.isCurrent) return;
+    if (ruta != null && !ruta.isCurrent) return false;
 
     // El dueño escribe en el buscador: ese flujo ya gestiona el escaneo.
-    if (_busquedaFocus.hasFocus) return;
-
-    const modificadores = {
-      LogicalKeyboardKey.shiftLeft,
-      LogicalKeyboardKey.shiftRight,
-      LogicalKeyboardKey.controlLeft,
-      LogicalKeyboardKey.controlRight,
-      LogicalKeyboardKey.altLeft,
-      LogicalKeyboardKey.altRight,
-      LogicalKeyboardKey.metaLeft,
-      LogicalKeyboardKey.metaRight,
-      LogicalKeyboardKey.capsLock,
-    };
-    final relevantes = nuevas.where((k) => !modificadores.contains(k)).toList();
-    if (relevantes.isEmpty) return; // solo modificadores: secuencia viva
+    if (_busquedaFocus.hasFocus) return false;
 
     final codigo = _lectorHid.procesarTecla(
-      relevantes.first,
-      shift: kb.isShiftPressed,
-      ahoraMs: DateTime.now().millisecondsSinceEpoch,
+      event.logicalKey,
+      character: event.character,
+      ahoraMs: event.timeStamp.inMilliseconds,
     );
     if (codigo != null) _procesarEscaneoHid(codigo);
+    // Solo observación: el evento sigue su curso (atajos y foco intactos).
+    return false;
   }
 
   /// Escaneo HID completo: misma ruta que el buscador enfocado —

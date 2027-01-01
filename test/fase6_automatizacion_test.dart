@@ -11,127 +11,79 @@ import 'package:fluxo_go/features/settings/data/datasources/negocio_config_datas
 import 'package:fluxo_go/features/settings/data/services/impresora_termica_service.dart';
 import 'package:fluxo_go/features/settings/domain/entities/negocio_config.dart';
 
-/// Tecla lógica de un dígito (para sembrar secuencias HID en tests).
-LogicalKeyboardKey _teclaDigito(String d) {
-  switch (d) {
-    case '0':
-      return LogicalKeyboardKey.digit0;
-    case '1':
-      return LogicalKeyboardKey.digit1;
-    case '2':
-      return LogicalKeyboardKey.digit2;
-    case '3':
-      return LogicalKeyboardKey.digit3;
-    case '4':
-      return LogicalKeyboardKey.digit4;
-    case '5':
-      return LogicalKeyboardKey.digit5;
-    case '6':
-      return LogicalKeyboardKey.digit6;
-    case '7':
-      return LogicalKeyboardKey.digit7;
-    case '8':
-      return LogicalKeyboardKey.digit8;
-    default:
-      return LogicalKeyboardKey.digit9;
+/// Semilla de una secuencia HID: cada carácter llega con su tecla (el
+/// scanner solo usa la tecla para terminadores/modificadores) y el
+/// carácter resuelto por el framework (`KeyEvent.character`).
+String? _semillar(LectorHidScanner s, String codigo, int inicio, int gap) {
+  String? resultado;
+  var t = inicio;
+  for (final c in codigo.split('')) {
+    resultado = s.procesarTecla(
+      LogicalKeyboardKey.unidentified,
+      character: c,
+      ahoraMs: t,
+    );
+    t += gap;
   }
+  return resultado;
 }
+
+String? _terminar(LectorHidScanner s, int ahoraMs, {bool tab = false}) =>
+    s.procesarTecla(
+      tab ? LogicalKeyboardKey.tab : LogicalKeyboardKey.enter,
+      character: null,
+      ahoraMs: ahoraMs,
+    );
 
 void main() {
   group('LectorHidScanner (Fase 6.4)', () {
     test('secuencia rápida + Enter devuelve el código completo', () {
       final s = LectorHidScanner();
       const codigo = '7501031391803'; // EAN-13 de prueba
-      String? resultado;
-      var t = 1000;
-      for (final c in codigo.split('')) {
-        resultado = s.procesarTecla(_teclaDigito(c), shift: false, ahoraMs: t);
-        t += 20; // lector HID: ~20 ms por carácter
-      }
-      expect(resultado, isNull); // aún no termina
-      resultado = s.procesarTecla(
-        LogicalKeyboardKey.enter,
-        shift: false,
-        ahoraMs: t,
-      );
-      expect(resultado, codigo);
+      final parcial = _semillar(s, codigo, 1000, 20); // ~20 ms/carácter
+      expect(parcial, isNull); // aún no termina
+      expect(_terminar(s, 1000 + codigo.length * 20), codigo);
     });
 
-    test('Tab también termina la secuencia', () {
+    test('Tab también termina la secuencia (letras incluidas)', () {
       final s = LectorHidScanner();
-      var t = 0;
-      String? resultado;
-      for (final c in 'abc123'.split('')) {
-        final tecla = c == 'a'
-            ? LogicalKeyboardKey.keyA
-            : c == 'b'
-            ? LogicalKeyboardKey.keyB
-            : c == 'c'
-            ? LogicalKeyboardKey.keyC
-            : _teclaDigito(c);
-        resultado = s.procesarTecla(tecla, shift: false, ahoraMs: t);
-        t += 15;
-      }
-      resultado = s.procesarTecla(
-        LogicalKeyboardKey.tab,
-        shift: false,
-        ahoraMs: t,
-      );
-      expect(resultado, 'abc123');
+      _semillar(s, 'abc123', 0, 15);
+      expect(_terminar(s, 90, tab: true), 'abc123');
     });
 
     test('digitación humana (lenta) NO se confunde con escaneo', () {
       final s = LectorHidScanner();
-      var t = 0;
-      String? resultado;
-      for (final c in '1234'.split('')) {
-        resultado = s.procesarTecla(_teclaDigito(c), shift: false, ahoraMs: t);
-        t += 300; // persona: ~300 ms por tecla
-      }
-      resultado = s.procesarTecla(
-        LogicalKeyboardKey.enter,
-        shift: false,
-        ahoraMs: t,
-      );
-      expect(resultado, isNull); // gap 300 > 150 → se descarta
+      _semillar(s, '1234', 0, 300); // persona: ~300 ms por tecla
+      expect(_terminar(s, 1200), isNull); // gap 300 > 150 → se descarta
     });
 
-    test('tecla ajena corta la secuencia y el código mínimo se exige', () {
+    test('tecla ajena corta la secuencia y el mínimo se exige', () {
       final s = LectorHidScanner();
       var t = 0;
-      // 3 dígitos (mínimo) + Escape + Enter → nada.
-      for (final c in '123'.split('')) {
-        s.procesarTecla(_teclaDigito(c), shift: false, ahoraMs: t);
-        t += 20;
-      }
-      s.procesarTecla(LogicalKeyboardKey.escape, shift: false, ahoraMs: t);
+      // 3 dígitos + Escape (sin carácter) + Enter → nada.
+      _semillar(s, '123', t, 20);
+      t += 60;
+      s.procesarTecla(LogicalKeyboardKey.escape, character: null, ahoraMs: t);
       t += 20;
-      expect(
-        s.procesarTecla(LogicalKeyboardKey.enter, shift: false, ahoraMs: t),
-        isNull,
-      );
+      expect(_terminar(s, t), isNull);
       // Secuencia limpia demasiado corta → null.
-      s.procesarTecla(_teclaDigito('1'), shift: false, ahoraMs: t);
+      _semillar(s, '1', t, 20);
       t += 20;
-      expect(
-        s.procesarTecla(LogicalKeyboardKey.enter, shift: false, ahoraMs: t),
-        isNull,
-      );
+      expect(_terminar(s, t), isNull);
     });
 
-    test('shift produce mayúsculas', () {
-      expect(
-        LectorHidScanner.caracterDe(LogicalKeyboardKey.keyA, shift: true),
-        'A',
-      );
-      expect(
-        LectorHidScanner.caracterDe(LogicalKeyboardKey.keyA, shift: false),
-        'a',
-      );
-      expect(
-        LectorHidScanner.caracterDe(LogicalKeyboardKey.escape, shift: false),
-        isNull,
-      );
+    test('modificadores (shift/capsLock) no rompen la secuencia', () {
+      final s = LectorHidScanner();
+      var t = 0;
+      _semillar(s, 'AB12', t, 20); // mayúsculas ya resueltas por el
+      t += 80; // framework (KeyEvent.character = 'A', 'B', …)
+      s.procesarTecla(
+        LogicalKeyboardKey.shiftLeft,
+        character: null,
+        ahoraMs: t,
+      ); // ruido
+      t += 20;
+      expect(_terminar(s, t), 'AB12');
     });
   });
 
