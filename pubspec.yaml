@@ -33,6 +33,7 @@ dependencies:
 
   # UI y hardware
   audioplayers: ^6.0.0
+  flutter_tts: ^4.0.0 # Aviso por voz de pagos Yape/Plin (instrucciones §7)
   barcode_scan2: ^4.9.0        # Cámara (fallback); 4.9 = built-in Kotlin/AGP9/Flutter 3.50
   connectivity_plus: ^6.0.5
   share_plus: ^10.1.4
