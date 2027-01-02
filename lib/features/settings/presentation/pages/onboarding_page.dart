@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fluxo_go/core/animation/app_background.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
+import 'package:fluxo_go/core/version.dart';
 import 'package:fluxo_go/features/settings/domain/entities/negocio_config.dart';
 import 'package:fluxo_go/features/settings/presentation/providers/negocio_providers.dart';
 import 'package:fluxo_go/features/settings/presentation/widgets/negocio_config_form.dart';
@@ -82,6 +83,18 @@ class OnboardingPage extends ConsumerWidget {
                               .marcarConfigurada();
                           ref.invalidate(negocioConfigProvider);
                         },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const Center(
+                    child: Text(
+                      kVersionApp,
+                      style: TextStyle(
+                        color: Colors.white24,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.2,
                       ),
                     ),
                   ),

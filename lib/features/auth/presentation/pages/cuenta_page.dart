@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fluxo_go/core/animation/app_background.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
+import 'package:fluxo_go/core/version.dart';
 import 'package:fluxo_go/features/auth/domain/entities/estado_sesion.dart';
 import 'package:fluxo_go/features/auth/domain/usecases/cerrar_sesion.dart';
 import 'package:fluxo_go/features/auth/presentation/providers/auth_providers.dart';
@@ -183,6 +184,18 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
                   _encabezado(),
                   const SizedBox(height: 16),
                   ..._cuerpoPorEstado(sesion),
+                  const SizedBox(height: 18),
+                  const Center(
+                    child: Text(
+                      kVersionApp,
+                      style: TextStyle(
+                        color: Colors.white24,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -376,7 +389,11 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
           TextField(
             controller: _emailCtrl,
             inputFormatters: const [SinComposicionFormatter()],
-            keyboardType: TextInputType.emailAddress,
+            // visiblePassword desactiva por completo la composición
+            // predictiva de Gboard (el bug donde el texto borrado
+            // reaparecía). El correo se escribe una vez y el texto
+            // sigue visible (no es campo de contraseña oculta).
+            keyboardType: TextInputType.visiblePassword,
             autocorrect: false,
             enableSuggestions: false,
             enableIMEPersonalizedLearning: false,
