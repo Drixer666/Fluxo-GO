@@ -12,6 +12,7 @@ import 'package:fluxo_go/features/settings/presentation/pages/onboarding_page.da
 import 'package:fluxo_go/features/settings/presentation/providers/negocio_providers.dart';
 import 'package:fluxo_go/features/sync/data/sync_service.dart';
 import 'package:fluxo_go/features/sync/presentation/providers/sync_providers.dart';
+import 'package:fluxo_go/licencia/presentacion/banner_licencia.dart';
 import 'package:fluxo_go/licencia/presentacion/barrera_sin_internet.dart';
 import 'package:fluxo_go/licencia/presentacion/conectividad_provider.dart';
 import 'package:fluxo_go/licencia/presentacion/licencia_providers.dart';
@@ -158,12 +159,21 @@ class _FluxoGoAppState extends ConsumerState<FluxoGoApp> {
           if (loginPendiente) {
             return const GateHost(child: CuentaPage());
           }
-          return Stack(
+          return Column(
             children: [
-              if (child != null) child,
-              // El plan Básico solo funciona con internet.
-              if (bloquearInternet)
-                const Positioned.fill(child: BarreraSinInternet()),
+              // Banner fijo de vencimiento/gracia/solo lectura (cero alto
+              // cuando la licencia está sana).
+              const BannerLicencia(),
+              Expanded(
+                child: Stack(
+                  children: [
+                    if (child != null) child,
+                    // El plan Básico solo funciona con internet.
+                    if (bloquearInternet)
+                      const Positioned.fill(child: BarreraSinInternet()),
+                  ],
+                ),
+              ),
             ],
           );
         },

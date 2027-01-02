@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fluxo_go/licencia/datos/licencia_service.dart';
 import 'package:fluxo_go/licencia/dominio/licencia.dart';
+import 'package:fluxo_go/licencia/dominio/licencia_guard.dart';
 
 final licenciaServiceProvider = Provider<LicenciaService>((ref) {
   return LicenciaService();
@@ -23,6 +24,27 @@ class LicenciaEstado {
   final String? error;
 
   bool get activa => licencia?.activa ?? false;
+
+  /// Modo solo lectura real: licencia cargada y vencida, o reloj
+  /// manipulado. Sin licencia cargada todavía NO se bloquea (arranque).
+  bool get soloLectura {
+    final l = licencia;
+    if (l == null) return false;
+    return !l.activa || l.relojSospechoso;
+  }
+
+  /// Texto corto para el banner fijo.
+  String get motivoLectura {
+    final l = licencia;
+    if (l == null) return '';
+    if (l.relojSospechoso) {
+      return 'Revisa la fecha y hora del celular y conéctate a internet.';
+    }
+    if (!l.activa) {
+      return 'Tu licencia venció. Renueva para seguir registrando ventas y cambios.';
+    }
+    return '';
+  }
 }
 
 class LicenciaNotifier extends StateNotifier<LicenciaEstado> {
@@ -30,6 +52,16 @@ class LicenciaNotifier extends StateNotifier<LicenciaEstado> {
 
   final LicenciaService _service;
   bool _enVuelo = false;
+
+  /// Puente Riverpod → guard singleton que leen los repositorios.
+  @override
+  set state(LicenciaEstado value) {
+    super.state = value;
+    LicenciaGuard.instance.actualizar(
+      soloLectura: value.soloLectura,
+      motivo: value.motivoLectura,
+    );
+  }
 
   /// Se llama al pasar la sesión a autenticado (login OTP exitoso o sesión
   /// persistida): consulta la licencia y, si no existe, registra la prueba

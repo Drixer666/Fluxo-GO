@@ -54,6 +54,18 @@ class Licencia {
     }
   }
 
+  /// La fecha de pago ya pasó pero los días de gracia mantienen activa la
+  /// licencia (banner naranja).
+  bool get enGracia {
+    final f = pagadoHasta;
+    if (f == null) return false;
+    final hoy = DateTime.now();
+    final dHoy = DateTime(hoy.year, hoy.month, hoy.day);
+    final dFin = DateTime(f.year, f.month, f.day);
+    final dGracia = dFin.add(Duration(days: diasGracia));
+    return dHoy.isAfter(dFin) && !dHoy.isAfter(dGracia);
+  }
+
   /// Días naturales que restan hasta [pagadoHasta], calculados contra la
   /// hora del servidor cuando existe (si no, contra el reloj local).
   int? get diasRestantes {

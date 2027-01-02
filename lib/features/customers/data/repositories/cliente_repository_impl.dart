@@ -2,6 +2,7 @@ import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/features/customers/data/datasources/cliente_local_datasource.dart';
 import 'package:fluxo_go/features/customers/domain/entities/cliente.dart';
 import 'package:fluxo_go/features/customers/domain/repositories/cliente_repository.dart';
+import 'package:fluxo_go/licencia/dominio/licencia_guard.dart';
 
 /// Implementación de [ClienteRepository] sobre [ClienteLocalDatasource].
 class ClienteRepositoryImpl implements ClienteRepository {
@@ -11,6 +12,7 @@ class ClienteRepositoryImpl implements ClienteRepository {
 
   @override
   Future<Cliente> crear(Cliente cliente) async {
+    LicenciaGuard.instance.verificarEscritura();
     try {
       return await _datasource.crear(cliente);
     } on DatabaseException {
@@ -24,6 +26,7 @@ class ClienteRepositoryImpl implements ClienteRepository {
 
   @override
   Future<Cliente> actualizar(Cliente cliente) async {
+    LicenciaGuard.instance.verificarEscritura();
     try {
       return await _datasource.actualizar(cliente);
     } on DatabaseException {

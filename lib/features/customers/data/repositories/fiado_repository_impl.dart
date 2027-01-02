@@ -2,6 +2,7 @@ import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/features/customers/data/datasources/fiado_local_datasource.dart';
 import 'package:fluxo_go/features/customers/domain/entities/fiado_credito.dart';
 import 'package:fluxo_go/features/customers/domain/repositories/fiado_repository.dart';
+import 'package:fluxo_go/licencia/dominio/licencia_guard.dart';
 
 /// Implementación de [FiadoRepository] sobre [FiadoLocalDatasource].
 class FiadoRepositoryImpl implements FiadoRepository {
@@ -38,6 +39,7 @@ class FiadoRepositoryImpl implements FiadoRepository {
     required String metodoCodigo,
     String? referencia,
   }) async {
+    LicenciaGuard.instance.verificarEscritura();
     try {
       return await _datasource.registrarAbono(
         fiadoId: fiadoId,

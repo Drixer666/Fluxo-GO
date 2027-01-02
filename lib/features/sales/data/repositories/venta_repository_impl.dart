@@ -4,6 +4,7 @@ import 'package:fluxo_go/features/sales/domain/entities/item_venta.dart';
 import 'package:fluxo_go/features/sales/domain/entities/pago_venta.dart';
 import 'package:fluxo_go/features/sales/domain/entities/venta.dart';
 import 'package:fluxo_go/features/sales/domain/repositories/venta_repository.dart';
+import 'package:fluxo_go/licencia/dominio/licencia_guard.dart';
 
 /// Implementación de [VentaRepository] sobre [VentaLocalDatasource].
 ///
@@ -17,6 +18,7 @@ class VentaRepositoryImpl implements VentaRepository {
 
   @override
   Future<void> registrarVenta(Venta venta) async {
+    LicenciaGuard.instance.verificarEscritura();
     try {
       await _datasource.registrarVenta(venta);
     } on DatabaseException {

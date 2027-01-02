@@ -12,6 +12,7 @@ import 'package:fluxo_go/features/auth/domain/repositories/auth_repository.dart'
 import 'package:fluxo_go/features/sync/data/datasources/supabase_sync_datasource.dart';
 import 'package:fluxo_go/features/sync/domain/entities/estado_sync.dart';
 import 'package:fluxo_go/features/sync/domain/repositories/sync_repository.dart';
+import 'package:fluxo_go/licencia/dominio/licencia_guard.dart';
 
 /// Motor de sincronización offline-first (Paso 28).
 ///
@@ -79,13 +80,32 @@ class SyncRepositoryImpl implements SyncRepository {
       await _cargarUltimaSync(userId);
       await _emitir(estado: EstadoSyncEnum.sincronizando);
       final inicio = DateTime.now();
-      await _push(userId);
+      // Licencia vencida / solo lectura: no se intenta subir la cola
+      // (instrucciones §4). El pull de lectura sí continúa.
+      if (LicenciaGuard.instance.soloLectura) {
+        debugPrint('Sync: push omitido — licencia en modo solo lectura.');
+      } else {
+        await _push(userId);
+      }
       await _pull(userId);
       await _guardarUltimaSync(userId, inicio);
       await _emitir(estado: EstadoSyncEnum.sincronizado);
       return _estado;
     } catch (e) {
       debugPrint('SyncRepository: ciclo falló: $e');
+      // Rechazo RLS por licencia vencida (Postgres 42501 / RLS): el servidor
+      // confirma que la escritura está bloqueada. Marcamos solo lectura para
+      // que los repositorios locales frenen y los próximos ciclos no reintenten
+      // el push en bucle (el pull sigue).
+      final s = '$e';
+      if (s.contains('42501') ||
+          s.contains('row-level security') ||
+          s.contains('permission denied')) {
+        LicenciaGuard.instance.actualizar(
+          soloLectura: true,
+          motivo: 'La nube rechazó la escritura: licencia vencida.',
+        );
+      }
       await _emitir(estado: EstadoSyncEnum.error, error: _resumenError(e));
       return _estado;
     } finally {

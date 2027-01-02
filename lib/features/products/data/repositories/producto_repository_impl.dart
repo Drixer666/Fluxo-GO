@@ -2,6 +2,7 @@ import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/features/products/data/datasources/producto_local_datasource.dart';
 import 'package:fluxo_go/features/products/domain/entities/producto.dart';
 import 'package:fluxo_go/features/products/domain/repositories/producto_repository.dart';
+import 'package:fluxo_go/licencia/dominio/licencia_guard.dart';
 
 /// Implementación de [ProductoRepository] sobre [ProductoLocalDatasource].
 class ProductoRepositoryImpl implements ProductoRepository {
@@ -11,6 +12,7 @@ class ProductoRepositoryImpl implements ProductoRepository {
 
   @override
   Future<Producto> crear(Producto producto) async {
+    LicenciaGuard.instance.verificarEscritura();
     try {
       return await _datasource.crear(producto);
     } on DatabaseException {
@@ -24,6 +26,7 @@ class ProductoRepositoryImpl implements ProductoRepository {
 
   @override
   Future<Producto> actualizar(Producto producto) async {
+    LicenciaGuard.instance.verificarEscritura();
     try {
       return await _datasource.actualizar(producto);
     } on DatabaseException {

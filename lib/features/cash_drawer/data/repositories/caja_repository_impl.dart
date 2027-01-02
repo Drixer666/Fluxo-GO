@@ -3,6 +3,7 @@ import 'package:fluxo_go/features/cash_drawer/data/datasources/caja_local_dataso
 import 'package:fluxo_go/features/cash_drawer/domain/entities/corte_caja.dart';
 import 'package:fluxo_go/features/cash_drawer/domain/entities/turno_caja.dart';
 import 'package:fluxo_go/features/cash_drawer/domain/repositories/caja_repository.dart';
+import 'package:fluxo_go/licencia/dominio/licencia_guard.dart';
 
 /// Implementación de [CajaRepository] sobre [CajaLocalDatasource].
 class CajaRepositoryImpl implements CajaRepository {
@@ -27,6 +28,7 @@ class CajaRepositoryImpl implements CajaRepository {
     required int usuarioId,
     required double saldoInicial,
   }) async {
+    LicenciaGuard.instance.verificarEscritura();
     try {
       return await _datasource.abrir(
         nombre: nombre,
@@ -47,6 +49,7 @@ class CajaRepositoryImpl implements CajaRepository {
     required int turnoId,
     required double saldoReal,
   }) async {
+    LicenciaGuard.instance.verificarEscritura();
     try {
       return await _datasource.cerrar(turnoId: turnoId, saldoReal: saldoReal);
     } on DatabaseException {

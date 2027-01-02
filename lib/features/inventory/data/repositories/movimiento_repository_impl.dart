@@ -2,6 +2,7 @@ import 'package:fluxo_go/core/errors/app_exception.dart';
 import 'package:fluxo_go/features/inventory/data/datasources/movimiento_local_datasource.dart';
 import 'package:fluxo_go/features/inventory/domain/entities/movimiento_stock.dart';
 import 'package:fluxo_go/features/inventory/domain/repositories/movimiento_repository.dart';
+import 'package:fluxo_go/licencia/dominio/licencia_guard.dart';
 
 /// Implementación de [MovimientoRepository] sobre [MovimientoLocalDatasource].
 class MovimientoRepositoryImpl implements MovimientoRepository {
@@ -16,6 +17,7 @@ class MovimientoRepositoryImpl implements MovimientoRepository {
     required String motivo,
     required int usuarioId,
   }) async {
+    LicenciaGuard.instance.verificarEscritura();
     try {
       return await _datasource.registrarEntrada(
         productoId: productoId,
@@ -39,6 +41,7 @@ class MovimientoRepositoryImpl implements MovimientoRepository {
     required String motivo,
     required int usuarioId,
   }) async {
+    LicenciaGuard.instance.verificarEscritura();
     try {
       return await _datasource.registrarSalida(
         productoId: productoId,
@@ -62,6 +65,7 @@ class MovimientoRepositoryImpl implements MovimientoRepository {
     required String motivo,
     required int usuarioId,
   }) async {
+    LicenciaGuard.instance.verificarEscritura();
     try {
       return await _datasource.registrarAjuste(
         productoId: productoId,
@@ -86,6 +90,7 @@ class MovimientoRepositoryImpl implements MovimientoRepository {
     required int usuarioId,
     int? referenciaId,
   }) async {
+    LicenciaGuard.instance.verificarEscritura();
     try {
       return await _datasource.registrarDevolucion(
         productoId: productoId,
