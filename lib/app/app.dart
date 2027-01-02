@@ -4,6 +4,7 @@ import 'package:fluxo_go/app/routes/app_routes.dart';
 import 'package:fluxo_go/core/config/supabase_config.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/utils/currency.dart';
+import 'package:fluxo_go/core/version.dart';
 import 'package:fluxo_go/features/auth/domain/entities/estado_sesion.dart';
 import 'package:fluxo_go/features/auth/presentation/pages/cuenta_page.dart';
 import 'package:fluxo_go/features/auth/presentation/providers/auth_providers.dart';
@@ -149,13 +150,13 @@ class _FluxoGoAppState extends ConsumerState<FluxoGoApp> {
           // teclear. Los campos de rutas normales (POS, productos,
           // chatbot) siempre funcionaron: viven dentro del Navigator.
           if (negocio != null && !negocio.configurada) {
-            return OnboardingPage(initial: negocio);
+            return GateHost(child: OnboardingPage(initial: negocio));
           }
           if (cargandoSesion) {
             return const _PantallaCargaInicial();
           }
           if (loginPendiente) {
-            return const CuentaPage();
+            return const GateHost(child: CuentaPage());
           }
           return Stack(
             children: [
@@ -204,6 +205,62 @@ class _PantallaCargaInicial extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Host de las pantallas de acceso (bienvenida/login).
+///
+/// Les da un [Navigator] propio —con su [Overlay], [FocusScope] y
+/// contexto de rutas— idéntico al que tienen las pantallas normales
+/// dentro del `GoRouter`. Sin esto, los campos de texto se construían
+/// directamente como contenido del `builder` de `MaterialApp.router`,
+/// FUERA del Navigator, y en el Moto G53/Gboard el retroceso no
+/// confirmaba el borrado y el texto reaparecía al teclear.
+///
+/// Muestra además una etiqueta de versión FIJA arriba a la derecha
+/// (visible aunque el formulario haga scroll) para verificar en el
+/// dispositivo qué build está corriendo.
+class GateHost extends StatelessWidget {
+  const GateHost({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Navigator(
+          onGenerateRoute: (settings) => MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => child,
+          ),
+        ),
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 6,
+          right: 10,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                child: Text(
+                  kVersionApp,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
