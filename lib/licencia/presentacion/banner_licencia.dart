@@ -67,7 +67,7 @@ class BannerLicencia extends ConsumerWidget {
               Expanded(
                 child: Text(
                   mensaje,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: texto,
                     fontSize: 12.5,
                     height: 1.3,
