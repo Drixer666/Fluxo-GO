@@ -34,6 +34,10 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
   final _codigoCtrl = TextEditingController();
   bool _ocupado = false;
 
+  /// Correo con el que se solicitó el código dentro de este State.
+  /// Respaldo por si el controller se pierde al recrear el widget.
+  String? _emailSesion;
+
   @override
   void dispose() {
     _emailCtrl.dispose();
@@ -54,6 +58,7 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
       _snack('Escribe un correo válido.');
       return;
     }
+    _emailSesion = email;
     setState(() => _ocupado = true);
     final ok = await ref.read(authStateProvider.notifier).enviarCodigo(email);
     if (!mounted) return;
@@ -64,16 +69,32 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
     // El error (si lo hay) llega por estado.error y se muestra abajo.
   }
 
+  /// Correo con el que se envió el código. El controller puede quedar vacío
+  /// si el State se recrea al cambiar la pantalla; el estado de auth (Riverpod)
+  /// conserva el correo y es la fuente de verdad del flujo OTP.
+  String get _correoEfectivo {
+    final enCtrl = _emailCtrl.text.trim();
+    if (enCtrl.contains('@')) return enCtrl;
+    final enSesion = _emailSesion?.trim() ?? '';
+    if (enSesion.contains('@')) return enSesion;
+    return ref.read(authStateProvider).email?.trim() ?? '';
+  }
+
   Future<void> _verificarCodigo() async {
     final codigo = _codigoCtrl.text.trim();
+    final email = _correoEfectivo;
     if (codigo.length != 6) {
       _snack('El código tiene 6 dígitos.');
+      return;
+    }
+    if (!email.contains('@')) {
+      _snack('Reescribe tu correo y solicita un código nuevo.');
       return;
     }
     setState(() => _ocupado = true);
     final ok = await ref
         .read(authStateProvider.notifier)
-        .verificarCodigo(_emailCtrl.text.trim(), codigo);
+        .verificarCodigo(email, codigo);
     if (!mounted) return;
     setState(() {
       _ocupado = false;
@@ -293,7 +314,7 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
         return [
           _tarjetaInfo(
             Icons.mark_email_unread_rounded,
-            'Código enviado a ${_emailCtrl.text.trim()}',
+            'Código enviado a ${sesion.email ?? _emailSesion ?? _emailCtrl.text.trim()}',
             'Revisa la bandeja de entrada (y la carpeta de spam). El '
                 'código caduca en unos minutos.',
             color: AppTheme.accentCyan,
