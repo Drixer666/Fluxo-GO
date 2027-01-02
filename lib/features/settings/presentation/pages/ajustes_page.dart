@@ -5,6 +5,7 @@ import 'package:fluxo_go/core/animation/motion_prefs.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/features/ai_assistant/presentation/providers/ai_assistant_providers.dart';
 import 'package:fluxo_go/features/ai_assistant/presentation/widgets/asistente_ia_config_card.dart';
+import 'package:fluxo_go/features/antifraude/presentacion/antifraude_ajustes_card.dart';
 import 'package:fluxo_go/features/voice/presentation/voz_ajustes_card.dart';
 import 'package:fluxo_go/core/widgets/nube_pill.dart';
 import 'package:fluxo_go/features/auth/domain/entities/estado_sesion.dart';
@@ -63,6 +64,8 @@ class _AjustesPageState extends ConsumerState<AjustesPage> {
                   _tarjetaUsuarioLocal(sesionLocal),
                   const SizedBox(height: 16),
                   const VozAjustesCard(),
+                  const SizedBox(height: 16),
+                  const AntifraudeAjustesCard(),
                   const SizedBox(height: 16),
                   _labelSeccion('NEGOCIO Y OPERACIÓN'),
                   const SizedBox(height: 8),

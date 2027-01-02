@@ -6,6 +6,7 @@ import 'package:fluxo_go/core/animation/motion_prefs.dart';
 import 'package:fluxo_go/core/config/supabase_config.dart';
 import 'package:fluxo_go/core/net/supabase_http_client.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
+import 'package:fluxo_go/features/antifraude/plataforma/pago_detector_servicio.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,6 +30,11 @@ Future<void> main() async {
       httpClient: supabaseHttpClientConDoh(),
     );
   }
+  // Detector de notificaciones Yape/Plin → parser + voz + bandeja (§5).
+  // No bloquea el arranque: si el canal nativo no existe (tests), el
+  // servicio captura la excepción y queda inactivo.
+  PagoDetectorServicio.instance.iniciar();
+
   // Contenedor de Riverpod como único sistema DI / estado de la app.
   runApp(const ProviderScope(child: FluxoGoApp()));
 }

@@ -25,8 +25,10 @@ class ParserNotificacionPago {
     caseSensitive: false,
   );
 
+  // Yape enmascara el apellido con '*' (p. ej. "Cristina Qui*"); se admite
+  // ese carácter dentro del nombre y se limpia al normalizar.
   static final RegExp _nombreYape = RegExp(
-    r'([A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑ\.\s]{1,40}?)\s+te\s+envi[oó]',
+    r'([A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑ\.\s\*\-]{1,42}?)\s+te\s+envi[oó]',
     caseSensitive: false,
   );
 
@@ -70,9 +72,16 @@ class ParserNotificacionPago {
     // Debe parecerse a un pago recibido.
     if (!_recibido.hasMatch(combinado)) return null;
 
-    final nombre = esYape
-        ? _nombreYape.firstMatch(t)?.group(1)?.trim()
+    var nombre = esYape
+        ? _nombreYape.firstMatch(t)?.group(1)
         : _nombreGenerico(combinado);
+    if (nombre != null) {
+      // Quita el asterisco de apellido enmascarado y normaliza espacios.
+      nombre = nombre
+          .replaceAll('*', ' ')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+    }
     final codigo = _codigoSeg.firstMatch(combinado)?.group(1);
     final ahora = postTime ?? DateTime.now();
 
