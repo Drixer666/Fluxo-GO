@@ -138,26 +138,34 @@ class _FluxoGoAppState extends ConsumerState<FluxoGoApp> {
         darkTheme: AppTheme.dark,
         themeMode: mode,
         routerConfig: appRouter,
-        builder: (context, child) => Stack(
-          children: [
-            if (child != null) child,
-
-            // Gate 1: onboarding de negocio (primera vez).
-            if (negocio != null && !negocio.configurada)
-              Positioned.fill(child: OnboardingPage(initial: negocio)),
-
-            // Gate 2: login OTP obligatorio.
-            if (loginPendiente) const Positioned.fill(child: CuentaPage()),
-
-            // Splash mínimo mientras se restaura la sesión.
-            if (cargandoSesion)
-              const Positioned.fill(child: _PantallaCargaInicial()),
-
-            // Gate 3: el plan Básico solo funciona con internet.
-            if (bloquearInternet)
-              const Positioned.fill(child: BarreraSinInternet()),
-          ],
-        ),
+        builder: (context, child) {
+          // PANTALLAS DE ACCESO COMO CONTENIDO ÚNICO: mientras está el
+          // onboarding o el login, el Navigator/POS NO se monta. Antes
+          // iban como capas Positioned.fill ENCIMA del POS, que seguía
+          // vivo con su árbol de foco y su manejador global de teclado
+          // físico; esa coexistencia de dos subárboles con campos de
+          // texto dejaba la conexión de entrada en un estado donde el
+          // borrado no se confirmaba y el texto borrado reaparecía al
+          // teclear. Los campos de rutas normales (POS, productos,
+          // chatbot) siempre funcionaron: viven dentro del Navigator.
+          if (negocio != null && !negocio.configurada) {
+            return OnboardingPage(initial: negocio);
+          }
+          if (cargandoSesion) {
+            return const _PantallaCargaInicial();
+          }
+          if (loginPendiente) {
+            return const CuentaPage();
+          }
+          return Stack(
+            children: [
+              if (child != null) child,
+              // El plan Básico solo funciona con internet.
+              if (bloquearInternet)
+                const Positioned.fill(child: BarreraSinInternet()),
+            ],
+          );
+        },
       ),
     );
   }

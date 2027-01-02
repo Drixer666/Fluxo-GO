@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:fluxo_go/core/widgets/sin_composicion_formatter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fluxo_go/core/animation/app_background.dart';
@@ -300,17 +299,10 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
           const SizedBox(height: 16),
           TextField(
             controller: _codigoCtrl,
-            inputFormatters: const [SinComposicionFormatter()],
-            autofocus: false,
+            autofocus: true,
             keyboardType: TextInputType.number,
             maxLength: 6,
             textAlign: TextAlign.center,
-            // Desactivar corrección/sugerencias del IME: con ciertos
-            // teclados (Gboard/Motorola) el modo composición del código
-            // numérico restauraba dígitos borrados.
-            autocorrect: false,
-            enableSuggestions: false,
-            enableIMEPersonalizedLearning: false,
             enabled: !_ocupado,
             style: const TextStyle(
               color: Colors.white,
@@ -388,15 +380,7 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
           const SizedBox(height: 10),
           TextField(
             controller: _emailCtrl,
-            inputFormatters: const [SinComposicionFormatter()],
-            // visiblePassword desactiva por completo la composición
-            // predictiva de Gboard (el bug donde el texto borrado
-            // reaparecía). El correo se escribe una vez y el texto
-            // sigue visible (no es campo de contraseña oculta).
-            keyboardType: TextInputType.visiblePassword,
-            autocorrect: false,
-            enableSuggestions: false,
-            enableIMEPersonalizedLearning: false,
+            keyboardType: TextInputType.emailAddress,
             enabled: !_ocupado && sesion.estado != EstadoSesionEnum.cargando,
             decoration: const InputDecoration(
               labelText: 'Correo del dueño',
