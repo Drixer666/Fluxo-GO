@@ -72,9 +72,11 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun notificacionesHabilitadas(): Boolean {
+        // La constante ENABLED_NOTIFICATION_LISTENERS es @hide en el SDK;
+        // se consulta la clave segura directamente (formato ':' por usuario).
         val plano = Settings.Secure.getString(
             contentResolver,
-            Settings.Secure.ENABLED_NOTIFICATION_LISTENERS
+            "enabled_notification_listeners"
         ) ?: return false
         return plano.split(":").any { it.contains(packageName) }
     }
