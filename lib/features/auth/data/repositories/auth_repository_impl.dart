@@ -272,10 +272,17 @@ class AuthRepositoryImpl implements AuthRepository {
       return 'Sin conexión: no se pudo contactar a Supabase ($corto). '
           'Prueba con datos móviles o revisa el DNS del teléfono.';
     }
+    // Detalle técnico también en el fallback (el dueño puede capturar el
+    // mensaje exacto del servidor: SMTP, cooldown de 60 s, 500…).
+    final detalle = e.toString().replaceAll('\n', ' ').trim();
+    final corto = detalle.length <= 140
+        ? detalle
+        : '${detalle.substring(0, 140)}…';
     if (esEnvio) {
-      return 'No se pudo enviar el código. Inténtalo de nuevo.';
+      return 'No se pudo enviar el código ($corto). '
+          'Espera 60 s y reintenta.';
     }
-    return 'No se pudo verificar el código. Inténtalo de nuevo.';
+    return 'No se pudo verificar el código ($corto).';
   }
 
   /// Libera la suscripción de sesiones y el controller de estado.

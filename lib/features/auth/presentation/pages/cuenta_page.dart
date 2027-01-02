@@ -286,7 +286,7 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
           const SizedBox(height: 16),
           TextField(
             controller: _codigoCtrl,
-            autofocus: true,
+            autofocus: false,
             keyboardType: TextInputType.number,
             maxLength: 6,
             textAlign: TextAlign.center,
@@ -295,6 +295,7 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
             // numérico restauraba dígitos borrados.
             autocorrect: false,
             enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
             enabled: !_ocupado,
             style: const TextStyle(
               color: Colors.white,
@@ -375,6 +376,7 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
             keyboardType: TextInputType.emailAddress,
             autocorrect: false,
             enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
             enabled: !_ocupado && sesion.estado != EstadoSesionEnum.cargando,
             decoration: const InputDecoration(
               labelText: 'Correo del dueño',
