@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:fluxo_go/core/widgets/sin_composicion_formatter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fluxo_go/core/animation/app_background.dart';
@@ -286,6 +287,7 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
           const SizedBox(height: 16),
           TextField(
             controller: _codigoCtrl,
+            inputFormatters: const [SinComposicionFormatter()],
             autofocus: false,
             keyboardType: TextInputType.number,
             maxLength: 6,
@@ -373,6 +375,7 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
           const SizedBox(height: 10),
           TextField(
             controller: _emailCtrl,
+            inputFormatters: const [SinComposicionFormatter()],
             keyboardType: TextInputType.emailAddress,
             autocorrect: false,
             enableSuggestions: false,

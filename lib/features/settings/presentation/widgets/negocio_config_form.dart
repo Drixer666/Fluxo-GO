@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:fluxo_go/core/widgets/sin_composicion_formatter.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -222,6 +223,7 @@ class _NegocioConfigFormState extends State<NegocioConfigForm> {
         const SizedBox(height: 14),
         TextField(
           controller: _nombreCtrl,
+          inputFormatters: const [SinComposicionFormatter()],
           enabled: !_ocupado,
           autocorrect: false,
           enableSuggestions: false,
@@ -250,6 +252,7 @@ class _NegocioConfigFormState extends State<NegocioConfigForm> {
           const SizedBox(height: 12),
           TextField(
             controller: _simboloCtrl,
+            inputFormatters: const [SinComposicionFormatter()],
             enabled: !_ocupado,
             maxLength: 4,
             style: const TextStyle(color: Colors.white, fontSize: 15),
@@ -262,6 +265,7 @@ class _NegocioConfigFormState extends State<NegocioConfigForm> {
         const SizedBox(height: 12),
         TextField(
           controller: _telefonoCtrl,
+          inputFormatters: const [SinComposicionFormatter()],
           enabled: !_ocupado,
           autocorrect: false,
           enableSuggestions: false,
@@ -274,6 +278,7 @@ class _NegocioConfigFormState extends State<NegocioConfigForm> {
         const SizedBox(height: 12),
         TextField(
           controller: _nombreUsuarioCtrl,
+          inputFormatters: const [SinComposicionFormatter()],
           enabled: !_ocupado,
           autocorrect: false,
           enableSuggestions: false,
