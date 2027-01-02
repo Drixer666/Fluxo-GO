@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fluxo_go/core/animation/app_background.dart';
 import 'package:fluxo_go/core/theme/app_theme.dart';
 import 'package:fluxo_go/core/version.dart';
+import 'package:fluxo_go/features/admin/presentation/admin_page.dart';
 import 'package:fluxo_go/features/auth/domain/entities/estado_sesion.dart';
 import 'package:fluxo_go/features/auth/domain/usecases/cerrar_sesion.dart';
 import 'package:fluxo_go/features/auth/presentation/providers/auth_providers.dart';
@@ -256,6 +257,7 @@ class _CuentaPageState extends ConsumerState<CuentaPage> {
         final estadoSync =
             ref.watch(syncStateProvider).valueOrNull ?? const EstadoSync();
         return [
+          const AdminEntry(),
           const TarjetaPlanLicencia(),
           const SizedBox(height: 10),
           _tarjetaInfo(
