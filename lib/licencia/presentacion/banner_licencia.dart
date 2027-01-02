@@ -33,7 +33,7 @@ class BannerLicencia extends ConsumerWidget {
         : naranja
         ? const Color(0xFFB26A00)
         : const Color(0xFF8A6D00);
-    final Color texto = Colors.white;
+    const Color texto = Colors.white;
 
     final String fecha = l.pagadoHasta == null
         ? ''
