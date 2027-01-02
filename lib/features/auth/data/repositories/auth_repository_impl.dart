@@ -178,46 +178,68 @@ class AuthRepositoryImpl implements AuthRepository {
       return _estado;
     }
     _emailPendiente = correo;
-    try {
-      final response = await Supabase.instance.client.auth.verifyOTP(
-        email: correo,
-        token: token,
-        type: OtpType.email,
-      );
-      final user = response.user ?? response.session?.user;
-      if (user == null) {
-        throw AuthException('Supabase no devolvió una sesión válida.');
+    const tipos = <OtpType>[OtpType.email, OtpType.signup, OtpType.magiclink];
+    Object? ultimoError;
+    for (final tipo in tipos) {
+      try {
+        final response = await Supabase.instance.client.auth.verifyOTP(
+          email: correo,
+          token: token,
+          type: tipo,
+        );
+        final user = response.user ?? response.session?.user;
+        if (user == null) {
+          ultimoError = AuthException(
+            'Supabase no devolvio una sesion valida.',
+          );
+          continue;
+        }
+        _emailPendiente = null;
+        _emitir(
+          EstadoSesion(
+            estado: EstadoSesionEnum.autenticado,
+            email: user.email ?? correo,
+            userId: user.id,
+          ),
+        );
+        return _estado;
+      } on AuthException catch (e) {
+        // El AuthException de GoTrue queda oculto por el import de la app;
+        // este on atrapa solo el AuthException propio (sesion nula).
+        ultimoError = e;
+        final s = e.message.toLowerCase();
+        final reintentar =
+            s.contains('token') ||
+            s.contains('otp') ||
+            s.contains('expired') ||
+            s.contains('invalid') ||
+            s.contains('confirmation') ||
+            s.contains('not found');
+        if (!reintentar) break;
+      } catch (e) {
+        ultimoError = e;
+        final s = '$e'.toLowerCase();
+        final reintentar =
+            s.contains('token') ||
+            s.contains('otp') ||
+            s.contains('expired') ||
+            s.contains('invalid') ||
+            s.contains('confirmation');
+        if (!reintentar) break;
       }
-      _emailPendiente = null;
-      _emitir(
-        EstadoSesion(
-          estado: EstadoSesionEnum.autenticado,
-          email: user.email ?? correo,
-          userId: user.id,
-        ),
-      );
-      return _estado;
-    } on AuthException catch (e) {
-      // Mensaje local (config/red): se queda en codigoEnviado para reintentar.
-      _emitir(
-        EstadoSesion(
-          estado: EstadoSesionEnum.codigoEnviado,
-          email: correo,
-          error: e.message,
-        ),
-      );
-      return _estado;
-    } catch (e) {
-      final msg = _mensajeAmigable(e, esEnvio: false);
-      _emitir(
-        EstadoSesion(
-          estado: EstadoSesionEnum.codigoEnviado,
-          email: correo,
-          error: msg,
-        ),
-      );
-      return _estado;
     }
+    // Ningun tipo verifico: mensaje claro + detalle crudo breve (diagnostico).
+    final crudo = '$ultimoError'.replaceAll('\n', ' ').trim();
+    final detalle = crudo.length <= 170 ? crudo : '${crudo.substring(0, 170)}…';
+    final msg = '${_mensajeVerificacion(ultimoError)}\n$detalle';
+    _emitir(
+      EstadoSesion(
+        estado: EstadoSesionEnum.codigoEnviado,
+        email: correo,
+        error: msg,
+      ),
+    );
+    return _estado;
   }
 
   @override
@@ -241,6 +263,34 @@ class AuthRepositoryImpl implements AuthRepository {
     }
     // onAuthStateChange emitirá modoLocal; emisión defensiva por si no:
     _emitir(const EstadoSesion(estado: EstadoSesionEnum.modoLocal));
+  }
+
+  /// Mensaje corto para errores de verificarCodigo (el correo ya se
+  /// valido al enviarlo; aqui un error "email" de GoTrue se muestra con
+  /// su detalle, no como el aviso local de correo invalido).
+  String _mensajeVerificacion(Object? e) {
+    final s = '$e'.toLowerCase();
+    if (s.contains('expired') ||
+        s.contains('otp_expired') ||
+        s.contains('caduc')) {
+      return 'El codigo caduco. Solicita uno nuevo.';
+    }
+    if (s.contains('rate') || s.contains('too many') || s.contains('429')) {
+      return 'Demasiados intentos. Espera un minuto y solicita otro codigo.';
+    }
+    if (s.contains('invalid') ||
+        s.contains('token') ||
+        s.contains('otp') ||
+        s.contains('confirmation')) {
+      return 'Codigo incorrecto o ya usado. Revisa los digitos o pide uno nuevo.';
+    }
+    if (s.contains('network') ||
+        s.contains('socket') ||
+        s.contains('failed host') ||
+        s.contains('connection')) {
+      return 'Sin conexion. Revisa tu internet e intenta de nuevo.';
+    }
+    return 'No se pudo verificar el codigo.';
   }
 
   String _mensajeAmigable(Object e, {required bool esEnvio}) {
